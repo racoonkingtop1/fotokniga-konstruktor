@@ -1,0 +1,1598 @@
+// Экран приложения: разворот и обложка на холсте, лента фото, лента разворотов, панель с вкладками, проверки.
+// Разметка и классы — из design/components.css; тексты подсказок — design/tips.js; значки — design/icons.js.
+
+import { focusFrame } from '../core/focus.js';
+import { addSpread, removeSpread, duplicateSpread, planSpreadCount, changeLayer, moveSpread } from '../core/project.js';
+import { planFormatChange, applyFormatChange, formatAvailability } from '../core/reformat.js';
+import { spreadRange, workArea, profileFor, retarget, formatList, spreadAspect, DEFAULT_FORMAT } from '../core/profile.js';
+import { spreadLayout, cropWindow } from '../core/layout.js';
+import { coverLayout, setReadyCover, setCoverTemplate, setCoverBg, setCoverPlate, setCoverText, placeCoverPhoto, clearCoverSlot, roleName } from '../core/cover.js';
+import {
+  placePhoto, clearCellAt, chooseLayout, setSpacing, movePhotoAt, usage, editContent, setSpreadBg, setBookBg, setTitle, setName,
+  addSpreadText, updateSpreadText, removeSpreadText, setAwareFold, addTextAt, applyFontPair,
+  fillGrid, mergeCellsAt, moveBorderAt, removeCellAt,
+} from '../core/edit.js';
+import { FONTS, PT_MM } from '../core/text.js';
+import { rotateContent, cropContent, fitContent } from '../core/content.js';
+import { findCell } from '../core/grid.js';
+import { sortPhotos } from '../core/photos.js';
+import { runChecks, summarize, LEVELS } from '../core/checks.js';
+import { createStore } from './store.js';
+import { morph } from './morph.js';
+import { drawSpread, sizeCanvas } from './render.js';
+import { createLibrary, filesFromDrop, filesFromDirectory } from './photos.js';
+import { createFonts, fitBlock } from './textdraw.js';
+import { leftPanelHtml, rightPanelHtml, ltabsHtml, layoutCards } from './panels.js';
+import { esc, ic, tip, btn, pct, plural, lblh, seg } from './html.js';
+import { createIdb } from './idb.js';
+import { createPersist, fsSupported, FILE_TYPES } from './persist.js';
+import { createExporter } from './exporter.js';
+import { createPrint } from './printdlg.js';
+import { openViewer } from './viewer.js';
+import { toLink, whenText, FILE_EXT } from '../core/savefile.js';
+import { planPackage, packageFolderName, parseBookHash, mbText, MSG as PKG_MSG } from '../core/package.js';
+import { canWriteDir, writePackage, openPackageDir, openPackageHttp, loadPackage } from './share.js';
+import { createReorder } from './reorder.js';
+import { createTour } from './tour.js';
+import { shouldAsk, writeTour } from '../core/tour.js';
+import { newBookDefaults, checkNewBook, buildNewBook, layerFor } from '../core/newbook.js';
+import { SAMPLE_TITLE, SAMPLE_SPREADS, buildSample } from '../core/sample.js';
+
+const TP = window.TIPS;
+const NARROW = 1040;
+const QCLS = { good: 'good', medium: 'mid', poor: 'low', blurry: 'low' };
+const QTIP = { good: 'q-good', medium: 'q-mid', poor: 'q-low', blurry: 'q-blur' };
+const COVER = -1;   // номер «страницы» обложки в ленте
+const SAVE_TIP = { ok: 'save-state', saving: 'save-state', ro: 'save-state', nofile: 'save-state-file', fail: 'save-state-err' };
+
+async function boot() {
+  const catalog = await (await fetch('../profile/formats.json')).json();
+  const resolve = (format) => profileFor(catalog, format);   // профиль формата либо null
+  const profile = resolve(DEFAULT_FORMAT);   // живой профиль: при открытии книги другого формата содержимое заменяется на месте
+  const store = createStore(buildSample(resolve(DEFAULT_FORMAT)));   // рабочая заготовка до выбора книги; на «Первом запуске» её не видно и не сохраняют
+  const syncProfile = (s) => { if (profile.format !== s.project.format) retarget(profile, resolve(s.project.format)); };
+  store.subscribe(syncProfile);   // первым: все остальные подписчики видят уже нужный профиль
+  const lib = createLibrary();
+  const ui = {
+    first: false, photos: [], sort: 'date', free: false, guides: true, banner: null, narrowOk: false, drag: null, drawer: null, swapFrom: null, focusFid: null,
+    ltab: 'photo', crop: false, dialog: null, booted: false, tourAsked: false, fontsV: 0, scope: 'all', gp: { rows: 2, cols: 2 }, cgp: { rows: 1, cols: 2 }, editText: null,
+    open: { layout: true, spacing: true, bg: true, checksrp: false, 'cover-tpl': true, 'cover-bg': true, grid: true, cellgrid: true, pairs: true, fine: false, frame: true },
+  };
+  const root = document.getElementById('app');
+  const colors = () => ({ placeholder: getComputedStyle(document.documentElement).getPropertyValue('--surface-2').trim() || '#E0E0E0' });
+  const isNarrow = () => window.innerWidth <= NARROW;
+  // Обучение (ЛОГИКА §24): слой отдельно от #app; тур ничего не пишет в книгу, только в хранилище браузера пометку «прошёл/пропустил».
+  const tourStorage = (() => { try { return window.localStorage; } catch { return { getItem() { throw new Error('нет хранилища'); }, setItem() { throw new Error('нет хранилища'); }, removeItem() { throw new Error('нет хранилища'); } }; } })();
+  const tour = createTour({
+    root, isNarrow, storage: tourStorage,
+    prepare: () => { ui.drawer = null; render(); },
+    onEnd: (how) => { if (how !== 'done') say('info', isNarrow() ? 'Обучение закрыто. Его можно запустить в «Книга» → «Показать обучение»' : 'Обучение закрыто. Вернуться к нему можно кнопкой «?» в шапке'); else render(); },
+  });
+  const tourBusy = () => !!ui.dialog || !!ui.viewer?.open || print.busy() || ui.first || !!ui.preview;
+  const fonts = createFonts(() => { ui.fontsV += 1; render(); });
+
+  const metaOf = (id) => ui.photos.find((p) => p.id === id);
+  const layoutOf = (i, project = store.get().project) => (i === COVER ? coverLayout(project, profile, metaOf) : spreadLayout(project, profile, i, metaOf));
+  const bitmapOf = (id) => lib.previewOf(id) ?? lib.thumbOf(id);
+
+  /* ---------- сохранение: браузер, файл, печать ---------- */
+  const coverThumb = () => {
+    try {
+      const c = document.createElement('canvas');
+      const L = layoutOf(COVER);
+      sizeCanvas(c, 160, L, 1);
+      drawSpread(c.getContext('2d'), L, (id) => lib.thumbOf(id), metaOf, { ...colors(), fonts });
+      return c.toDataURL('image/jpeg', 0.6);
+    } catch { return null; }
+  };
+  let saveKey = '';
+  const persist = createPersist({
+    store, profile: resolve, idb: createIdb(), thumb: coverThumb,
+    onChange: () => {
+      const i = persist.info();
+      const key = `${persist.status().id}|${i.failed}|${i.readOnly}|${i.idbOk}|${i.hasFile}`;
+      if (key !== saveKey) { saveKey = key; render(); }
+    },
+    onFirstSave: () => { if (!ui.banner) say('info', 'Книга хранится в браузере; если очистить данные сайта, она пропадёт. Сохраняйте в файл'); },
+  });
+  const exporter = createExporter({ profile, lib, fonts, metaOf });
+  const print = createPrint({
+    profile, store, exporter, layoutOf,
+    checksOf: () => checks(),
+    listHtml: (items) => checksList(items),
+    refresh: () => { if (ui.dialog) ui.dialog.focused = false; render(); },
+    closeDialog: () => { ui.dialog = null; },
+    openChecks: () => { ui.dialog = { kind: 'checks' }; render(); },
+  });
+
+  const say = (kind, text) => { ui.banner = text ? { kind, text } : null; render(); };
+  const returned = (n, lead = '') => `${lead}${n} ${n === 1 ? 'фото вернулось' : 'фото вернулись'} в ленту`;
+  // lead — начало сообщения о возврате («Раскладка изменена, »); при возврате фото в ленту к сообщению добавляется «Отменить».
+  const apply = (r, lead = '') => {
+    if (!r.ok) { say('warn', r.message ?? 'Так сделать нельзя'); return false; }
+    store.commit(r.project);
+    ui.banner = r.freed?.length ? { kind: 'info', text: returned(r.freed.length, lead), undo: true } : null;
+    render();
+    return true;
+  };
+
+  /* ---------- проверки ---------- */
+  let memo = { key: '', items: [] };
+  function checks() {
+    const s = store.get();
+    const key = `${s.project.revision}|${ui.photos.length}|${ui.fontsV}`;
+    if (memo.key !== key) {
+      const ctx = {
+        photo: metaOf,
+        photos: ui.photos,
+        fontState: (f) => fonts.state(f),
+        fit: (b, box) => (fonts.state(b.font) === 'ok' ? fitBlock(b, box) : { overflow: false }),
+      };
+      memo = { key, items: runChecks(s.project, profile, ctx) };
+    }
+    return memo.items;
+  }
+
+  /* ---------- контекст показа ---------- */
+  function context() {
+    const s = store.get();
+    const isCover = s.cur === COVER;
+    const page = layoutOf(s.cur);
+    const sp = isCover ? null : s.project.spreads[s.cur];
+    const selCell = page.cells.find((c) => c.id === s.sel) ?? null;
+    let selText = page.texts?.find((t) => t.id === s.sel) ?? null;
+    if (selText) {
+      const r = selText.rect;
+      const fold = !isCover && r.x < page.guides.fold + 10 && r.x + r.w > page.guides.fold - 10;
+      selText = { ...selText, fontState: fonts.state(selText.block.font), foldWarn: fold, aware: !!sp?.awareFold?.includes(selText.id) };
+    }
+    const content = selCell?.state === 'photo'
+      ? (isCover ? s.project.cover.slots?.[selCell.id] : findCell(sp.grid, selCell.id)?.content) : null;
+    let merge = { right: null, down: null };
+    if (selCell && sp) {
+      const gc = findCell(sp.grid, selCell.id);
+      merge = {
+        right: sp.grid.cells.find((c) => c.r === gc.r && c.rs === gc.rs && c.c === gc.c + gc.cs)?.id ?? null,
+        down: sp.grid.cells.find((c) => c.c === gc.c && c.cs === gc.cs && c.r === gc.r + gc.rs)?.id ?? null,
+      };
+    }
+    const chk = checks();
+    const narrow = isNarrow();
+    const formats = ui.ltab === 'book' && !narrow ? formatList(catalog).map((f) => { const av = formatAvailability(s.project, resolve(f.id)); return { ...f, current: f.id === s.project.format, na: f.id !== s.project.format && !av.ok ? av.short : null }; }) : null;
+    return { s, ui, profile, narrow, formats, project: s.project, isCover, page, sel: s.sel, selCell, selText, content, merge, meta: metaOf, usage: usage(s.project), checks: chk, checkSum: summarize(chk), checksHtml: checksList(chk, 'rp') };
+  }
+
+  /* ---------- разметка ---------- */
+  function topbar(cx) {
+    const p = cx.project;
+    const sum = summarize(cx.checks);
+    const chk = `<button class="btn" data-act="checks" data-fid="checks" data-tour="checks" aria-label="${esc(TP.checks[0])}"${tip('checks')}>${ic(sum.count ? 'warn' : 'check')}${sum.count ? `<span class="badge${sum.errors ? ' bad' : ''}">${sum.count}</span>` : ''}</button>`;
+    return `<header class="topbar">${btn('folder', 'home', { id: 'recent' })}<div class="title"><input class="name" value="${esc(p.title)}" aria-label="Название книги" data-field="title" data-fid="title"></div>
+    ${isNarrow() ? '' : `<span class="fmt" tabindex="0"${tip('spine')}>${esc(p.format.replace('x', '×'))} · корешок ${p.cover.spineMm} мм · ${p.spreads.length} ${plural(p.spreads.length, 'разворот', 'разворота', 'разворотов')}</span>`}
+    ${isNarrow() ? '' : `<span class="savestate" role="status" tabindex="0"${tip(SAVE_TIP[persist.status().id])}>${esc(persist.status().text)}</span>`}
+    <span class="sp"></span>
+    ${btn('undo', 'undo', { id: 'undo', off: !store.canUndo() })}${btn('redo', 'redo', { id: 'redo', off: !store.canRedo() })}${chk}
+    ${isNarrow() ? '' : `${btn('flip', 'flip', { id: 'flip' })}${btn('link', 'copy-link', { id: 'copy-link' })}${btn('share', 'share', { id: 'share' })}<button class="btn icon ghost" data-act="tour-start" data-fid="tour-start" data-tour="help" aria-label="${esc(TP.tour[0])}"${tourBusy() || tour.active() ? ' aria-disabled="true"' : ''}${tip('tour')}>${ic('q')}</button>`}
+    ${isNarrow() ? btn('save', 'save-file', { id: 'save-file' }) : `<button class="btn" data-act="save-file" data-fid="save-file" data-tour="save"${tip('save-file')}>${ic('save')}Сохранить</button><button class="btn primary" data-act="print" data-fid="print" data-tour="print"${tip('save-print')}>${ic('download')}Для печати</button>`}</header>`;
+  }
+
+  function bannerHtml() {
+    if (ui.first && !ui.banner) return '';   // на экране «Первый запуск» только сообщения о том, что произошло
+    if (!ui.first && isNarrow() && !ui.narrowOk && !ui.banner) {
+      return `<div class="banner info top">${ic('info')}<span class="t">Удобнее править на компьютере. Здесь доступны просмотр, обмен фото и подписи</span><button class="btn" data-act="narrow-ok">Понятно</button></div>`;
+    }
+    if (!ui.banner) return persistBanner();
+    return `<div class="banner ${ui.banner.kind} top" role="status">${ic(ui.banner.kind === 'ok' ? 'check' : ui.banner.kind === 'warn' || ui.banner.kind === 'bad' ? 'warn' : 'info')}<span class="t">${esc(ui.banner.text)}</span>${ui.banner.undo ? `<button class="btn" data-act="undo" data-fid="banner-undo">${ui.banner.undoLabel ?? 'Отменить'}</button>` : ''}${ui.banner.action ? `<button class="btn" data-act="${ui.banner.action.act}" data-fid="banner-act">${esc(ui.banner.action.label)}</button>` : ''}${btn('close', 'close', { id: 'banner-close' })}</div>`;
+  }
+
+  // Постоянные сообщения о сохранности (ЛОГИКА §11, §10): показываются, пока нет обычного сообщения.
+  function persistBanner() {
+    const i = persist.info();
+    const old = print.interrupted();
+    const b = (kind, text, act, label, extra = '') => `<div class="banner ${kind} top" role="status">${ic(kind === 'info' ? 'info' : 'warn')}<span class="t">${esc(text)}</span>${act ? `<button class="btn" data-act="${act}" data-fid="pbanner">${label}</button>` : ''}${extra}</div>`;
+    if (i.readOnly && i.why === 'tab') return b('info', 'Эта книга открыта в другой вкладке', 'pb-copy', 'Открыть как копию');
+    if (i.readOnly) return b('info', 'Этот файл создан в более новой версии. Править его здесь нельзя');
+    if (i.failed === 'quota') return b('warn', 'Браузеру не хватает места. Сохраните книгу в файл', 'save-as', 'Сохранить как…');
+    if (i.failed) return b('warn', 'Не удалось запомнить книгу в браузере. Сохраните её в файл', 'save-as', 'Сохранить как…');
+    if (!i.idbOk) return b('warn', 'В этом режиме браузер не запоминает книгу. Сохраняйте в файл', 'save-as', 'Сохранить как…');
+    if (old) return b('warn', `Прошлое сохранение прервалось на ${old.name}`, 'pt-resume-old', 'Продолжить', btn('close', 'close', { id: 'pt-dismiss' }));
+    return '';
+  }
+
+  function railHtml(cx) {
+    const used = cx.usage;
+    if (ui.ltab !== 'photo') return leftPanelHtml(cx);
+    const head = `${ltabsHtml('photo')}<div class="head"><h2>Фото</h2>${btn('folder', 'add-photos', { id: 'add-photos' })}</div>`;
+    if (!ui.photos.length) {
+      return `<aside class="rail" aria-label="Фото">${head}<div class="empty-state" style="flex:1">${ic('image')}<b>Здесь будут ваши фото</b><span>Перетащите их или выберите папку</span><button class="btn primary" data-act="add-photos" data-fid="empty-add">${ic('folder')}Выбрать папку</button><span class="hint">JPG, PNG, WebP. HEIC в этом браузере не открывается</span></div></aside>`;
+    }
+    const g = photoGrid(used);
+    return `<aside class="rail" aria-label="Фото">${head}<div class="hint" style="padding:0 var(--s3) var(--s2)">${ui.photos.length - g.free} из ${ui.photos.length} использовано</div>
+    ${g.chips}<div class="photos">${g.items}</div></aside>`;
+  }
+
+  // Фильтры и сетка фото: одинаковы в левой ленте и в шторке «Фото».
+  function photoGrid(used) {
+    let list = sortPhotos(ui.photos, ui.sort);
+    if (ui.free) list = list.filter((p) => !used.has(p.id));
+    const free = ui.photos.length - ui.photos.filter((p) => used.has(p.id)).length;
+    const items = list.map((p) => {
+      const n = used.get(p.id);
+      return `<button class="ph${n ? ' used' : ''}" draggable="true" data-photo="${esc(p.id)}" data-fid="ph-${esc(p.id)}"${p.name.length > 18 ? ` data-tip="${esc(p.name)}"` : ''}><span class="img" style="background-image:url(${thumbUrl(p.id)})">${n ? `<span class="mark"${tip('ph-used')}>${ic('check')}${n}</span>` : ''}</span><span class="nm">${esc(p.name)}</span></button>`;
+    }).join('');
+    const chips = `<div class="chips"><button class="chip" data-act="free-off" aria-pressed="${!ui.free}">Все</button><button class="chip" data-act="free-on" aria-pressed="${ui.free}"${tip('chip-free')}>Не использованы ${free}</button><button class="chip" data-act="sort" data-fid="sort"${tip('chip-sort')}>${ic('sort').replace('class="ic"', 'class="ic" style="width:16px;height:16px;margin-right:4px"')}${ui.sort === 'date' ? 'По дате съёмки' : 'По имени'}</button></div>`;
+    return { free, items, chips };
+  }
+
+  /* ---------- узкий экран: нижние вкладки и шторка (ЛОГИКА §2.1) ---------- */
+  const LAYER_NAME = { none: 'Без', '1mm': '1 мм', '2mm': '2 мм' };
+  const drawerTitle = (k, cx) => ({ photo: 'Фото', spread: cx.isCover ? 'Обложка' : 'Разворот', text: 'Текст', book: 'Книга' })[k];
+
+  function miniTabsHtml(cx) {
+    const tabs = [['photo', 'image', 'Фото'], ['spread', 'layout', 'Разворот'], ['text', 'text', 'Текст'], ['book', 'book', 'Книга']];
+    return `<nav class="mini-tabs" role="tablist" aria-label="Разделы">${tabs.map(([k, i, l]) => `<button class="tab" role="tab" data-act="tab" data-v="${k}" data-fid="tab-${k}" aria-selected="${ui.drawer === k}" aria-label="${l}">${ic(i)}<span>${l}</span></button>`).join('')}</nav>`;
+  }
+
+  const drawerBox = (body) => `<div style="display:flex;flex-direction:column;gap:var(--s3);padding:0 var(--s4) var(--s3)">${body}</div>`;
+
+  function drawerPhoto(cx) {
+    const hasSel = !!cx.selCell;
+    const hint = `<div class="banner info" style="margin:0 var(--s4) var(--s2)">${ic('info')}<span class="t">${hasSel ? 'Нажмите фото: оно встанет в выбранную ячейку' : 'Сначала нажмите ячейку на развороте'}</span></div>`;
+    const add = `<div style="padding:0 var(--s4) var(--s3)"><button class="btn" style="width:100%" data-act="add-photos" data-fid="drawer-add">${ic('folder')}Выбрать файлы</button></div>`;
+    if (!ui.photos.length) return `${hint}<div class="empty-state">${ic('image')}<b>Здесь будут ваши фото</b><span class="hint">JPG, PNG, WebP. HEIC в этом браузере не открывается</span></div>${add}`;
+    const g = photoGrid(cx.usage);
+    return `${hint}${g.chips}<div class="photos">${g.items}</div>${add}`;
+  }
+
+  function drawerSpread(cx) {
+    const c = cx.selCell;
+    const on = (v) => (v ? '' : ' aria-disabled="true"');
+    const acts = c
+      ? `<button class="btn" data-act="drawer-replace" data-fid="dr-replace">${ic('image')}Заменить фото</button>${cx.isCover ? '' : `<button class="btn" data-act="swap-cells" data-fid="dr-swap"${on(cx.page.cells.length > 1)}>${ic('swap')}Поменять местами</button>`}<button class="btn danger" data-act="clear" data-fid="dr-clear"${on(c.state !== 'empty')}${tip('clear')}>${ic('trash')}Очистить ячейку</button>`
+      : '<span class="hint">Нажмите ячейку на развороте</span>';
+    return drawerBox(`${acts}<span class="hint">Раскладку и оформление удобнее менять на компьютере</span>`);
+  }
+
+  function drawerText(cx) {
+    const rows = cx.isCover
+      ? cx.page.texts.filter((x) => !x.disabled).map((x) => ({ id: x.id, name: x.role === 'text' ? 'Текст' : roleName(x.role), text: x.block.text }))
+      : (cx.project.spreads[cx.s.cur].texts ?? []).map((b, i) => ({ id: b.id, name: `Текст ${i + 1}`, text: b.text }));
+    const list = rows.length
+      ? rows.map((x) => `<div class="field"><label for="dt-${esc(x.id)}">${esc(x.name)}</label><input class="inp" id="dt-${esc(x.id)}" value="${esc(x.text)}" maxlength="200" data-dtext="${esc(x.id)}" data-fid="dt-${esc(x.id)}"></div>`).join('')
+      : `<div class="empty-state">${ic('text')}<b>Здесь нет текстов</b></div>`;
+    return drawerBox(`${list}<span class="hint">Шрифт, размер, цвет и новые надписи — на компьютере</span>`);
+  }
+
+  function drawerBook(cx) {
+    const p = cx.project;
+    return drawerBox(`<div class="field"><label>Название</label><input class="inp" value="${esc(p.title)}" data-field="title" data-fid="book-title" maxlength="80" aria-label="Название книги"></div>
+      <div class="field"><label>Формат</label><div class="tipwrap"${tip('format-mobile')}><input class="inp" value="${esc(p.format.replace('x', '×'))}" disabled></div></div>
+      <div class="field"><label>Прослойка · разворотов</label><input class="inp" value="${LAYER_NAME[p.layer] ?? p.layer} · ${p.spreads.length}" disabled></div>
+      <span class="hint">Прослойку и число разворотов меняют корешок и обложку: это на компьютере</span>
+      <button class="btn" data-act="flip" data-fid="flip-book"${tip('flip')}>${ic('flip')}Листать книгу</button>
+      <button class="btn" data-act="tour-start" data-fid="tour-start-m"${tourBusy() ? ' aria-disabled="true"' : ''}>${ic('q')}Показать обучение</button>`);
+  }
+
+  function drawerHtml(cx) {
+    const k = ui.drawer;
+    if (!k) return '';
+    const title = drawerTitle(k, cx);
+    const body = { photo: drawerPhoto, spread: drawerSpread, text: drawerText, book: drawerBook }[k](cx);
+    return `<div class="dscrim" data-act="drawer-close" data-fid="drawer-scrim"></div><div class="drawer" role="dialog" aria-label="${title}"><span class="grab"></span><div class="dhead"><h2 tabindex="-1" data-fid="drawer-title">${title}</h2>${btn('close', 'close', { id: 'drawer-close' })}</div><div class="pbody">${body}</div></div>`;
+  }
+
+  function openDrawer(k) { ui.drawer = k; ui.crop = false; ui.focusFid = 'drawer-title'; render(); }
+  function closeDrawer() { const k = ui.drawer; ui.drawer = null; ui.focusFid = k ? `tab-${k}` : null; render(); }
+
+  const urls = new Map();
+  function thumbUrl(id) {
+    if (!urls.has(id)) {
+      const bm = lib.thumbOf(id);
+      const c = document.createElement('canvas');
+      c.width = bm.width; c.height = bm.height;
+      c.getContext('2d').drawImage(bm, 0, 0);
+      urls.set(id, c.toDataURL('image/jpeg', 0.8));
+    }
+    return urls.get(id);
+  }
+
+  // Ориентиры обложки: загибы, безопасная зона, линии корешка, зона штрихкода (дизайн: холст, доска B1).
+  function coverGuides(L) {
+    const z = L.zones;
+    const { w: W, h: H } = L.size;
+    const p = (x, y, w, h) => pct(W, H, { x, y, w, h });
+    const [s0, s1] = z.spine;
+    const flap = z.flapLeft[1];
+    const [bx0, bx1] = z.barcode.x;
+    const [by0, by1] = z.barcode.y;
+    const thin = !z.spineTextAllowed;
+    return `<div class="g flap" style="${p(0, 0, flap, H)}"></div><div class="g flap" style="${p(W - flap, 0, flap, H)}"></div><div class="g flap" style="${p(flap, 0, W - 2 * flap, z.flapTopBottomMm)}"></div><div class="g flap" style="${p(flap, H - z.flapTopBottomMm, W - 2 * flap, z.flapTopBottomMm)}"></div>
+    <div class="g safe" style="${p(z.safe.x[0], z.safe.y[0], z.safe.x[1] - z.safe.x[0], z.safe.y[1] - z.safe.y[0])}"></div>
+    <div class="g vline" style="left:${(s0 / W) * 100}%"></div><div class="g vline" style="left:${(s1 / W) * 100}%"></div><div class="g vsafe" style="left:${((s0 + 2) / W) * 100}%"></div><div class="g vsafe" style="left:${((s1 - 2) / W) * 100}%"></div>
+    <div class="g barcode" style="${p(bx0, by0, bx1 - bx0, by1 - by0)}"></div><div class="tag w" style="left:${(bx0 / W) * 100}%;top:${((by0 - 9) / H) * 100}%"${tip('barcode', 'top')}>Штрихкод Фабрики</div>
+    <div class="tag i" style="left:${((s0 + s1) / 2 / W) * 100}%;top:${(0.8 / H) * 100}%;transform:translateX(-50%)">корешок ${z.spine[1] - z.spine[0]} мм</div>${thin ? `<div class="tag" style="left:${((s0 + s1) / 2 / W) * 100}%;top:45%;transform:translateX(-50%)">Текст на корешке не поместится</div>` : ''}`;
+  }
+
+  const floatPill = (r, W, H, inner, label) => {
+    const left = ((r.x + r.w / 2) / W) * 100;
+    const below = r.y / H < 0.2;
+    const top = (below ? (r.y + r.h) / H : r.y / H) * 100;
+    return `<div class="pillbar" data-fid="pill" style="left:${left}%;top:${top}%;transform:translate(-50%,${below ? '12px' : 'calc(-100% - 8px)'})" role="toolbar" aria-label="${label}">${inner}</div>`;
+  };
+
+  function pillHtml(cx, W, H) {
+    const c = cx.selCell;
+    if (!c || (c.state !== 'photo' && c.state !== 'empty')) return '';
+    const b = (n, k, id) => btn(n, k, { cls: 'pill', pos: 'top', id });
+    const done = `<button class="btn ok pill icon" data-act="deselect" data-fid="deselect" aria-label="${esc(TP.deselect[0])}"${tip('deselect', 'top')}>${ic('check')}</button>`;
+    const split = cx.isCover || isNarrow() ? '' : `${b('split-v', 'split-v', 'split-v')}${b('split-h', 'split-h', 'split-h')}${b('grid', 'split-grid', 'split-grid')}`;
+    let inner;
+    if (c.state === 'empty') inner = `${split ? `${split}<span class="sepv"></span>` : ''}${done}`;
+    else if (ui.crop) inner = `<button class="btn ok pill icon" data-act="crop-done" data-fid="crop-done" aria-label="${esc(TP['crop-done']?.[0] ?? TP.deselect[0])}"${tip('crop-done', 'top')}>${ic('check')}</button>`;
+    else inner = `${isNarrow() ? '' : b('crop', 'crop', 'crop')}${b('rotate', 'rotate', 'rotate')}${b('swap', 'swap', 'swap')}${cx.isCover || isNarrow() ? '' : b('text', 'caption', 'caption')}${split ? `<span class="sepv"></span>${split}` : ''}<span class="sepv"></span>${btn('trash', 'clear', { cls: 'pill danger', pos: 'top', id: 'clear' })}${done}`;
+    return floatPill(c.rect, W, H, inner, 'Действия с ячейкой');
+  }
+
+  // Панель над выбранным текстом: шрифт, размер, выравнивание, цвет, удалить. Всё правится здесь, на холсте.
+  function textToolHtml(cx, W, H) {
+    const t = cx.selText;
+    if (!t || ui.editText === t.id || isNarrow()) return '';   // на узком экране текст не правится
+    const b = t.block;
+    const tb = (n, k, id, extra = '') => btn(n, k, { cls: 'pill', pos: 'top', id }).replace('<button ', `<button ${extra} `);
+    const al = (v, k) => tb(`align-${v}`, k, `text-align`, `data-v="${v}" aria-pressed="${b.align === v}"`).replace('data-fid="text-align"', `data-fid="align-${v}"`);
+    const font = `<select class="inp" data-tfont data-fid="tfont" aria-label="${esc(TP['text-font'][0])}"${tip('text-font', 'top')}>${FONTS.map((f) => `<option value="${f.id}"${f.id === b.font ? ' selected' : ''}>${f.id}</option>`).join('')}</select>`;
+    const del = t.role === 'text' ? `${btn('trash', 'text-del', { cls: 'pill danger', pos: 'top', id: 'del-text' })}` : '';
+    const inner = `${font}<span class="sepv"></span>${tb('minus', 'text-smaller', 'text-smaller')}<span class="tsize">${Math.round(b.sizePt)}</span>${tb('plus', 'text-larger', 'text-larger')}<span class="sepv"></span>${al('left', 'text-left')}${al('center', 'text-center')}${al('right', 'text-right')}<span class="sepv"></span><input class="inp color" type="color" value="${b.color}" data-color="text" data-fid="tcolor" aria-label="${esc(TP['text-color'][0])}"${tip('text-color', 'top')}>${del}<button class="btn ok pill icon" data-act="deselect" data-fid="deselect" aria-label="${esc(TP.deselect[0])}"${tip('deselect', 'top')}>${ic('check')}</button>`;
+    return floatPill(t.rect, W, H, inner, 'Действия с текстом');
+  }
+
+  // Границы ячеек: полосы для перетаскивания там, где у какой-то ячейки есть край.
+  function borderHandles(cx, W, H) {
+    if (isNarrow() || cx.isCover || ui.crop) return '';
+    const sp = cx.project.spreads[cx.s.cur];
+    const g = sp.grid;
+    if (!g.cells.length) return '';
+    const a = workArea(profile, sp.marginMm);
+    const cum = (arr) => arr.reduce((o, x) => (o.push(o[o.length - 1] + x), o), [0]);
+    const px = cum(g.cols); const py = cum(g.rows);
+    const out = [];
+    const segs = (axis, b) => {
+      const pos = axis === 'v' ? 'c' : 'r'; const span = axis === 'v' ? 'cs' : 'rs'; const o = axis === 'v' ? 'r' : 'c'; const os = axis === 'v' ? 'rs' : 'cs';
+      const iv = g.cells.filter((c) => c[pos] === b || c[pos] + c[span] === b).map((c) => [c[o], c[o] + c[os]]).sort((x, y) => x[0] - y[0]);
+      const merged = [];
+      for (const v of iv) { const last = merged[merged.length - 1]; if (last && v[0] <= last[1]) last[1] = Math.max(last[1], v[1]); else merged.push([...v]); }
+      return merged;
+    };
+    for (let b = 1; b < g.cols.length; b++) {
+      if (sp.gridMode === 'pages' && Math.abs(px[b] - 0.5) < 1e-6) continue;
+      segs('v', b).forEach(([r0, r1], i) => {
+        const x = a.x + px[b] * a.w; const y0 = a.y + py[r0] * a.h; const y1 = a.y + py[r1] * a.h;
+        out.push(`<div class="bh v" data-axis="v" data-b="${b}" data-fid="bh-v${b}-${i}" style="left:${(x / W) * 100}%;top:${(y0 / H) * 100}%;height:${((y1 - y0) / H) * 100}%"${tip('border', 'top')}></div>`);
+      });
+    }
+    for (let b = 1; b < g.rows.length; b++) {
+      segs('h', b).forEach(([c0, c1], i) => {
+        const y = a.y + py[b] * a.h; const x0 = a.x + px[c0] * a.w; const x1 = a.x + px[c1] * a.w;
+        out.push(`<div class="bh h" data-axis="h" data-b="${b}" data-fid="bh-h${b}-${i}" style="top:${(y / H) * 100}%;left:${(x0 / W) * 100}%;width:${((x1 - x0) / W) * 100}%"${tip('border', 'top')}></div>`);
+      });
+    }
+    return out.join('');
+  }
+
+  // Ручки размера у выбранного текста и поле правки (двойной щелчок или Enter).
+  function textEditHtml(cx, W, H) {
+    const t = cx.selText;
+    if (!t) return '';
+    const r = t.rect;
+    const handles = t.vertical || ui.editText === t.id ? '' : [['nw', 0, 0], ['n', 0.5, 0], ['ne', 1, 0], ['e', 1, 0.5], ['se', 1, 1], ['s', 0.5, 1], ['sw', 0, 1], ['w', 0, 0.5]]
+      .map(([h, fx, fy]) => `<div class="thandle" data-h="${h}" data-fid="th-${h}" style="left:${((r.x + r.w * fx) / W) * 100}%;top:${((r.y + r.h * fy) / H) * 100}%"></div>`).join('');
+    let edit = '';
+    if (ui.editText === t.id) {
+      const b = t.block;
+      const ok = t.fontState === 'ok';
+      const fit = ok ? fitBlock(b, { w: r.w, h: r.h }) : { sizePt: b.sizePt, lines: [b.text] };
+      const sizeMm = fit.sizePt * PT_MM;
+      const pad = Math.max(0, (r.h - fit.lines.length * sizeMm * b.line) / 2);
+      edit = `<textarea class="tedit" data-field="inline" data-fid="tedit" aria-label="Текст" style="${pct(W, H, r)};font-family:'${esc(b.font)}',serif;font-size:${(sizeMm / W) * 100}cqw;line-height:${b.line};color:${b.color};text-align:${b.align};letter-spacing:${b.tracking / 1000}em;padding-top:${(pad / W) * 100}cqw">${esc(b.text)}</textarea>`;
+    }
+    return handles + edit;
+  }
+
+  function spreadHtml(cx) {
+    const { s, page: L } = cx;
+    const { w: W, h: H } = L.size;
+    const cells = L.cells.map((c, i) => {
+      const sel = s.sel === c.id ? ' sel' : '';
+      const crop = sel && ui.crop && c.state === 'photo' ? ' cropping' : '';
+      const st = pct(W, H, c.rect);
+      const label = `Ячейка ${i + 1}, ${c.state === 'empty' ? 'пустая' : c.state === 'missing' ? 'фото не найдено' : 'с фото'}`;
+      const common = `data-cell="${esc(c.id)}" role="button" tabindex="0" aria-label="${label}" style="${st}"`;
+      if (c.state === 'empty') return `<div class="cell empty${sel}" ${common}><span>${ic('plus')}Перетащите фото или нажмите</span></div>`;
+      if (c.state === 'missing') return `<div class="cell missing${sel}" ${common}><div>${ic('q')}<br>Фото не найдено<br>${esc(metaOf(c.photo)?.name ?? '')}</div></div>`;
+      const q = c.quality !== 'good' ? `<span class="q ${QCLS[c.quality]}"${tip(QTIP[c.quality], 'top')}>${Math.round(c.dpi)} dpi${c.quality === 'blurry' ? ' · размыто' : ''}</span>` : '';
+      return `<div class="cell${sel}${crop}" draggable="${crop ? 'false' : 'true'}" ${common}>${q}</div>`;
+    }).join('');
+    const texts = (L.texts ?? []).filter((t) => !t.disabled).map((t) => `<div class="tbox${s.sel === t.id ? ' sel' : ''}${t.vertical ? ' vertical' : ''}" data-text="${esc(t.id)}" role="button" tabindex="0" aria-label="${t.role === 'text' ? 'Текст' : esc(t.role)}" style="${pct(W, H, t.rect)}"></div>`).join('');
+    let g = '';
+    if (ui.guides) {
+      g = cx.isCover ? coverGuides(L)
+        : `<div class="g fold"></div><div class="g trim" style="${pct(W, H, L.guides.trim)}"></div><div class="g safe" style="${pct(W, H, L.guides.safe)}"></div>`;
+    }
+    if (!cx.isCover && !L.cells.length) {
+      const pick = isNarrow() ? '' : `<div style="width:min(100%,640px)">${panelLayoutCards(s)}</div>`;
+      return `<div class="spreadwrap"><div class="spread" style="display:grid;place-items:center;background:var(--surface)">${isNarrow() ? '' : `<div class="empty-state"><b>Выберите раскладку</b>${pick}</div>`}</div></div>`;
+    }
+    const over = cx.selText ? textToolHtml(cx, W, H) : pillHtml(cx, W, H);
+    return `<div class="spreadwrap"><div class="spread" style="--spread-bg:${esc(L.bg)};aspect-ratio:${W}/${H}"><canvas aria-hidden="true"></canvas>${cells}${texts}${g}${borderHandles(cx, W, H)}${textEditHtml(cx, W, H)}</div>${over}</div>`;
+  }
+  const panelLayoutCards = (s) => layoutCards(s.project.spreads[s.cur]).html;
+
+  function mainHtml(cx) {
+    const { s } = cx;
+    const n = s.project.spreads.length;
+    const min = spreadRange(profile, s.project.layer).min;
+    const cantDel = n - 1 < min;
+    const label = cx.isCover ? 'Обложка' : `Разворот ${s.cur + 1} из ${n}`;
+    const prog = cx.isCover ? 0 : ((s.cur + 1) / n) * 100;
+    const del = btn('eye', 'preview', { id: 'preview' }) + (cx.isCover ? '' : btn('copy', 'dup', { id: 'dup' }) + btn('trash', cantDel ? 'del-min' : 'del-spread', { cls: 'danger', id: 'del-spread', off: cantDel }));
+    const c1 = s.cur + 1;
+    const head = cx.isCover ? `<div class="sheadbar"><b>Обложка</b><small>корешок ${cx.project.cover.spineMm} мм</small></div>` : `<div class="sheadbar"><b>Разворот ${c1}</b><small>из ${n} · страницы ${c1 * 2 - 1}–${c1 * 2}</small></div>`;
+    const arrows = `<button class="arrow l" data-act="prev" data-fid="prev" aria-label="${esc(TP.prev[0])}"${s.cur === COVER ? ' aria-disabled="true"' : ''}${tip('prev', 'right')}>${ic('back')}</button><button class="arrow r" data-act="next" data-fid="next" aria-label="${esc(TP.next[0])}"${s.cur === n - 1 ? ' aria-disabled="true"' : ''}${tip('next', 'left')}>${ic('forward')}</button>`;
+    const top = isNarrow()
+      ? `<div class="float top" role="toolbar" aria-label="Разворот">${btn('back', 'prev', { id: 'prev', off: s.cur === COVER })}<span class="cnt">${label}</span><span class="prog"><i style="width:${prog}%"></i></span>${btn('forward', 'next', { id: 'next', off: s.cur === n - 1 })}${del}</div>`
+      : `${head}${arrows}<div class="float top" role="toolbar" aria-label="Разворот">${del}</div>`;
+    const addText = `<div class="float bc"><button class="btn primary round" data-act="add-text" data-fid="add-text" aria-label="${esc(TP['add-text'][0])}"${tip('add-text', 'top')}>${ic('text')}</button></div>`;
+    const bl = `<div class="float bl"><div class="seg" role="group" aria-label="${esc(TP.guides[0])}"${tip('guides', 'top')}><button data-act="guides-on" aria-pressed="${ui.guides}"${tip('guides-on', 'top')}>Линии</button><button data-act="guides-off" aria-pressed="${!ui.guides}"${tip('guides-off', 'top')}>Скрыть</button></div>${isNarrow() ? '' : `<span class="hintbar-in" tabindex="0"${tip('spread-move', 'top')}><kbd>Alt</kbd><kbd>←</kbd><kbd>→</kbd></span>`}</div>`;
+    return `<section class="main" aria-label="${cx.isCover ? 'Обложка' : 'Разворот'}">${top}${spreadHtml(cx)}${bl}${addText}</section>`;
+  }
+
+  // Предпросмотр (§2, §22.10): только чтение, без линий, рамок и подсказок; пустые ячейки не рисуются (как на печати).
+  function previewHtml(cx) {
+    const { s, page: L } = cx;
+    const n = s.project.spreads.length;
+    const { w: W, h: H } = L.size;
+    const title = cx.isCover ? 'Обложка' : `Разворот ${s.cur + 1} из ${n}`;
+    const texts = (L.texts ?? []).filter((t) => !t.disabled).map((t) => `<div class="tbox${t.vertical ? ' vertical' : ''}" aria-hidden="true" style="${pct(W, H, t.rect)}"></div>`).join('');
+    const arrows = `<button class="arrow l" data-act="prev" data-fid="prev" aria-label="${esc(TP.prev[0])}"${s.cur === COVER ? ' aria-disabled="true"' : ''}${tip('prev', 'right')}>${ic('back')}</button><button class="arrow r" data-act="next" data-fid="next" aria-label="${esc(TP.next[0])}"${s.cur === n - 1 ? ' aria-disabled="true"' : ''}${tip('next', 'left')}>${ic('forward')}</button>`;
+    return `<section class="pvw" aria-label="Предпросмотр"><div class="pvhead"><span class="pvt">${ic('eye')}<b>Предпросмотр · ${title}</b></span>${isNarrow() ? '' : '<span class="pvk"><kbd>Esc</kbd> вернуться к правке</span>'}${btn('close', 'close', { id: 'preview-close' })}</div>
+      <div class="pvbody"><div class="spreadwrap" style="--pv-k:${W / H}"><div class="spread" style="--spread-bg:${esc(L.bg)};aspect-ratio:${W}/${H}"><canvas aria-hidden="true"></canvas>${texts}</div></div>${arrows}</div>
+      <p class="hint pvhint">Направляющие и подсказки скрыты, правок нет. Стрелки ← → листают развороты</p></section>`;
+  }
+
+  function filmHtml(cx) {
+    const { s } = cx;
+    const byAt = new Map();
+    for (const it of cx.checks) {
+      if (it.level === 'tip') continue;
+      const cur = byAt.get(it.where.at);
+      if (it.level === 'error' || !cur) byAt.set(it.where.at, it.level);
+    }
+    const dot = (at) => (byAt.has(at) ? `<i class="dot ${byAt.get(at) === 'error' ? 'bad' : ''}"${tip(byAt.get(at) === 'error' ? 'dot-bad' : 'dot-warn', 'top')}></i>` : '');
+    const cover = `<button class="thumb cover" data-go="${COVER}" data-fid="go-cover"${s.cur === COVER ? ' aria-current="true"' : ''} aria-label="Обложка"><span class="box"><canvas data-film="${COVER}"></canvas>${dot('cover')}</span><span class="n">Обложка</span></button>`;
+    const movable = s.project.spreads.length > 1;
+    const thumbs = s.project.spreads.map((_, i) => `<button class="thumb" data-go="${i}" data-fid="go-${i}"${movable ? ` data-sort${tip('spread-move', 'top')}` : ''}${s.cur === i ? ' aria-current="true"' : ''} aria-label="Разворот ${i + 1}"><span class="box"><canvas data-film="${i}"></canvas>${dot(i)}</span><span class="n">${i + 1}</span></button>`).join('');
+    return `<nav class="film" aria-label="Развороты">${cover}${thumbs}<button class="btn add" data-act="add-spread" data-fid="add-spread"${tip('add-spread', 'top')}>${ic('plus')}Разворот</button>${isNarrow() ? '' : `<span class="fstat">Книга<b>${s.project.spreads.length} ${plural(s.project.spreads.length, 'разворот', 'разворота', 'разворотов')} · ${s.project.spreads.length * 2} стр.</b></span>`}</nav>`;
+  }
+
+  /* ---------- диалоги ---------- */
+  function dialogHtml(cx) {
+    const d = ui.dialog;
+    if (!d) return '';
+    if (d.kind === 'spine') {
+      const { plan } = d;
+      const delta = plan.deltaPx == null ? 'Зоны' : `Обложка станет ${plan.deltaPx > 0 ? 'шире' : 'уже'} на ${Math.abs(plan.deltaPx)} px; зоны`;
+      return `<div class="scrim" data-act="dlg-cancel-bg"><div class="dialog" role="dialog" aria-modal="true" aria-label="Изменить корешок"><div class="dh"><h3>Изменить корешок?</h3>${btn('close', 'close', { id: 'dlg-cancel' })}</div>
+        <div class="db"><p style="margin:0">Корешок станет ${plan.spineTo} мм (был ${plan.spineFrom}). ${delta} и корешок пересчитаются.</p>${cx.project.cover.template === 'ready' ? `<p style="margin:var(--s2) 0 0">Готовая обложка рассчитана на корешок ${plan.spineFrom} мм; нужен новый файл или подгонка в рамке.</p>` : ''}</div>
+        <div class="df"><button class="btn" data-act="dlg-cancel" data-fid="dlg-cancel2">Отмена</button><button class="btn primary" data-act="dlg-ok" data-fid="dlg-ok" data-primary>Изменить</button></div></div></div>`;
+    }
+    if (d.kind === 'tour-ask') {
+      return `<div class="scrim"><div class="dialog" role="dialog" aria-modal="true" aria-label="Хотите пройти обучение?"><div class="dh"><h3>Хотите пройти обучение?</h3>${btn('close', 'close', { id: 'dlg-cancel' })}</div>
+        <div class="db"><span style="font-size:var(--fs-sm)">Покажем за минуту, где что лежит. Книга при этом не меняется</span><div class="tour-ask-steps"><span>Фото</span><span>Разворот</span><span>Инструменты</span><span>Лента</span><span>Проверка и печать</span></div><span class="hint">Позже обучение можно запустить ${isNarrow() ? 'в «Книга» → «Показать обучение»' : 'кнопкой «?» в шапке'}</span></div>
+        <div class="df"><button class="btn" data-act="tour-no" data-fid="dlg-cancel2">Не сейчас</button><button class="btn primary" data-act="tour-yes" data-fid="dlg-ok" data-primary>Пройти обучение</button></div></div></div>`;
+    }
+    if (d.kind === 'format') return formatHtml(d);
+    if (d.kind === 'share') return shareHtml(d);
+    if (d.kind === 'print') return print.html();
+    if (d.kind === 'version') return versionHtml(d);
+    if (d.kind === 'recent') return recentHtml(d);
+    if (d.kind === 'new') return newBookHtml(d);
+    if (d.kind === 'openerr') {
+      return `<div class="scrim" data-act="dlg-cancel-bg"><div class="dialog" role="dialog" aria-modal="true" aria-label="Книга не открылась"><div class="dh"><h3>Книга не открылась</h3>${btn('close', 'close', { id: 'dlg-cancel' })}</div>
+        <div class="db"><div class="banner bad">${ic('warn')}<span class="t">${esc(d.text)}</span></div>${d.name ? `<span class="hint">${esc(d.name)}</span>` : ''}</div>
+        <div class="df"><button class="btn" data-act="dlg-cancel" data-fid="dlg-cancel2">Закрыть</button><button class="btn primary" data-act="open-file" data-fid="dlg-ok" data-primary>Открыть другой файл</button></div></div></div>`;
+    }
+    return `<div class="scrim" data-act="dlg-cancel-bg"><div class="dialog wide" role="dialog" aria-modal="true" aria-label="Проверка перед печатью"><div class="dh"><h3>Проверка перед печатью</h3>${btn('close', 'close', { id: 'dlg-cancel' })}</div><div class="db">${checksList(cx.checks)}</div></div></div>`;
+  }
+
+  // Окно «Сменить формат?» (ЛОГИКА §23.3, доска N1).
+  function formatHtml(d) {
+    const { plan: pl } = d;
+    const kv = (a, b) => `<dt>${a}</dt><dd>${b}</dd>`;
+    const LAY = { none: 'без', '1mm': '1 мм', '2mm': '2 мм' };
+    const rows = kv('Формат', `${pl.from.label} → ${pl.to.label}`)
+      + kv('Разворот', `${pl.from.spreadMm.join('×')} → ${pl.to.spreadMm.join('×')} мм`)
+      + kv('Обложка', `${pl.from.coverPx ? pl.from.coverPx.join('×') : '—'} → ${pl.to.coverPx.join('×')} px`)
+      + kv('Корешок', `${pl.from.spine} → ${pl.to.spine} мм`)
+      + (pl.layerReset ? kv('Прослойка', `${LAY[pl.from.layer]} → ${LAY[pl.to.layer]}`) : '');
+    const notes = [
+      pl.photos ? `Фото подгонятся под новые пропорции: ${pl.photos}. Исходные файлы не меняются, кадр можно поправить вручную` : '',
+      pl.layerReset ? `Прослойка ${LAY[pl.from.layer]} будет сброшена: в ${pl.to.label} её нет` : '',
+      pl.rebuilt ? `Раскладка перестроится на ${pl.rebuilt} ${plural(pl.rebuilt, 'развороте', 'разворотах', 'разворотах')}: ячейки получались меньше 20 мм` : '',
+      pl.moved ? `Тексты сдвинутся вместе с книгой: ${pl.moved}` : '',
+      pl.ready ? 'Готовая обложка: нужен файл другого размера, предупреждение W11 покажет, как вписать' : '',
+    ].filter(Boolean);
+    const err = d.error ? `<div class="banner bad">${ic('warn')}<span class="t">${esc(d.error)}</span></div>` : '';
+    const body = `${err}<dl class="kv">${rows}</dl>${notes.length ? `<ul style="margin:0;padding-left:var(--s4);display:flex;flex-direction:column;gap:var(--s1);font-size:var(--fs-sm)">${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}<p class="hint" style="margin:0">Отменить смену можно одним шагом</p>`;
+    const foot = `<button class="btn" data-act="dlg-cancel" data-fid="dlg-cancel2">Отмена</button><button class="btn primary" data-act="${d.error ? 'dlg-cancel' : 'dlg-ok'}" data-fid="dlg-ok" data-primary${d.error ? ' aria-disabled="true"' : ''}>Сменить формат</button>`;
+    return dlgShell(`Сменить формат на ${pl.to.label}?`, body, foot);
+  }
+
+  // Смена формата одной записью истории; автофокус считается по миниатюрам (ЛОГИКА §23.4–23.8).
+  function changeFormat(id) {
+    const s = store.get();
+    const to = resolve(id);
+    if (!to) return say('warn', 'Формат не найден');
+    const r = applyFormatChange(s.project, profile, to, { focusOf: (pid) => lib.focusOf(pid), photos: (pid) => metaOf(pid) });
+    if (!r.ok) {
+      ui.dialog = { kind: 'format', plan: planFormatChange(s.project, profile, to), run: () => changeFormat(id), error: r.message };
+      return render();
+    }
+    const st = r.stats;
+    store.commit(r.project); store.patch({ sel: null });
+    ui.crop = false;
+    const parts = [`Формат теперь ${r.project.format.replace('x', '×')}`, `фото подогнаны: ${st.photos}`];
+    if (st.rebuilt.length) parts.push(`Раскладка перестроена: ${st.rebuilt.length} ${plural(st.rebuilt.length, 'разворот', 'разворота', 'разворотов')}`);
+    if (st.freed.length) parts.push(returned(st.freed.length));
+    if (st.lowQuality) parts.push(`У ${st.lowQuality} фото разрешение ниже нормы`);
+    if (st.noFocus) parts.push(`Главное в кадре не найдено у ${st.noFocus} фото: взят центр`);
+    ui.banner = { kind: 'ok', text: parts.join(' · '), undo: true, undoLabel: 'Вернуть' };
+    ui.focusFid = null;
+    render();
+  }
+
+  // Список замечаний: общий для окна проверки и шага «Проблемы» при сохранении.
+  function checksList(items, pfx = 'chk') {
+    const where = (it) => `data-act="goto" data-at="${it.where.at}"${it.where.cell ? ` data-cell-id="${esc(it.where.cell)}"` : ''}${it.where.text ? ` data-text-id="${esc(it.where.text)}"` : ''}`;
+    const LV = { error: ['p', 'lv-error'], warn: ['w', 'lv-warn'], tip: ['i', 'lv-tip'] };
+    return items.length
+      ? `<ul class="list">${items.map((it, k) => `<li><span class="lv ${LV[it.level][0]}" tabindex="0"${tip(LV[it.level][1])}>${LEVELS[it.level]}</span><button class="btn ghost tx" ${where(it)} data-fid="${pfx}-${k}" style="justify-content:flex-start;white-space:normal;text-align:left;flex:1">${esc(it.text)}</button></li>`).join('')}</ul>`
+      : `<div class="empty-state">${ic('check')}<b>Замечаний нет</b></div>`;
+  }
+
+  const dlgShell = (title, body, foot, wide = false, close = true) => `<div class="scrim"${close ? ' data-act="dlg-cancel-bg"' : ''}><div class="dialog${wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="dh"><h3>${esc(title)}</h3>${close ? btn('close', 'close', { id: 'dlg-cancel' }) : ''}</div><div class="db">${body}</div><div class="df">${foot}</div></div></div>`;
+
+  // Какую версию открыть (ЛОГИКА §11): автосохранение новее файла.
+  function versionHtml(d) {
+    const { file, browser, diverged } = d.offer;
+    const n = (pr) => `${pr.spreads.length} ${plural(pr.spreads.length, 'разворот', 'разворота', 'разворотов')}`;
+    const lead = diverged ? 'Правки есть и в браузере, и в файле. Какую версию открыть?' : `В браузере есть более новая версия книги (${whenText(browser.savedAt)}). Открыть её или файл?`;
+    return dlgShell('Какую версию открыть?',
+      `<p style="margin:0">${lead}</p><div class="cards"><div class="card" aria-pressed="true" style="padding:var(--s3)"><span class="t">Новая из браузера</span><small class="hint">${whenText(browser.savedAt)} · ${n(browser.project)}</small></div><div class="card" style="padding:var(--s3)"><span class="t">Файл</span><small class="hint">${whenText(file.savedAt)} · ${n(file.project)}</small></div></div><p class="hint" style="margin:0">Другая версия сохранится как «Копия до восстановления» в недавних.</p>`,
+      `<button class="btn" data-act="ver-pick" data-v="file" data-fid="ver-file">Файл</button><button class="btn primary" data-act="ver-pick" data-v="browser" data-fid="ver-browser" data-primary>Новую из браузера</button>`);
+  }
+
+  // Новая книга (ЛОГИКА §4, доска C1): название, формат, прослойка, число разворотов; корешок считается сразу.
+  function newBookHtml(d) {
+    const np = resolve(d.format) ?? profile;
+    const c = checkNewBook(np, d);
+    const unsaved = !persist.info().idbOk && persist.info().dirtyFile;
+    const layerBtn = ([v, text]) => (np.spineMmByPages.maxSpreads[v] === undefined
+      ? `<button data-act="nb-layer" data-v="${v}" data-fid="nb-layer-${v}" aria-pressed="false" aria-disabled="true"${tip('layer-na', 'top')}>${text}</button>`
+      : `<button data-act="nb-layer" data-v="${v}" data-fid="nb-layer-${v}" aria-pressed="${d.layer === v}">${text}</button>`);
+    const layerSeg = `<div class="seg" role="group" aria-label="Прослойка" style="align-self:flex-start">${[['none', 'Без'], ['1mm', '1 мм'], ['2mm', '2 мм']].map(layerBtn).join('')}</div>`;
+    const formats = `<div class="fmtpick" role="radiogroup" aria-label="Формат">${formatList(catalog).map((f) => `<button role="radio" aria-checked="${f.id === d.format}" tabindex="${f.id === d.format ? 0 : -1}" data-act="nb-format" data-v="${f.id}" data-fid="nb-format-${f.id}"><i style="width:${f.trimMm[0] * 0.16}px;height:${f.trimMm[1] * 0.16}px"></i>${f.label.replace('x', '×')}</button>`).join('')}</div>`;
+    const count = `<input class="inp${c.ok ? '' : ' err'}" value="${esc(d.count)}" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Число разворотов" data-nb="count" data-fid="nb-count"${c.ok ? '' : ' aria-invalid="true"'} aria-describedby="nb-hint">`;
+    const body = `<div class="field"><label for="nb-title">Название</label><input class="inp" id="nb-title" value="${esc(d.title)}" maxlength="80" autocomplete="off" data-nb="title" data-fid="nb-title" data-autofocus></div>
+      <div class="field">${lblh('Формат', 'format')}${formats}</div>
+      <div class="field">${lblh('Прослойка', 'layer')}${layerSeg}</div>
+      <div class="field">${lblh('Число разворотов', 'spreads')}${count}<span class="hint${c.ok ? '' : ' err'}" id="nb-hint" role="${c.ok ? 'status' : 'alert'}">${esc(c.ok ? c.hint : c.error)}</span>${c.ok ? `<span class="hint">${esc(c.spreadHint)}</span>` : ''}</div>
+      ${unsaved ? `<div class="banner warn">${ic('warn')}<span class="t">Текущая книга не записана в файл и в браузере не хранится. Сохраните её, иначе правки пропадут</span></div>` : ''}`;
+    const create = c.ok
+      ? '<button class="btn primary" data-act="nb-create" data-fid="nb-create">Создать</button>'
+      : `<button class="btn primary disabled" aria-disabled="true" data-fid="nb-create"${tip('create-off', 'top')}>Создать</button>`;
+    return dlgShell('Новая книга', body, `<button class="btn" data-act="dlg-cancel" data-fid="dlg-cancel2">Отмена</button>${create}`);
+  }
+
+  // Листалка (§19): снимок книги на момент открытия; книга закрыта, если на экране обложка, иначе раскрыта на текущем развороте.
+  function openFlip() {
+    if (ui.viewer?.open || ui.first) return;
+    const s = store.get();
+    ui.viewer = openViewer({
+      profile, project: s.project, startPos: s.cur === COVER ? 0 : s.cur + 1,
+      layoutOf, lib, fonts, metaOf,
+      onClose: () => { ui.viewer = null; render(); },
+      onPickFolder: () => pickFolder(),
+    });
+  }
+
+  async function createBook() {
+    const d = ui.dialog;
+    if (d?.kind !== 'new') return;
+    const r = buildNewBook(resolve(d.format) ?? profile, d);
+    if (!r.ok) return render();
+    await persist.openNew(r.project);
+    ui.dialog = null; ui.crop = false; ui.ltab = 'book'; ui.first = false;
+    ui.banner = { kind: 'ok', text: `Создана книга «${r.project.title}»` };
+    render();
+  }
+
+  // Недавние книги этого браузера (до 10).
+  function recentHtml(d) {
+    let list;
+    if (!d.items) list = '<div class="empty-state"><span>Читаю список…</span></div>';
+    else {
+      list = `<ul class="list">${d.items.map((r) => `<li>${r.thumb ? `<img class="rthumb" src="${esc(r.thumb)}" alt="">` : '<span class="rthumb"></span>'}<span class="tx" style="flex:1;min-width:0"><b>${esc(r.title)}</b><br><small class="hint">${whenText(r.savedAt)} · ${r.spreads} ${plural(r.spreads, 'разворот', 'разворота', 'разворотов')}</small></span>${d.confirm === r.id
+        ? `<span class="hint">Удалить из браузера? Файл на диске останется</span><button class="btn" data-act="recent-no" data-fid="rc-no-${esc(r.id)}">Отмена</button><button class="btn danger" data-act="recent-del" data-id="${esc(r.id)}" data-fid="rc-del-${esc(r.id)}">Удалить</button>`
+        : `<button class="btn" data-act="recent-open" data-id="${esc(r.id)}" data-fid="rc-open-${esc(r.id)}">Открыть</button>${btn('trash', 'recent-del', { id: 'recent-ask', cls: 'danger' }).replace('<button', `<button data-id="${esc(r.id)}"`)}`}</li>`).join('')}<li><span class="rthumb"></span><span class="tx" style="flex:1;min-width:0"><b>${esc(SAMPLE_TITLE)} · пример</b><br><small class="hint">Готовый пример · ${SAMPLE_SPREADS} разворотов</small></span><button class="btn" data-act="recent-sample" data-fid="rc-sample">Открыть</button></li></ul>`;
+    }
+    return dlgShell('Недавние книги', list, `<button class="btn" data-act="dlg-cancel" data-fid="dlg-cancel2">Закрыть</button><button class="btn" data-act="new-book" data-fid="rc-new">${ic('plus')}Новая книга</button>${isNarrow() ? '' : `<button class="btn" data-act="open-package" data-fid="rc-pkg">${ic('folder')}Открыть пакет</button>`}<button class="btn primary" data-act="open-file" data-fid="dlg-ok" data-primary>${ic('folder')}Открыть файл</button>`, true);
+  }
+
+  /* ---------- первый запуск: в браузере нет ни одной книги (ЛОГИКА §13) ---------- */
+  const firstTopbar = () => `<header class="topbar"><div class="title"><b>Конструктор фотокниг</b></div><span class="sp"></span>${isNarrow() ? '' : `<button class="btn" data-act="open-package" data-fid="first-pkg-top"${tip('open-package', 'bottom')}>${ic('folder')}Открыть пакет</button>`}${btn('folder', 'open-file', { id: 'recent' })}</header>`;
+  const firstHtml = () => `<section class="firstrun" aria-label="Первый запуск"><div class="empty-state">${ic('book')}<h1>Соберите фотокнигу для печати</h1><span>Начните с формата и числа разворотов</span><div class="row"><button class="btn primary" data-act="new-book" data-fid="first-new" data-autofocus>${ic('plus')}Новая книга</button><button class="btn" data-act="open-file" data-fid="first-open">${ic('folder')}Открыть файл</button>${isNarrow() ? '' : `<button class="btn" data-act="open-package" data-fid="first-pkg">${ic('folder')}Открыть пакет</button>`}</div><span class="hint">Книга хранится в этом браузере и сохраняется сама. Файл создаётся по кнопке «Сохранить»</span></div></section>`;
+
+  /* ---------- отрисовка ---------- */
+  function render() {
+    // Первый вход (§24.1): вопрос один раз, когда нет другого окна, экран «Первый запуск» уже позади и нет записи в хранилище.
+    if (ui.booted && shouldAsk({ storage: tourStorage, first: ui.first, busy: tourBusy(), tourOn: tour.active(), asked: ui.tourAsked })) { ui.tourAsked = true; ui.dialog = { kind: 'tour-ask' }; }
+    const cx = context();
+    const keep = { rail: root.querySelector('.photos')?.scrollTop ?? 0, lbody: root.querySelector('.rail .pbody')?.scrollTop ?? 0, panel: root.querySelector('.panel .pbody')?.scrollTop ?? 0, film: root.querySelector('.film')?.scrollLeft ?? 0 };
+    const focus = document.activeElement?.dataset?.fid;
+    const narrow = isNarrow();
+    if (!narrow) ui.drawer = null;
+    root.className = `app${narrow ? ' narrow' : ''}`;
+    root.style.setProperty('--spread-ar', `${profile.spread.mm[0]}/${profile.spread.mm[1]}`);
+    root.style.setProperty('--spread-k', String(spreadAspect(profile)));
+    root.classList.toggle('first', ui.first);
+    root.classList.toggle('previewing', !!ui.preview && !ui.first);
+    if (ui.preview && !ui.first) morph(root, previewHtml(cx) + dialogHtml(cx)); else morph(root, ui.first ? firstTopbar() + bannerHtml() + firstHtml() + dialogHtml(cx) : topbar(cx) + bannerHtml() + (narrow ? '' : railHtml(cx)) + mainHtml(cx) + filmHtml(cx) + (narrow ? miniTabsHtml(cx) + drawerHtml(cx) : rightPanelHtml(cx)) + dialogHtml(cx));
+    const q = (sel) => root.querySelector(sel);
+    if (q('.photos')) q('.photos').scrollTop = keep.rail;
+    if (q('.rail .pbody')) q('.rail .pbody').scrollTop = keep.lbody;
+    if (q('.panel .pbody')) q('.panel .pbody').scrollTop = keep.panel;
+    if (q('.film')) q('.film').scrollLeft = keep.film;
+    if (focus && document.activeElement?.dataset?.fid !== focus) root.querySelector(`[data-fid="${CSS.escape(focus)}"]`)?.focus();
+    if (ui.focusFid) { root.querySelector(`[data-fid="${CSS.escape(ui.focusFid)}"]`)?.focus(); ui.focusFid = null; }
+    if (ui.dialog && !ui.dialog.focused) {
+      ui.dialog.focused = true;
+      if (!document.activeElement?.matches?.('.dialog input.inp')) (q('.dialog [data-autofocus]') ?? q('.dialog [data-primary]') ?? q('.dialog .btn'))?.focus();   // пока вводят в поле, фокус у него
+    }
+    root.classList.toggle('has-dialog', !!ui.dialog);
+    revealCurrent();
+    paint();
+    loadPreviews();
+    tour.place();
+  }
+
+  // Лента разворотов подкручивается, только если текущий разворот вышел за её край (лишняя прокрутка прячет подсказки).
+  function revealCurrent() {
+    const film = root.querySelector('.film');
+    const cur = film?.querySelector('[aria-current]');
+    if (!cur) return;
+    const f = film.getBoundingClientRect(); const c = cur.getBoundingClientRect();
+    if (c.left < f.left || c.right > f.right) cur.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }
+  const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Смена разворота: холст мягко проявляется (расчёт и рисование те же, меняется только появление).
+  function fadeSpread() {
+    const sp = root.querySelector('.spread');
+    const ms = parseFloat(getComputedStyle(root).getPropertyValue('--dur-2'));
+    if (sp && ms > 0) sp.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: ms, easing: getComputedStyle(root).getPropertyValue('--ease').trim() || 'ease-out' });
+  }
+
+  function paint() {
+    const s = store.get();
+    const o = { ...colors(), fonts };
+    const c = root.querySelector('.spread canvas');
+    if (c) {
+      const L = layoutOf(s.cur);
+      sizeCanvas(c, c.parentElement.clientWidth, L, window.devicePixelRatio);
+      drawSpread(c.getContext('2d'), L, bitmapOf, metaOf, { ...o, skipText: ui.editText });
+    }
+    root.querySelectorAll('canvas[data-film]').forEach((f) => {
+      const i = Number(f.dataset.film);
+      const L = layoutOf(i);
+      sizeCanvas(f, i === COVER ? 104 : 132, L, 2);
+      drawSpread(f.getContext('2d'), L, (id) => lib.thumbOf(id), metaOf, o);
+    });
+  }
+
+  async function loadPreviews() {
+    const s = store.get();
+    const ids = new Set(layoutOf(s.cur).cells.filter((c) => c.state === 'photo').map((c) => c.photo));
+    const todo = [...ids].filter((id) => !lib.previewOf(id) && lib.has(id));
+    if (!todo.length) return;
+    const at = s.cur;
+    await Promise.all(todo.map((id) => lib.ensurePreview(id, ids)));
+    if (store.get().cur === at) paint();
+  }
+
+  /* ---------- действия ---------- */
+  async function importList(list) {
+    if (!list.length) return;
+    say('info', `Читаю фото: ${list.length}`);
+    const known = new Set(ui.photos.map((p) => p.id));
+    const r = await lib.add(list, known, (i, n) => { if (i % 5 === 0 || i === n) { ui.banner = { kind: 'info', text: `Читаю фото: ${i} из ${n}` }; render(); } });
+    ui.photos.push(...r.added);
+    say(r.counts.added ? 'ok' : 'warn', r.text);
+  }
+
+  // Имя проекта (для файлов на диске, §10.1) по умолчанию — название первой выбранной папки с фото; позже папки его не меняют.
+  function nameFromFolder(folder) {
+    const p = store.get().project;
+    if (p.name !== undefined || !folder) return;
+    const r = setName(p, folder);
+    if (r.project !== p) store.commit(r.project);
+  }
+
+  async function pickFolder() {
+    try {
+      if (window.showDirectoryPicker) {
+        const dir = await window.showDirectoryPicker({ mode: 'read' });
+        nameFromFolder(dir.name);
+        await importList(await filesFromDirectory(dir));
+        return;
+      }
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+      say('bad', 'Не удалось открыть папку. Перетащите фото на экран');
+      return;
+    }
+    const inp = Object.assign(document.createElement('input'), { type: 'file', multiple: true, accept: 'image/jpeg,image/png,image/webp,.heic,.heif' });
+    inp.onchange = () => importList([...inp.files].map((file) => ({ file, path: file.name })));
+    inp.click();
+  }
+
+  // Готовая обложка из файла (ЛОГИКА §7.5): файл читается как фото, встаёт в слот «full» с шаблоном «Готовый файл» одним шагом.
+  async function pickCoverFile() {
+    const inp = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/jpeg,image/png,image/webp,.pdf,.tif,.tiff' });
+    inp.onchange = async () => {
+      const file = inp.files?.[0];
+      if (!file) return;
+      const r = await lib.addCover(file, new Set());
+      if (!r.ok) return say('bad', r.message.startsWith('Этот формат') || r.message.startsWith('HEIC') ? r.message : `Не удалось прочитать файл обложки: ${r.message}`);
+      if (r.meta && !ui.photos.some((p) => p.id === r.id)) ui.photos.push(r.meta);
+      const s = store.get();
+      ui.crop = false;
+      if (apply(setReadyCover(s.project, r.id), 'Готовая обложка поставлена, ')) store.patch({ sel: 'full' });
+    };
+    inp.click();
+  }
+
+  /* ---------- файл, ссылка, недавние ---------- */
+  const missingPhotos = () => [...usage(store.get().project).keys()].filter((id) => !metaOf(id)).length;
+
+  // Книга открыта (файл, ссылка, браузер): диалоги закрыты, о ненайденных фото сказано сразу (ЛОГИКА §5.3).
+  function afterOpen(r, lead = 'Книга открыта') {
+    ui.dialog = null; ui.crop = false; ui.first = false;
+    const miss = missingPhotos();
+    const note = r.note ?? (r.migrated ? 'Файл обновлён до текущей версии' : lead);
+    ui.banner = miss
+      ? { kind: 'warn', text: `${note}. Не найдено ${miss} фото`, action: { act: 'add-photos', label: 'Указать папку' } }
+      : { kind: r.readOnly ? 'info' : 'ok', text: note };
+    render();
+  }
+
+  function handleOpen(r) {
+    if (!r.ok) { ui.dialog = { kind: 'openerr', text: r.message, name: r.name }; return render(); }
+    if (r.ask) { ui.dialog = { kind: 'version', offer: r }; return render(); }
+    afterOpen(r);
+  }
+
+  async function saveFile(as) {
+    const r = await persist.saveFile({ as });
+    if (r.ok) return say('ok', r.downloaded ? `Файл ${r.name} скачан` : `Сохранено в файл ${r.name}`);
+    if (r.cancelled) return render();
+    say('bad', r.message);
+  }
+
+  async function openFilePicker() {
+    try {
+      if (fsSupported()) {
+        const [h] = await window.showOpenFilePicker({ types: FILE_TYPES, multiple: false, id: 'fotokniga-project' });
+        return handleOpen(await persist.openFile(h));
+      }
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+      return say('bad', 'Не удалось открыть файл');
+    }
+    const inp = Object.assign(document.createElement('input'), { type: 'file', accept: '.json,application/json' });
+    inp.onchange = async () => { if (inp.files[0]) handleOpen(await persist.openFile(inp.files[0])); };
+    inp.click();
+  }
+
+  /* ---------- пакет книги: «Поделиться», «Открыть пакет», #book= (ЛОГИКА §20) ---------- */
+  const spreadsWord = (n) => `${n} ${plural(n, 'разворот', 'разворота', 'разворотов')}`;
+
+  function shareHtml(d) {
+    const left = (t) => `<button class="btn" data-act="dlg-cancel" data-fid="dlg-cancel2">${t}</button>`;
+    if (!canWriteDir()) {
+      return dlgShell('Поделиться книгой', `<div class="banner info">${ic('info')}<span class="t">${esc(PKG_MSG.noWrite)}</span></div>`,
+        `${left('Закрыть')}<button class="btn primary" data-act="share-savefile" data-fid="dlg-ok" data-primary>${ic('save')}Сохранить в файл</button>`);
+    }
+    if (d.phase === 'run') {
+      const pc = d.n ? Math.round((100 * (d.i - 1)) / d.n) : 0;
+      return dlgShell('Записываю пакет…', `<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}"><i style="width:${pc}%"></i></div><p style="margin:0" role="status">Копирую фото ${d.i} из ${d.n}</p>`,
+        `<button class="btn" data-act="share-stop" data-fid="share-stop">Остановить</button>`, false, false);
+    }
+    if (d.phase === 'done') {
+      const r = d.result;
+      return dlgShell('Пакет готов', `<div class="banner ok">${ic('check')}<span class="t">Готово: папка «${esc(r.folder)}», ${r.photos} фото, ${esc(mbText(r.bytes))}. Заархивируйте её и передайте. Получатель открывает её кнопкой «Открыть пакет»</span></div>`,
+        `<button class="btn primary" data-act="dlg-cancel" data-fid="dlg-ok" data-primary>Закрыть</button>`);
+    }
+    const { plan } = d;
+    const miss = plan.missing.length;
+    const err = d.err ? `<div class="banner ${d.err.kind}">${ic('warn')}<span class="t">${esc(d.err.text)}</span></div>` : '';
+    if (!plan.entries.length) {
+      return dlgShell('Поделиться книгой', `<div class="banner bad">${ic('warn')}<span class="t">${esc(PKG_MSG.none)}</span></div>`,
+        `${left('Закрыть')}<button class="btn primary" data-act="share-folder" data-fid="dlg-ok" data-primary>Указать папку</button>`);
+    }
+    const warn = miss ? `<div class="banner warn">${ic('warn')}<span class="t">Для ${miss} фото нет файлов. В пакет они не войдут: у получателя на их местах будет пусто</span></div>` : '';
+    const nm = esc(packageFolderName(d.name, []));
+    const body = `${err}${warn}<p style="margin:0">В пакет войдут: <b>${spreadsWord(plan.spreads)}, ${plan.entries.length} фото, ≈ ${esc(mbText(plan.bytes))}</b></p><div class="field"><label for="share-name">Имя папки</label><input class="inp" id="share-name" value="${esc(d.name)}" maxlength="60" autocomplete="off" data-share="name" data-fid="share-name" data-autofocus><small class="hint">Внутри выбранной папки появится «${nm}»: макет, фото и пакет.json. Папку можно заархивировать и передать</small></div>`;
+    const foot = miss
+      ? `${left('Отмена')}<button class="btn" data-act="share-folder" data-fid="share-folder">Указать папку</button><button class="btn primary" data-act="share-go" data-fid="dlg-ok" data-primary>Записать без них</button>`
+      : `${left('Отмена')}<button class="btn primary" data-act="share-go" data-fid="dlg-ok" data-primary>${ic('folder')}Выбрать место и записать</button>`;
+    return dlgShell('Поделиться книгой', body, foot);
+  }
+
+  function openShare() {
+    if (ui.first) return;
+    const project = store.get().project;
+    const plan = planPackage(project, (id) => lib.has(id), metaOf);
+    ui.dialog = { kind: 'share', phase: 'form', name: project.name ?? project.title ?? '', plan, project, err: null, stop: false, i: 0, n: 0 };
+    render();
+  }
+
+  function shareError(r, d) {
+    const left = `В папке ${r.folder} остались недописанные файлы, её можно удалить`;
+    if (r.code === 'stopped') return { kind: 'warn', text: r.removed ? 'Остановлено. Папка не создана' : `Остановлено. ${left}` };
+    if (r.code === 'space') return { kind: 'bad', text: `Не хватило места. Записано ${r.done} из ${d.plan.entries.length} фото. ${r.removed ? 'Папка удалена' : left}` };
+    if (r.code === 'read') return { kind: 'bad', text: `${r.message}. ${r.removed ? 'Папка не создана' : left}` };
+    return { kind: 'bad', text: r.message };
+  }
+
+  async function shareGo() {
+    const d = ui.dialog;
+    if (d?.kind !== 'share' || d.phase !== 'form') return;
+    let parent;
+    try { parent = await window.showDirectoryPicker({ mode: 'readwrite', id: 'fotokniga-share' }); } catch (e) {
+      if (e.name === 'AbortError') return;
+      d.err = { kind: 'bad', text: PKG_MSG.noAccess }; return render();
+    }
+    d.phase = 'run'; d.err = null; d.stop = false; d.i = 1; d.n = d.plan.entries.length;
+    render();
+    const r = await writePackage({
+      parent, rawName: d.name, project: d.project, plan: d.plan, fileOf: (id) => lib.fileOf(id),
+      onProgress: (i, n) => { d.i = i; d.n = n; render(); }, stopped: () => d.stop,
+    });
+    if (ui.dialog !== d) return;
+    if (r.ok) { d.phase = 'done'; d.result = r; return render(); }
+    d.phase = 'form'; d.err = shareError(r, d);
+    render();
+  }
+
+  const pkgFail = (message, again) => {
+    ui.dialog = null;
+    ui.banner = { kind: 'bad', text: message, ...(again ? { action: { act: 'open-package', label: 'Выбрать папку' } } : {}) };
+    render();
+  };
+
+  // Прочитать пакет из источника и открыть как новую книгу; наполовину ничего не открывается.
+  async function openFromSource(src) {
+    say('info', 'Читаю пакет…');
+    const r = await loadPackage(src, {
+      lib, known: new Set(ui.photos.map((p) => p.id)), profile: resolve,
+      onProgress: (i, n) => { ui.banner = { kind: 'info', text: `Читаю пакет: ${i} из ${n}` }; render(); },
+    });
+    if (!r.ok) return pkgFail(r.message, false);
+    await persist.openNew(r.project, { readOnly: r.readOnly });
+    ui.photos.push(...r.added);
+    ui.dialog = null; ui.crop = false; ui.first = false;
+    const miss = missingPhotos();
+    const lead = `Готовая книга открыта: ${r.project.title}`;
+    ui.banner = miss
+      ? { kind: 'warn', text: `${lead}. Не найдено ${miss} фото`, action: { act: 'add-photos', label: 'Указать папку' } }
+      : { kind: r.readOnly ? 'info' : 'ok', text: r.readOnly && r.note ? `${lead}. ${r.note}` : lead };
+    render();
+  }
+
+  async function openPackagePicker() {
+    if (!window.showDirectoryPicker) return pkgFail('Открыть пакет работает в Chrome и Edge. Файл книги открывается кнопкой «Открыть файл»', false);
+    let dir;
+    try { dir = await window.showDirectoryPicker({ mode: 'read', id: 'fotokniga-package' }); } catch (e) {
+      if (e.name === 'AbortError') return;
+      return pkgFail('Не удалось открыть папку', true);
+    }
+    const src = await openPackageDir(dir);
+    if (!src.ok) return pkgFail(src.message, src.code === 'kind');
+    return openFromSource(src);
+  }
+
+  // Ссылка #book=<имя>: пакет с этого же сайта из demo/<имя>/.
+  async function openBookLink(link) {
+    history.replaceState(null, '', location.pathname + location.search);
+    if (link.bad) return pkgFail(PKG_MSG.noBook, false);
+    const src = await openPackageHttp(link.name, location.href);
+    if (!src.ok) return pkgFail(src.message, false);
+    return openFromSource(src);
+  }
+
+  async function copyLink() {
+    const r = toLink(store.get().project);
+    if (!r.ok) return say('warn', r.message);
+    try {
+      await navigator.clipboard.writeText(`${location.origin}${location.pathname}#${r.fragment}`);
+      say('ok', `Ссылка скопирована (${r.length} знаков)`);
+    } catch { say('warn', 'Не удалось скопировать ссылку. Сохраните книгу в файл'); }
+  }
+
+  async function openRecentList() {
+    ui.dialog = { kind: 'recent', items: null, confirm: null };
+    render();
+    const items = await persist.recent();
+    if (ui.dialog?.kind === 'recent') { ui.dialog.items = items; render(); }
+  }
+
+  const closeDialog = () => {
+    if (ui.dialog?.kind === 'tour-ask') return tourNo();   // Esc и ✕ = «Не сейчас» (§24.2)
+    if (print.busy() || ui.dialog?.phase === 'run') return; print.close(); ui.dialog = null; render();
+  };
+  function tourNo() { writeTour(tourStorage, 'skipped'); ui.dialog = null; say('info', isNarrow() ? 'Обучение закрыто. Его можно запустить в «Книга» → «Показать обучение»' : 'Обучение закрыто. Вернуться к нему можно кнопкой «?» в шапке'); }
+  function tourYes() { ui.dialog = null; render(); tour.start({ record: true }); }
+  function tourAgain() { if (tour.active() || tourBusy()) return; tour.start({ record: false }); }
+
+  const go = (i) => {
+    const n = store.get().project.spreads.length;
+    const to = Math.max(COVER, Math.min(n - 1, i));
+    const moved = to !== store.get().cur;
+    ui.crop = false; ui.swapFrom = null;
+    store.patch({ cur: to, sel: null });
+    render();
+    if (moved) fadeSpread();
+  };
+
+  function stepSpacing(key, d) {
+    const s = store.get();
+    const step = key === 'marginMm' ? 1 : 0.5; // поля целые, зазоры с шагом 0,5 мм
+    const sp = s.project.spreads[s.cur];
+    const now = key === 'gutterMm' ? sp.gutterMm ?? sp.gapMm : sp[key];
+    apply(setSpacing(s.project, profile, s.cur, key, Math.round((now + d * step) * 2) / 2));
+  }
+
+  // Правка, меняющая число разворотов или прослойку: если корешок меняется — сначала диалог с цифрами (ЛОГИКА §4).
+  function askSpine(plan, run) {
+    if (!plan.spineChanges) return run();
+    ui.dialog = { kind: 'spine', plan, run };
+    render();
+  }
+
+  function changeCount(delta, index) {
+    const s = store.get();
+    const target = s.project.spreads.length + delta;
+    const plan = planSpreadCount(s.project, profile, target);
+    if (!plan.ok) return say('warn', plan.message ?? 'Столько разворотов нельзя');
+    askSpine(plan, () => {
+      const cur = store.get();
+      if (delta > 0) {
+        const r = addSpread(cur.project, profile);
+        if (!r.ok) return say('warn', r.message ?? 'Больше разворотов добавить нельзя');
+        store.commit(r.project); store.patch({ cur: r.project.spreads.length - 1, sel: null });
+        ui.banner = null;
+      } else {
+        const r = removeSpread(cur.project, profile, index);
+        if (!r.ok) return say('warn', r.message);
+        store.commit(r.project); store.patch({ cur: Math.min(cur.cur, r.project.spreads.length - 1), sel: null });
+        ui.banner = r.freed.length ? { kind: 'info', text: returned(r.freed.length), undo: true } : null;
+      }
+      render();
+    });
+  }
+
+  // Дублировать текущий разворот: копия встаёт следом и становится текущей; на обложке не действует.
+  function dupSpread() {
+    const s = store.get();
+    if (s.cur === COVER) return;
+    const plan = planSpreadCount(s.project, profile, s.project.spreads.length + 1);
+    if (!plan.ok) return say('warn', plan.message ?? 'Больше разворотов добавить нельзя');
+    askSpine(plan, () => {
+      const cur = store.get();
+      const r = duplicateSpread(cur.project, profile, cur.cur);
+      if (!r.ok) return say('warn', r.message ?? 'Больше разворотов добавить нельзя');
+      store.commit(r.project); store.patch({ cur: r.index, sel: null });
+      ui.crop = false; ui.banner = { kind: 'info', text: `Копия разворота ${cur.cur + 1} — теперь разворот ${r.index + 1}`, undo: true };
+      render();
+    });
+  }
+
+  function changeLayerTo(layer) {
+    const s = store.get();
+    if (layer === s.project.layer) return;
+    const r = changeLayer(s.project, profile, layer);
+    if (!r.ok) return say('warn', r.message);
+    askSpine(r.plan, () => { store.commit(r.project); ui.banner = null; render(); });
+  }
+
+  // Любое число строк и столбцов: на странице, на развороте или внутри выбранной ячейки.
+  function applyGrid(target, rows, cols, key) {
+    const s = store.get();
+    if (key === 'cell') ui.cgp = { rows, cols }; else ui.gp = { rows, cols };
+    const r = fillGrid(s.project, profile, s.cur, target, rows, cols);
+    if (!r.ok) return say('warn', r.message ?? 'Так сделать нельзя');
+    store.patch({ sel: null });
+    apply(r, 'Сетка изменена, ');
+  }
+
+  function putPhoto(cellId, photoId) {
+    const s = store.get();
+    const ok = s.cur === COVER ? apply(placeCoverPhoto(s.project, cellId, photoId)) : apply(placePhoto(s.project, s.cur, cellId, photoId));
+    if (ok) { store.patch({ sel: cellId }); if (ui.drawer === 'photo') return closeDrawer(); render(); }
+  }
+
+  const atOf = (s) => (s.cur === COVER ? 'cover' : s.cur);
+  const selectedCell = () => { const cx = context(); return cx.selCell?.state === 'photo' ? cx.selCell : null; };
+  const at = () => store.get().cur;
+
+  function editSelected(op) {
+    const s = store.get();
+    const c = selectedCell();
+    if (!c) return false;
+    return apply(editContent(s.project, s.cur === COVER ? 'cover' : s.cur, c.id, op));
+  }
+
+  function clearSelected() {
+    const s = store.get();
+    if (!s.sel) return;
+    ui.crop = false;
+    const r = s.cur === COVER ? clearCoverSlot(s.project, s.sel) : clearCellAt(s.project, s.cur, s.sel);
+    apply(r);
+  }
+
+  // Правка выбранного текста. live — промежуточный вид (в историю не идёт), иначе закрепление.
+  function patchText(patch, live = false) {
+    const s = store.get();
+    const cx = context();
+    const t = cx.selText;
+    if (!t) return;
+    const r = cx.isCover && t.role !== 'text' ? setCoverText(s.project, t.role, patch) : updateSpreadText(s.project, atOf(s), t.id, patch);
+    if (!r.ok) return say('warn', r.message);
+    if (live) { store.preview(r.project); render(); } else { store.commit(r.project); render(); }
+  }
+
+  // Содержимое надписи из шторки «Текст»: надпись находится по номеру, выделение не меняется.
+  function setTextById(id, value) {
+    const s = store.get();
+    const cx = context();
+    const t = cx.page.texts?.find((x) => x.id === id);
+    if (!t) return;
+    const r = cx.isCover && t.role !== 'text' ? setCoverText(s.project, t.role, { text: value }) : updateSpreadText(s.project, atOf(s), id, { text: value });
+    if (!r.ok) return say('warn', r.message);
+    store.commit(r.project);
+    render();
+  }
+
+  // Смахивание шторки вниз за ручку или заголовок.
+  let swipeY = null;
+  root.addEventListener('pointerdown', (e) => { swipeY = e.target.closest?.('.drawer .grab, .drawer .dhead') ? e.clientY : null; });
+  root.addEventListener('pointerup', (e) => { const y = swipeY; swipeY = null; if (y != null && e.clientY - y > 40) closeDrawer(); });
+
+  const setField = (el, live) => {
+    const f = el.dataset.field;
+    if (f === 'title') { if (!live) { const r = setTitle(store.get().project, el.value); if (r.project !== store.get().project) store.commit(r.project); render(); } return; }
+    if (f === 'zoom') {
+      const c = selectedCell();
+      if (!c) return;
+      const s = store.get();
+      const cx = context();
+      const z = Number(el.value) / 100;
+      const r = editContent(s.project, cx.isCover ? 'cover' : s.cur, c.id, (ct) => cropContent(ct, { zoom: z, cx: focusFrame(ct).cx, cy: focusFrame(ct).cy }));
+      if (r.ok) { if (live) store.preview(r.project); else store.commit(r.project); render(); }
+      return;
+    }
+    if (f === 'text' || f === 'inline') return patchText({ text: el.value }, live);
+    if (f.startsWith('rect.')) { const v = Number(el.value); if (!Number.isFinite(v)) return; return patchText({ rect: { [f.slice(5)]: v } }, live); }
+    const v = Number(el.value);
+    if (Number.isFinite(v)) patchText({ [f]: v }, live);
+  };
+
+  function setColor(el, live) {
+    const s = store.get();
+    const k = el.dataset.color;
+    if (k === 'text') return patchText({ color: el.value }, live);
+    const r = k === 'cover-bg' ? setCoverBg(s.project, el.value) : k === 'cover-plate' ? setCoverPlate(s.project, el.value) : setSpreadBg(s.project, s.cur, el.value);
+    if (r.ok) { if (live) store.preview(r.project); else store.commit(r.project); render(); }
+  }
+
+  function gotoItem(d) {
+    const raw = d.at;
+    const to = raw === 'cover' ? COVER : Number(raw);
+    ui.dialog = null;
+    ui.crop = false;
+    store.patch({ cur: to, sel: d.textId ?? d.cellId ?? null });
+    if (d.textId) ui.ltab = 'text';
+    render();
+    fadeSpread();
+  }
+
+  /* ---------- события ---------- */
+  root.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-act],[data-go],[data-preset],[data-step],[data-acc],[data-cell],[data-photo],[data-text]');
+    if (!t || t.getAttribute('aria-disabled') === 'true') return;
+    if (t.dataset.act === 'dlg-cancel-bg' && e.target !== t) return;
+    const s = store.get();
+    const d = t.dataset;
+    if (d.go != null) return go(Number(d.go));
+    if (d.preset) return apply(chooseLayout(s.project, profile, s.cur, d.preset), 'Раскладка изменена, ');
+    if (d.step) {
+      const [k, v] = d.step.split(':');
+      if (k === 'count') return changeCount(Number(v), s.cur >= 0 ? s.project.spreads.length - 1 : s.project.spreads.length - 1);
+      if (k === 'sizePt') { const cx = context(); return patchText({ sizePt: (cx.selText?.block.sizePt ?? 24) + Number(v) }); }
+      if (k === 'gprows' || k === 'gpcols' || k === 'cgprows' || k === 'cgpcols') {
+        const o = k.startsWith('c') ? ui.cgp : ui.gp; const f = k.endsWith('rows') ? 'rows' : 'cols';
+        o[f] = Math.max(1, Math.min(f === 'rows' ? 10 : 15, o[f] + Number(v)));
+        return render();
+      }
+      return stepSpacing(k, Number(v));
+    }
+    if (d.acc) { ui.open[d.acc] = !ui.open[d.acc]; return render(); }
+    if (d.photo) {
+      if (s.sel && context().selCell) return putPhoto(s.sel, d.photo);
+      return;
+    }
+    if (d.text) { if (dragged) return; ui.crop = false; ui.ltab = 'text'; store.patch({ sel: d.text }); if (isNarrow()) return openDrawer('text'); return render(); }
+    if (d.cell && ui.swapFrom) {
+      const from = ui.swapFrom;
+      ui.swapFrom = null;
+      if (from === d.cell) return say(null, null);
+      store.patch({ sel: d.cell });
+      return void apply(movePhotoAt(s.project, s.cur, from, d.cell));
+    }
+    if (d.cell) {
+      const same = s.sel === d.cell;
+      if (!same) ui.crop = false;
+      store.patch({ sel: same ? null : d.cell });
+      return render();
+    }
+    switch (d.act) {
+      case 'undo': ui.banner = null; ui.crop = false; return void (store.undo(), render());
+      case 'redo': ui.banner = null; ui.crop = false; return void (store.redo(), render());
+      case 'prev': return go(s.cur - 1);
+      case 'next': return go(s.cur + 1);
+      case 'add-photos': return void pickFolder();
+      case 'free-on': ui.free = true; return render();
+      case 'free-off': ui.free = false; return render();
+      case 'sort': ui.sort = ui.sort === 'date' ? 'name' : 'date'; return render();
+      case 'guides-on': ui.guides = true; return render();
+      case 'guides-off': ui.guides = false; return render();
+      case 'banner-close': return say(null, null);
+      case 'narrow-ok': ui.narrowOk = true; return render();
+      case 'tab': return ui.drawer === d.v ? closeDrawer() : openDrawer(d.v);
+      case 'ltab': ui.ltab = d.v; return render();
+      case 'drawer-close': return closeDrawer();
+      case 'drawer-replace': return openDrawer('photo');
+      case 'swap-cells': if (!s.sel || s.cur === COVER) return; ui.swapFrom = s.sel; ui.drawer = null; ui.focusFid = null; ui.banner = { kind: 'info', text: 'Выберите вторую ячейку для обмена', action: { act: 'swap-cancel', label: 'Отмена' } }; return render();
+      case 'swap-cancel': ui.swapFrom = null; return say(null, null);
+      case 'tour-yes': return tourYes();
+      case 'tour-no': return tourNo();
+      case 'tour-start': return tourAgain();
+      case 'checks': ui.dialog = { kind: 'checks' }; return render();
+      case 'flip': return openFlip();
+      case 'preview': ui.preview = true; ui.crop = false; ui.focusFid = 'preview-close'; return render();
+      case 'preview-close': ui.preview = false; ui.focusFid = 'preview'; return render();
+      case 'dlg-cancel': case 'dlg-cancel-bg': return closeDialog();
+      case 'save-file': return void saveFile(false);
+      case 'save-as': return void saveFile(true);
+      case 'open-file': return void openFilePicker();
+      case 'copy-link': return void copyLink();
+      case 'share': return openShare();
+      case 'share-go': return void shareGo();
+      case 'share-stop': if (ui.dialog?.kind === 'share') ui.dialog.stop = true; return;
+      case 'share-folder': ui.dialog = null; render(); return void pickFolder();
+      case 'share-savefile': ui.dialog = null; render(); return void saveFile(false);
+      case 'open-package': return void openPackagePicker();
+      case 'print': print.open(); ui.dialog = { kind: 'print' }; return render();
+      case 'recent': return void openRecentList();
+      case 'new-book': ui.dialog = { kind: 'new', ...newBookDefaults() }; return render();
+      case 'nb-layer': if (resolve(ui.dialog.format)?.spineMmByPages.maxSpreads[d.v] === undefined) return; ui.dialog.layer = d.v; return render();
+      case 'nb-format': { if (!resolve(d.v)) return; ui.dialog.format = d.v; ui.dialog.layer = layerFor(resolve(d.v), ui.dialog.layer); ui.focusFid = `nb-format-${d.v}`; return render(); }
+      case 'nb-create': return void createBook();
+      case 'recent-open': return void persist.openRecent(d.id).then((r) => (r.ok ? afterOpen(r, 'Книга открыта из браузера') : (ui.dialog = { kind: 'openerr', text: r.message }, render())));
+      case 'recent-sample': return void persist.openNew(buildSample(resolve(DEFAULT_FORMAT))).then((r) => afterOpen(r, 'Открыта копия примера'));
+      case 'recent-ask': ui.dialog.confirm = d.id; return render();
+      case 'recent-no': ui.dialog.confirm = null; return render();
+      case 'recent-del': return void persist.removeRecent(d.id).then(async () => { ui.dialog.confirm = null; ui.dialog.items = await persist.recent(); render(); });
+      case 'ver-pick': return void persist.choose(ui.dialog.offer, d.v).then((r) => afterOpen(r, d.v === 'browser' ? 'Открыта версия из браузера' : 'Открыт файл'));
+      case 'pb-copy': return void persist.openAsCopy().then(() => say('ok', 'Это копия книги: правки сохраняются в ней'));
+      case 'pt-resume-old': print.resumeInterrupted(); ui.dialog = { kind: 'print' }; return render();
+      case 'pt-dismiss': print.dismissInterrupted(); return render();
+      case 'format-pick': {
+        if (isNarrow() || d.v === s.project.format) return;
+        const to = resolve(d.v);
+        const av = to ? formatAvailability(s.project, to) : { ok: false, message: 'Формат не найден' };
+        if (!av.ok) return say('warn', av.message);
+        const plan = planFormatChange(s.project, profile, to);
+        if (!plan.ok) return say('warn', plan.message);
+        ui.dialog = { kind: 'format', plan, run: () => changeFormat(d.v) };
+        return render();
+      }
+      case 'dlg-ok': { const run = ui.dialog?.run; ui.dialog = null; run?.(); return render(); }
+      case 'goto': return gotoItem(d);
+      case 'add-spread': return changeCount(1);
+      case 'del-spread': return changeCount(-1, s.cur);
+      case 'dup': return dupSpread();
+      case 'layer': return changeLayerTo(d.v);
+      case 'cover-tpl': return apply(setCoverTemplate(s.project, d.v), 'Шаблон изменён, ');
+      case 'cover-file': return void pickCoverFile();
+      case 'cover-contain': return void apply(editContent(s.project, 'cover', 'full', (c) => fitContent(c, 'contain')));
+      case 'cover-adjust': if (isNarrow()) return say('info', 'Подгонять обложку удобнее на компьютере'); store.patch({ sel: 'full' }); ui.crop = true; return render();
+      case 'cover-frame': { const p = structuredClone(s.project); p.cover.frame = e.target.checked; p.revision += 1; store.commit(p); return render(); }
+      case 'bg-all': { const bg = s.project.spreads[s.cur].bg ?? s.project.book.bg; return apply(setBookBg(s.project, bg)); }
+      case 'bg-reset': return apply(setSpreadBg(s.project, s.cur, null));
+      case 'fit': return void editSelected((c) => fitContent(c, d.v));
+      case 'rotate': return void editSelected(rotateContent);
+      case 'crop': if (!isNarrow() && selectedCell()) ui.crop = true; return render();
+      case 'crop-done': ui.crop = false; return render();
+      case 'swap': ui.crop = false; ui.ltab = 'photo'; if (isNarrow()) return openDrawer('photo'); return say('info', 'Нажмите другое фото в ленте слева');
+      case 'clear': return clearSelected();
+      case 'deselect': ui.crop = false; store.patch({ sel: null }); return render();
+      case 'caption': {
+        const c = selectedCell();
+        if (!c) return;
+        const r = addSpreadText(s.project, profile, s.cur);
+        if (!r.ok) return say('warn', r.message);
+        const rect = { x: c.rect.x + 4, y: c.rect.y + c.rect.h - 16, w: Math.max(20, c.rect.w - 8), h: 12 };
+        const r2 = updateSpreadText(r.project, s.cur, r.id, { text: 'Подпись', font: 'Jost', sizePt: 14, color: '#FFFFFF', rect });
+        store.commit(r2.project); store.patch({ sel: r.id }); ui.ltab = 'text'; return render();
+      }
+      case 'scope': ui.scope = d.v; return render();
+      case 'gp': return applyGrid(ui.scope, Number(d.r), Number(d.c), d.key);
+      case 'gp-apply': return d.key === 'cell' ? applyGrid({ cell: s.sel }, ui.cgp.rows, ui.cgp.cols, 'cell') : applyGrid(ui.scope, ui.gp.rows, ui.gp.cols, 'grid');
+      case 'split-v': return applyGrid({ cell: s.sel }, 1, 2, 'cell');
+      case 'split-h': return applyGrid({ cell: s.sel }, 2, 1, 'cell');
+      case 'split-grid': ui.open.cellgrid = true; return render();
+      case 'merge': { const cx = context(); const other = cx.merge[d.v]; if (!other) return; const r = mergeCellsAt(s.project, profile, s.cur, [s.sel, other]); store.patch({ sel: null }); return void apply(r, 'Ячейки объединены, '); }
+      case 'remove-cell': { const r = removeCellAt(s.project, profile, s.cur, s.sel); store.patch({ sel: null }); return void apply(r, 'Ячейка убрана, '); }
+      case 'pair': return void apply(applyFontPair(s.project, d.v));
+      case 'text-smaller': return patchText({ sizePt: (context().selText?.block.sizePt ?? 24) - 2 });
+      case 'text-larger': return patchText({ sizePt: (context().selText?.block.sizePt ?? 24) + 2 });
+      case 'text-align': return patchText({ align: d.v });
+      case 'add-text': {
+        const r = addTextAt(s.project, profile, atOf(s), {});
+        if (!r.ok) return say('warn', r.message);
+        store.commit(r.project); store.patch({ sel: r.id }); ui.ltab = 'text'; ui.banner = null; return render();
+      }
+      case 'del-text': { const cx = context(); if (!cx.selText) return; const r = removeSpreadText(s.project, atOf(s), cx.selText.id); store.patch({ sel: null }); return void apply(r); }
+      case 'pick-text': store.patch({ sel: d.v }); return render();
+      case 'font': return patchText({ font: d.v });
+      case 'align': return patchText({ align: d.v });
+      case 'aware': { const cx = context(); if (!cx.selText) return; return void apply(setAwareFold(s.project, s.cur, cx.selText.id, e.target.checked)); }
+      default:
+        if (d.act?.startsWith('pt-')) return void print.act(d.act, d, e);
+    }
+  });
+
+  // Поля ввода: пока вводят или тянут ползунок — промежуточный вид; по окончании — одна запись в истории.
+  root.addEventListener('input', (e) => {
+    const el = e.target;
+    if (el.matches('[data-color]')) return setColor(el, true);
+    if (el.matches('[data-pt-name]')) return void print.act('pt-name', { v: el.value }, e);
+    if (el.matches('[data-share]') && ui.dialog?.kind === 'share') { ui.dialog.name = el.value; return; }
+    if (el.matches('[data-nb]') && ui.dialog?.kind === 'new') { ui.dialog[el.dataset.nb] = el.value; return render(); }
+    if (el.matches('[data-field]') && el.dataset.field !== 'title') setField(el, true);
+  });
+  root.addEventListener('change', (e) => {
+    const el = e.target;
+    if (el.matches('[data-dtext]')) return setTextById(el.dataset.dtext, el.value);
+    if (el.matches('[data-tfont]')) return patchText({ font: el.value });
+    if (el.matches('[data-color]')) return setColor(el, false);
+    if (el.matches('[data-field]')) setField(el, false);
+  });
+
+  /* перетаскивание: фото из ленты в ячейку, ячейка в ячейку, файлы с компьютера в окно */
+  root.addEventListener('dragstart', (e) => {
+    const ph = e.target.closest('[data-photo]');
+    const ce = e.target.closest('.cell[data-cell]');
+    if (ph) { ui.drag = { photo: ph.dataset.photo }; e.dataTransfer.setData('text/plain', 'photo'); e.dataTransfer.effectAllowed = 'copyMove'; setTimeout(() => ph.classList.add('dragging')); }
+    else if (ce) { ui.drag = { cell: ce.dataset.cell }; e.dataTransfer.setData('text/plain', 'cell'); e.dataTransfer.effectAllowed = 'move'; }
+  });
+  root.addEventListener('dragend', () => { ui.drag = null; root.querySelectorAll('.drop,.dragging').forEach((x) => x.classList.remove('drop', 'dragging')); });
+  document.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    const c = e.target.closest?.('.cell[data-cell]');
+    root.querySelectorAll('.cell.drop').forEach((x) => x !== c && x.classList.remove('drop'));
+    if (c && ui.drag) c.classList.add('drop');
+  });
+  document.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    const c = e.target.closest?.('.cell[data-cell]');
+    const s = store.get();
+    const d = ui.drag;
+    ui.drag = null;
+    root.querySelectorAll('.drop,.dragging').forEach((x) => x.classList.remove('drop', 'dragging'));
+    if (d?.photo && c) return putPhoto(c.dataset.cell, d.photo);
+    if (d?.cell) {
+      if (!c) return say('warn', 'Сюда фото поставить нельзя');
+      if (s.cur === COVER) return;
+      return void apply(movePhotoAt(s.project, s.cur, d.cell, c.dataset.cell));
+    }
+    if (d) return;
+    const list = await filesFromDrop(e.dataTransfer);
+    const book = list.find((x) => x.file.name.toLowerCase().endsWith(FILE_EXT));
+    if (book) return handleOpen(await persist.openFile(book.file));
+    importList(list);
+  });
+
+  /* режим «Кадр»: перетаскивание сдвигает кадр, колесо меняет масштаб */
+  let panning = null;
+  root.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('.cell.cropping');
+    if (!el || e.button !== 0) return;
+    const c = selectedCell();
+    const sp = root.querySelector('.spread');
+    if (!c || !sp) return;
+    const m = metaOf(c.photo);
+    const cx = context();
+    const swap = (cx.content?.rot ?? 0) % 180 !== 0;
+    const pw = swap ? m.h : m.w; const ph = swap ? m.w : m.h;
+    const crop0 = focusFrame(cx.content);
+    const win = cropWindow(pw, ph, c.rect.w / c.rect.h, crop0);
+    panning = { x: e.clientX, y: e.clientY, crop0, rect: c.rect, fw: win.w / pw, fh: win.h / ph, mmPerPx: page().size.w / sp.getBoundingClientRect().width, id: c.id };
+    try { el.setPointerCapture(e.pointerId); } catch { /* указатель мог исчезнуть */ }
+    e.preventDefault();
+  });
+  const page = () => layoutOf(store.get().cur);
+  root.addEventListener('pointermove', (e) => {
+    if (!panning) return;
+    const p = panning;
+    const dx = (e.clientX - p.x) * p.mmPerPx; const dy = (e.clientY - p.y) * p.mmPerPx;
+    const s = store.get();
+    const r = editContent(s.project, s.cur === COVER ? 'cover' : s.cur, p.id, (ct) => cropContent(ct, { zoom: p.crop0.zoom, cx: p.crop0.cx - (dx / p.rect.w) * p.fw, cy: p.crop0.cy - (dy / p.rect.h) * p.fh }));
+    if (r.ok) { p.moved = true; store.preview(r.project); render(); }
+  });
+  const endPan = () => { if (!panning) return; const moved = panning.moved; panning = null; if (moved) store.commit(store.get().project); render(); };
+  root.addEventListener('pointerup', endPan);
+  root.addEventListener('pointercancel', endPan);
+  /* границы ячеек и тексты: тянуть мышью прямо на холсте */
+  let drag = null;
+  let dragged = false;
+  const mmPerPx = () => { const sp = root.querySelector('.spread'); return sp ? layoutOf(store.get().cur).size.w / sp.getBoundingClientRect().width : 1; };
+  const grab = (e, info) => { drag = { ...info, x: e.clientX, y: e.clientY, mm: mmPerPx(), moved: false }; try { e.target.setPointerCapture(e.pointerId); } catch { /* указатель исчез */ } e.preventDefault(); };
+
+  root.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    const bh = e.target.closest('.bh');
+    if (bh) { bh.classList.add('drag'); return grab(e, { kind: 'border', axis: bh.dataset.axis, b: Number(bh.dataset.b), el: bh }); }
+    const th = e.target.closest('.thandle');
+    const tb = e.target.closest('.tbox');
+    const t = context().selText;
+    if (th && t) return grab(e, { kind: 'resize', h: th.dataset.h, id: t.id, rect0: { ...t.rect } });
+    if (tb && t && tb.dataset.text === t.id && !t.vertical && ui.editText !== t.id) { tb.classList.add('moving'); return grab(e, { kind: 'move', id: t.id, rect0: { ...t.rect }, el: tb }); }
+  });
+  root.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const d = drag;
+    const dx = (e.clientX - d.x) * d.mm; const dy = (e.clientY - d.y) * d.mm;
+    if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 3) return;
+    d.moved = true;
+    const s = store.get();
+    const L = layoutOf(s.cur);
+    const { w: W, h: H } = L.size;
+    if (d.kind === 'border') {
+      const sp = s.project.spreads[s.cur];
+      const a = workArea(profile, sp.marginMm);
+      const rect = root.querySelector('.spread').getBoundingClientRect();
+      const mm = d.axis === 'v' ? (e.clientX - rect.left) * d.mm : (e.clientY - rect.top) * d.mm;
+      const frac = d.axis === 'v' ? (mm - a.x) / a.w : (mm - a.y) / a.h;
+      const r = moveBorderAt(s.project, profile, s.cur, d.axis, d.b, frac, { snap: !e.altKey });
+      if (r.ok) { store.preview(r.project); render(); }
+      return;
+    }
+    const r0 = d.rect0;
+    let rect;
+    if (d.kind === 'move') {
+      let x = Math.min(W - r0.w, Math.max(0, r0.x + dx));
+      const y = Math.min(H - r0.h, Math.max(0, r0.y + dy));
+      if (Math.abs(x + r0.w / 2 - W / 2) < 2 && !e.altKey) x = W / 2 - r0.w / 2;   // притягивается к середине страницы
+      rect = { x, y, w: r0.w, h: r0.h };
+    } else {
+      let { x, y, w, h } = r0;
+      if (d.h.includes('e')) w = Math.max(10, r0.w + dx);
+      if (d.h.includes('s')) h = Math.max(5, r0.h + dy);
+      if (d.h.includes('w')) { w = Math.max(10, r0.w - dx); x = r0.x + r0.w - w; }
+      if (d.h.includes('n')) { h = Math.max(5, r0.h - dy); y = r0.y + r0.h - h; }
+      x = Math.max(0, x); y = Math.max(0, y); w = Math.min(w, W - x); h = Math.min(h, H - y);
+      rect = { x, y, w, h };
+    }
+    patchText({ rect }, true);
+  });
+  const endDrag = () => {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    d.el?.classList.remove('drag', 'moving');
+    if (d.moved) { dragged = true; setTimeout(() => { dragged = false; }); if (store.pending()) store.commit(store.get().project); render(); }
+  };
+  root.addEventListener('pointerup', endDrag);
+  root.addEventListener('pointercancel', endDrag);
+
+  // правка текста на месте: двойной щелчок или Enter
+  const startEdit = (id) => {
+    ui.editText = id;
+    render();
+    const ta = root.querySelector('.tedit');
+    if (ta) { ta.focus(); ta.select(); }
+  };
+  root.addEventListener('dblclick', (e) => {
+    const tb = e.target.closest('.tbox[data-text]');
+    if (tb) { store.patch({ sel: tb.dataset.text }); startEdit(tb.dataset.text); }
+  });
+  root.addEventListener('focusout', (e) => {
+    if (!e.target.matches?.('.tedit')) return;
+    ui.editText = null;
+    if (store.pending()) store.commit(store.get().project);
+    render();
+  });
+
+  // «как в Word»: квадратики подсвечиваются от угла до наведённого, внизу подпись «строк × столбцов»
+  root.addEventListener('pointerover', (e) => {
+    const g = e.target.closest?.('.gp');
+    if (!g) return;
+    const box = g.closest('.gridpick');
+    const R = Number(g.dataset.r); const C = Number(g.dataset.c);
+    box.querySelectorAll('.gp').forEach((x) => x.classList.toggle('on', Number(x.dataset.r) <= R && Number(x.dataset.c) <= C));
+    box.querySelector('.gp-label').textContent = `${R} × ${C}`;
+  });
+  root.addEventListener('pointerout', (e) => {
+    const box = e.target.closest?.('.gridpick');
+    if (!box || box.contains(e.relatedTarget)) return;
+    box.querySelectorAll('.gp.on').forEach((x) => x.classList.remove('on'));
+    const l = box.querySelector('.gp-label');
+    l.textContent = l.dataset.def;
+  });
+
+  let wheelTimer = 0;
+  root.addEventListener('wheel', (e) => {
+    if (!e.target.closest('.cell.cropping')) return;
+    e.preventDefault();
+    const s = store.get();
+    const c = selectedCell();
+    if (!c) return;
+    const cur = focusFrame(context().content);
+    const z = Math.min(4, Math.max(1, cur.zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
+    const r = editContent(s.project, s.cur === COVER ? 'cover' : s.cur, c.id, (ct) => cropContent(ct, { zoom: z, cx: cur.cx, cy: cur.cy }));
+    if (!r.ok) return;
+    store.preview(r.project); render();
+    clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(() => { store.commit(store.get().project); render(); }, 250);   // колесо крутят серией: одна запись в истории
+  }, { passive: false });
+
+  document.addEventListener('keydown', (e) => {
+    if (ui.viewer?.open) return;   // листалка ведёт клавиши сама
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyS') { e.preventDefault(); return void saveFile(false); }
+    if (ui.first && (e.ctrlKey || e.metaKey)) return;
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyD' && !ui.dialog && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !e.target.isContentEditable) { e.preventDefault(); return dupSpread(); }
+    if (ui.preview && !ui.dialog) {
+      if (e.key === 'Escape') { e.preventDefault(); ui.preview = false; ui.focusFid = 'preview'; return render(); }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); return go(store.get().cur + (e.key === 'ArrowLeft' ? -1 : 1)); }
+    }
+    if (e.key === 'Escape' && ui.dialog) return closeDialog();
+    if (e.key === 'Escape' && ui.drawer) return closeDrawer();
+    if (e.key === 'Escape' && ui.swapFrom) { ui.swapFrom = null; return say(null, null); }
+    if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'ArrowDown' || e.key === 'ArrowUp') && !ui.dialog && e.target.matches?.('[data-act="format-pick"]')) {
+      e.preventDefault();   // стрелки только двигают фокус; формат выбирается Enter или пробелом
+      const tiles = [...root.querySelectorAll('[data-act="format-pick"]')].filter((b) => b.getAttribute('aria-disabled') !== 'true');
+      const i = tiles.indexOf(e.target);
+      const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : tiles.length - 1;
+      tiles[(i + step) % tiles.length]?.focus();
+      return;
+    }
+    if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'ArrowDown' || e.key === 'ArrowUp') && ui.dialog?.kind === 'new' && e.target.matches('[data-act="nb-format"]')) {
+      e.preventDefault();
+      const ids = formatList(catalog).map((f) => f.id);
+      const to = ids[(ids.indexOf(e.target.dataset.v) + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : ids.length - 1)) % ids.length];
+      ui.dialog.format = to; ui.dialog.layer = layerFor(resolve(to), ui.dialog.layer); ui.focusFid = `nb-format-${to}`;
+      return render();
+    }
+    if (e.key === 'Enter' && ui.dialog?.kind === 'new' && e.target.matches('[data-nb]')) { e.preventDefault(); return void createBook(); }
+    if (e.key === 'Tab' && ui.dialog) {
+      const f = [...root.querySelectorAll('.dialog button:not([aria-disabled="true"]), .dialog [tabindex="0"]')];
+      if (!f.length) return;
+      const i = f.indexOf(document.activeElement);
+      if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+      return;
+    }
+    const mv = e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') ? e.target.closest?.('.film .thumb[data-sort]') : null;
+    if (mv) {
+      e.preventDefault();
+      if (reorder.active() || !canReorder()) return;
+      const n = store.get().project.spreads.length; const from = Number(mv.dataset.go); const to = from + (e.key === 'ArrowLeft' ? -1 : 1);
+      if (to < 0 || to >= n) return say('info', to < 0 ? 'Это первый разворот' : 'Это последний разворот');
+      return void reorderSpread(from, to, (a, b) => `Разворот ${a + 1} теперь на месте ${b + 1} из ${n}`);
+    }
+    const typing = e.target.matches?.('input,textarea,select');
+    if (typing) { if (e.key === 'Escape' && e.target.matches('[data-field]')) { store.cancelPreview(); render(); e.target.blur(); } return; }
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyZ') { e.preventDefault(); ui.banner = null; ui.crop = false; store.undo(); return render(); }
+    if ((e.ctrlKey || e.metaKey) && (e.code === 'KeyY' || (e.shiftKey && e.code === 'KeyZ'))) { e.preventDefault(); ui.banner = null; ui.crop = false; store.redo(); return render(); }
+    const s = store.get();
+    if (e.key === 'Escape' && (s.sel || ui.crop)) { if (ui.crop) ui.crop = false; else store.patch({ sel: null }); return render(); }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && s.sel) {
+      e.preventDefault();
+      const cx = context();
+      if (cx.selText && cx.selText.role === 'text') { const r = removeSpreadText(s.project, atOf(s), cx.selText.id); store.patch({ sel: null }); return void apply(r); }
+      if (cx.selCell) return clearSelected();
+      return;
+    }
+    if (e.key === 'Enter' && s.sel && !e.target.matches?.('button') && context().selText && !context().selText.vertical) { e.preventDefault(); return startEdit(s.sel); }
+    if (e.key === 'Enter' && s.sel && !e.target.matches?.('button')) { if (selectedCell() && !isNarrow()) { e.preventDefault(); ui.crop = true; return render(); } }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.cell[data-cell]')) { e.preventDefault(); store.patch({ sel: e.target.dataset.cell }); return render(); }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.tbox[data-text]')) { e.preventDefault(); store.patch({ sel: e.target.dataset.text }); ui.ltab = 'text'; return render(); }
+    const cx = context();
+    if (cx.selText && !cx.selText.vertical && e.key.startsWith('Arrow')) {
+      e.preventDefault();
+      const d = e.shiftKey ? 5 : 1;
+      const r = cx.selText.rect;
+      const patch = e.key === 'ArrowLeft' ? { x: r.x - d } : e.key === 'ArrowRight' ? { x: r.x + d } : e.key === 'ArrowUp' ? { y: r.y - d } : { y: r.y + d };
+      return patchText({ rect: { ...r, ...patch } });
+    }
+    if (!s.sel && e.key === 'ArrowLeft') go(s.cur - 1);
+    if (!s.sel && e.key === 'ArrowRight') go(s.cur + 1);
+  });
+
+  let raf = 0;
+  const again = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { root.classList.toggle('narrow', isNarrow()); paint(); }); };
+  window.addEventListener('resize', () => { render(); });
+  new ResizeObserver(again).observe(root);
+
+  // Ссылку #book= вставили в уже открытое приложение: страница не перезагружается, поэтому слушаем сами (ЛОГИКА §20.4).
+  let linkBusy = false;
+  window.addEventListener('hashchange', async () => {
+    const link = parseBookHash(location.hash);
+    if (!link) return;
+    if (linkBusy || ui.viewer?.open || print.busy() || ui.dialog?.phase === 'run') {
+      history.replaceState(null, '', location.pathname + location.search);
+      return say('warn', 'Сейчас идёт другая работа. Закончите её и откройте ссылку ещё раз');
+    }
+    linkBusy = true;
+    try { await openBookLink(link); } finally { linkBusy = false; }
+  });
+
+  /* ---------- перенос разворотов в ленте (ЛОГИКА §21) ---------- */
+  const canReorder = () => store.get().project.spreads.length > 1 && !ui.viewer?.open && !ui.dialog && !ui.crop && !ui.editText && !print.busy() && !linkBusy && !persist.info().readOnly;
+  // Перенос с места from на место to. Сообщение: text(from, to).
+  function reorderSpread(from, to, text) {
+    if (!canReorder()) return false;
+    const s = store.get();
+    const r = moveSpread(s.project, from, to);
+    if (!r.ok) return false;
+    store.commit(r.project);
+    if (store.get().project !== r.project) return false;   // правка не принята (только чтение)
+    store.patch({ cur: to, sel: null });
+    ui.crop = false; ui.swapFrom = null; ui.focusFid = `go-${to}`;
+    ui.banner = { kind: 'info', text: text(from, to), undo: true };
+    render();
+    return true;
+  }
+  const reorder = createReorder({
+    root, canStart: canReorder, edgeHtml: { l: ic('back'), r: ic('forward') },
+    onDrop: (from, to) => reorderSpread(from, to, (a, b) => `Разворот ${a + 1} перенесён на место ${b + 1}`),
+  });
+
+  window.__app = { store, lib, ui, profile, render, fonts, context, checks, layoutOf, persist, print, exporter, tour };   // для проверки в браузере
+  try {
+    const st = await persist.start(location.hash);
+    if (st.how === 'link') history.replaceState(null, '', location.pathname + location.search);
+    if (st.how === 'link' && st.ok === false) ui.first = true, ui.dialog = { kind: 'openerr', text: st.message };
+    else if (st.how === 'link') { const miss = missingPhotos(); ui.banner = { kind: miss ? 'warn' : 'ok', text: `Книга открыта по ссылке${miss ? `. Не найдено ${miss} фото` : ''}`, ...(miss ? { action: { act: 'add-photos', label: 'Указать папку' } } : {}) }; }
+    else if (st.how === 'first') { ui.first = true; if (st.corrupt) ui.dialog = { kind: 'openerr', text: st.corrupt }; }
+    else if (st.how === 'recent' && missingPhotos()) ui.banner = { kind: 'warn', text: `Книга открыта из браузера. Не найдено ${missingPhotos()} фото`, action: { act: 'add-photos', label: 'Указать папку' } };
+    const bookLink = st.how === 'link' ? null : parseBookHash(location.hash);
+    if (bookLink) { render(); await openBookLink(bookLink); }
+  } catch (e) { console.error(e); }
+  ui.booted = true;
+  render();
+}
+
+boot().catch((e) => { document.body.innerHTML = `<pre style="padding:16px">Не удалось запустить: ${esc(e.message)}</pre>`; console.error(e); });

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Холст конструктора фотокниг</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<link rel="stylesheet" href="canvas.css">
+<script src="icons.js"></script>
+<script src="tips.js"></script>
+</head>
+<body>
+<header class="pagebar">
+  <h1>Холст конструктора фотокниг <small>этап 1 · вид C1 · 30×20 · Фабрика фотокниги</small></h1>
+  <button id="zoom" class="zbtn" aria-pressed="false">Масштаб: по ширине</button>
+</header>
+<div class="shell"><nav id="nav" aria-label="Доски"></nav><div class="content">
+<p class="intro">Макеты всех экранов этапа 1 по <code>ЛОГИКА_этап1.md</code>. Рамки уменьшены, чтобы поместиться; «Масштаб: 100%» показывает их в натуральную величину. Фото — цветные заглушки. Новый вид C1 (13.11.2026): тёмная тема по умолчанию, светлая пара, слева вкладки-значки, справа свойства выбранного.</p>
+<main id="boards"></main></div></div>
+<script src="canvas.js"></script>
+<script src="tooltip.js"></script>
+</body>
+</html>

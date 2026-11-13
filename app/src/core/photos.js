@@ -1,0 +1,57 @@
+// Правила импорта фото (ЛОГИКА_этап1.md §5.1): какие файлы берём, сколько можно, как сказать итог.
+// Чтение файлов, хэш и миниатюры — в ui/photos.js; здесь только решения, их можно проверить без браузера.
+
+export const MAX_FILE_BYTES = 80 * 1024 * 1024;
+export const MAX_MEGAPIXELS = 100;
+const OK_EXT = ['jpg', 'jpeg', 'png', 'webp'];
+const HEIC_EXT = ['heic', 'heif'];
+
+const ext = (name) => (name.includes('.') ? name.split('.').pop().toLowerCase() : '');
+
+// 'ok' — читаем; 'heic' — отказ с пояснением; 'big' — отказ по размеру файла; 'skip' — не фото, молча.
+export function classifyFile(name, size) {
+  const e = ext(name);
+  if (HEIC_EXT.includes(e)) return 'heic';
+  if (!OK_EXT.includes(e)) return 'skip';
+  return size > MAX_FILE_BYTES ? 'big' : 'ok';
+}
+
+export function tooManyPixels(w, h) {
+  return w * h > MAX_MEGAPIXELS * 1e6;
+}
+
+// Ключ фото: путь + размер + хэш первых 64 КБ (хэш считает вызывающий).
+export function photoKey(path, size, hash) {
+  return `${path}|${size}|${hash}`;
+}
+
+const plural = (n, one, few, many) => {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return one;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+  return many;
+};
+
+// Итог импорта одной строкой. counts: { added, dupes, skipped, heic, big, huge, broken }.
+export function importSummary(c) {
+  const parts = [`Добавлено ${c.added}`];
+  const skipped = [];
+  if (c.dupes) skipped.push(`${c.dupes} ${plural(c.dupes, 'дубль', 'дубля', 'дублей')}`);
+  if (c.skipped) skipped.push(`${c.skipped} не ${plural(c.skipped, 'фото', 'фото', 'фото')}`);
+  if (c.big) skipped.push(`${c.big} ${plural(c.big, 'файл', 'файла', 'файлов')} больше 80 МБ`);
+  if (c.huge) skipped.push(`${c.huge} ${plural(c.huge, 'фото', 'фото', 'фото')} больше 100 Мп`);
+  if (c.broken) skipped.push(`${c.broken} не ${plural(c.broken, 'читается', 'читаются', 'читаются')}`);
+  let text = parts[0];
+  if (skipped.length) text += `, пропущено: ${skipped.join(', ')}`;
+  if (c.heic) text += `. HEIC в этом браузере не открывается — сохраните как JPG (${c.heic} ${plural(c.heic, 'файл', 'файла', 'файлов')})`;
+  return text;
+}
+
+// Порядок в ленте: по дате (новые внизу) или по имени; при равенстве — по имени.
+export function sortPhotos(list, by) {
+  const byName = (a, b) => a.name.localeCompare(b.name, 'ru', { numeric: true });
+  const copy = [...list];
+  copy.sort(by === 'name' ? byName : (a, b) => a.taken - b.taken || byName(a, b));
+  return copy;
+}

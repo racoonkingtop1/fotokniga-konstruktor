@@ -1,0 +1,32 @@
+/* Вариант A «Облако»: светлый, воздушный, плавающие карточки, крупные радиусы, фиолетовый акцент (приёмы Canva). */
+:root{
+  --font:"Nunito",system-ui,sans-serif;--fw:600;--fs:14px;--fs-xs:12px;--fs-sm:13.5px;--fs-md:15px;--fs-lg:19px;--sw:2;
+  --h1:800 20px/1.2 var(--font);--h2:800 18px/1.2 var(--font);
+  --bg:#ECEEF8;--panel:#FFFFFF;--field:#F2F3FA;--hover:#F0F1FA;--line:#E3E5F0;--line-strong:#C3C6DA;
+  --text:#14162A;--muted:#5C607B;
+  --accent:#6A4DF5;--accent-hover:#5A3DE0;--accent-soft:#EEEAFF;--accent-ink:#fff;--accent-img:linear-gradient(135deg,#7E60FF,#5B3DF0);--focus:#5B3DF0;--sel:#7B5CFF;
+  --ok:#17794A;--ok-bg:#DDF4E7;
+  --btn-bg:#F0F1FA;--btn-ink:#14162A;--btn-hover:#E6E8F6;
+  --seg-bg:rgba(255,255,255,.18);--seg-ink:rgba(255,255,255,.85);--seg-on-bg:#fff;--seg-on-ink:#4A3DF0;
+  --chip-bg:#F0F1FA;--chip-on-bg:#14162A;--chip-on-ink:#fff;
+  --badge-bg:rgba(255,255,255,.92);--badge-ink:#14162A;
+  --paper:#FFFDF8;--track-bg:#E3E5F0;
+  --top-bg:linear-gradient(96deg,#4B3CF0 0%,#7B4DFF 55%,#B14DE6 100%);--top-ink:#fff;--top-mute:rgba(255,255,255,.82);--top-hover:rgba(255,255,255,.18);--top-bd:0;--top-sh:0 6px 20px rgba(91,61,240,.28);
+  --logo-bg:#fff;--logo-ink:#5B3DF0;--r-logo:9px;
+  --gap:12px;--pad:12px;--hit:40px;--hit-lg:46px;--top-h:60px;--rail-w:78px;--panel-w:344px;--props-w:300px;--film-h:158px;--th-h:74px;
+  --r-panel:20px;--r-btn:12px;--r-field:14px;--r-pic:12px;--r-chip:9999px;--r-seg:12px;--r-sw:50%;--r-card:14px;--r-th:10px;--r-float:16px;--r-pill:9999px;--r-sheet:4px;
+  --bd:0;--bd-in:1px solid #EEF0F6;--card-bg:#F5F6FC;--pgap:10px;--pcols:3;
+  --sh-panel:0 1px 2px rgba(20,22,42,.04),0 8px 28px rgba(20,22,42,.07);--sh-1:0 1px 2px rgba(20,22,42,.14);
+  --sh-sheet:0 14px 44px rgba(40,40,100,.2);--sh-float:0 8px 28px rgba(30,30,80,.2);--float-bg:#fff;
+  --th-sh:0 0 0 1px #E3E5F0;--th-ring:3px;--sheet-pad:104px;
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;
+}
+.top .btn{--btn-bg:rgba(255,255,255,.18);--btn-ink:#fff;--btn-hover:rgba(255,255,255,.28)}
+.top .btn.pri{background:#fff;color:#4A3DF0;background-image:none}
+.top .btn.pri:hover{background:#F3F0FF}
+.rail button{padding:10px 0}
+.rail button.on svg{stroke-width:2.3}
+.pic{transition:transform .15s}
+.pic:hover{transform:scale(1.03);outline:0;box-shadow:0 0 0 3px var(--accent)}
+.th.on{color:var(--text)}
+.film{padding:0 var(--s5)}

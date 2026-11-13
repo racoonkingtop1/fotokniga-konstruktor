@@ -1,0 +1,99 @@
+/* Оформление самой страницы холста (не приложения). */
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-ui);font-size:var(--fs-md);line-height:1.4}
+.pagebar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:var(--s4);flex-wrap:wrap;padding:var(--s2) var(--s4);background:var(--surface);border-bottom:1px solid var(--line)}
+.pagebar h1{margin:0;font-size:var(--fs-lg);font-weight:600}
+.pagebar h1 small{font-size:var(--fs-xs);color:var(--text-muted);font-weight:400;margin-left:var(--s2)}
+#nav{}
+.zbtn{min-height:var(--hit);padding:0 var(--s4);border:1px solid var(--line-strong);border-radius:var(--r-pill);background:var(--surface);color:var(--text);font:inherit;font-size:var(--fs-sm);cursor:pointer}
+.zbtn:focus-visible,#nav a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.intro{margin:var(--s4);color:var(--text-muted);font-size:var(--fs-sm);max-width:900px}
+code{font-size:var(--fs-sm);background:var(--surface-2);padding:1px 4px;border-radius:4px}
+.board{padding:var(--s5) var(--s4);border-top:1px solid var(--line);scroll-margin-top:60px}
+.board>header{max-width:900px;margin-bottom:var(--s4)}
+.board h2{margin:0;font-size:var(--fs-xl);font-family:var(--font-display);font-weight:600}
+.board h2 span{display:inline-block;background:var(--accent);color:var(--text-on-accent);border-radius:var(--r1);padding:0 var(--s2);font-family:var(--font-ui);font-size:var(--fs-md);margin-right:var(--s2)}
+.lg{margin:var(--s1) 0;color:var(--accent);font-size:var(--fs-sm);font-weight:600}
+.board>header p{margin:var(--s1) 0}
+.frames{display:flex;flex-direction:column;gap:var(--s5)}
+.frame{margin:0;min-width:0}
+.frame figcaption{margin-bottom:var(--s2);font-weight:600}
+.frame figcaption small{font-weight:400;color:var(--text-muted)}
+.fit{width:100%;max-width:1440px;overflow:hidden;border-radius:var(--r2);box-shadow:0 0 0 1px var(--line-strong);background:var(--canvas-bg)}
+body.real .fit{overflow:auto}
+.stage{transform-origin:0 0}
+
+/* доска E1: образцы подсказок и таблицы */
+.tdemos{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--s4);padding:var(--s5);background:var(--bg);color:var(--text);font-family:var(--font-ui);height:100%;align-content:start}
+.tdemo{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:var(--s3);padding:var(--s4);border:1px solid var(--line);border-radius:var(--r2);background:var(--surface);color:var(--text);min-height:180px;text-align:center}
+.tdemo.top{flex-direction:column-reverse}
+.tdemo small{color:var(--text-muted);font-size:var(--fs-xs)}
+.tdemo .tctl{display:flex;align-items:center;justify-content:center;min-height:44px;font-size:var(--fs-sm)}
+.tdemo .tip{max-width:100%;text-align:left}
+.stt{padding:var(--s4);background:var(--bg);color:var(--text);font-family:var(--font-ui);font-size:var(--fs-sm);height:100%}
+.stt table{width:100%;border-collapse:collapse;table-layout:fixed}
+.stt th{text-align:left;color:var(--text-muted);font-size:var(--fs-xs);padding:var(--s2);border-bottom:1px solid var(--line-strong)}
+.stt td{padding:var(--s2);border-bottom:1px solid var(--line);vertical-align:middle}
+.stt td:first-child{width:100px;color:var(--text-muted);font-size:var(--fs-xs);font-weight:600}
+.stt .na{color:var(--text-muted)}
+.stt .spread{width:124px;box-shadow:none}
+.stt .ph{width:96px;cursor:default}
+.stt .thumb .box{width:96px}
+.stt .stepper,.stt .seg{vertical-align:middle}
+.mo{padding:var(--s5);background:var(--bg);color:var(--text);font-family:var(--font-ui);font-size:var(--fs-sm);height:100%;display:grid;grid-template-columns:1fr 280px;gap:var(--s4);align-content:start}
+.mo table{width:100%;border-collapse:collapse}
+.mo th{text-align:left;color:var(--text-muted);font-size:var(--fs-xs);padding:var(--s2);border-bottom:1px solid var(--line-strong)}
+.mo td{padding:var(--s2);border-bottom:1px solid var(--line);vertical-align:top}
+.mo td:first-child{width:170px;font-weight:600}
+.mo .live{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s4);border:1px solid var(--line);border-radius:var(--r2);background:var(--surface);align-self:start}
+.mo .live .stagebox{min-height:96px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;border-radius:var(--r2);background:var(--canvas-bg)}
+.mo .live .stagebox .banner{width:100%}
+.mo .live .stagebox .dialog{width:240px}
+.mo .live .stagebox .scrim{border-radius:var(--r2)}
+.wordtable,.catalog{padding:var(--s5);background:var(--bg);color:var(--text);font-family:var(--font-ui);font-size:var(--fs-sm);height:100%}
+.wordtable table,.catalog table{width:100%;border-collapse:collapse}
+.wordtable th{text-align:left;color:var(--text-muted);font-size:var(--fs-xs);padding:var(--s2);border-bottom:1px solid var(--line-strong)}
+.wordtable td,.catalog td{padding:var(--s2);border-bottom:1px solid var(--line);vertical-align:top}
+.wordtable td:first-child{width:150px;color:var(--text-muted)}
+.catalog{columns:2;column-gap:var(--s6)}
+.catalog h3{margin:var(--s4) 0 var(--s1);font-size:var(--fs-md);break-after:avoid}
+.catalog h3:first-child{margin-top:0}
+.catalog td:first-child{width:42%;color:var(--text-muted)}
+.catalog kbd,.wordtable kbd{padding:0 6px;border-radius:6px;background:var(--surface-2);border:1px solid var(--line);font:inherit;font-weight:700;white-space:nowrap}
+
+/* ---------- Иллюстрация объёмной книги (только доски холста; в приложении сцена рисуется WebGL) ---------- */
+.f3d{position:relative;perspective:1600px;display:grid;place-items:center;width:100%;height:100%}
+.f3d .book{position:relative;display:flex;background:#EFE6D4;transform:rotateX(20deg);transform-style:preserve-3d;border-radius:2px;box-shadow:0 30px 40px -10px rgba(0,0,0,.6)}
+.f3d .pg{background:#fff;overflow:hidden}
+.f3d .pg i{display:block;background:center/cover}
+.f3d .pg{position:relative}
+.f3d .pg.l{box-shadow:inset -22px 0 24px -16px rgba(0,0,0,.4)}
+.f3d .pg.r{box-shadow:inset 22px 0 24px -16px rgba(0,0,0,.4)}
+/* страницы у сгиба загибаются вниз к центру: мягкий градиент тени к корешку (12.11.2026) */
+.f3d .pg.l::after,.f3d .pg.r::after{content:"";position:absolute;top:0;bottom:0;width:16%;pointer-events:none}
+.f3d .pg.l::after{right:0;background:linear-gradient(to left,rgba(0,0,0,.34),rgba(0,0,0,.1) 45%,transparent)}
+.f3d .pg.r::after{left:0;background:linear-gradient(to right,rgba(0,0,0,.34),rgba(0,0,0,.1) 45%,transparent)}
+/* торцы стопок страниц: бумага с тонкими линиями листов */
+.f3d .book.open::before,.f3d .book.open::after{content:"";position:absolute;top:2%;bottom:2%;width:7px;background:repeating-linear-gradient(to right,#f4efe4 0 1px,#cfc6b4 1px 2px)}
+.f3d .book.open::before{left:-7px}
+.f3d .book.open::after{right:-7px}
+/* закрытая книга довёрнута, виден корешок */
+.f3d .book.closed{transform:rotateX(20deg) rotateY(-16deg)}
+.f3d .book.closed .cov::after{content:"";position:absolute;left:0;top:0;bottom:0;width:5%;background:linear-gradient(to right,rgba(0,0,0,.45),rgba(0,0,0,.12))}
+.f3d .leaf{position:absolute;left:50%;top:auto;transform-origin:0 50%;filter:brightness(.92)}
+.f3d .cov{position:relative;overflow:hidden;background:#EFE6D4}
+
+/* меню по разделам: слева, прилипает при прокрутке */
+.pagebar{justify-content:space-between}
+.shell{display:grid;grid-template-columns:232px minmax(0,1fr);align-items:start}
+#nav{position:sticky;top:57px;max-height:calc(100vh - 57px);overflow:auto;padding:var(--s3) var(--s2) var(--s5) var(--s3);border-right:1px solid var(--line);scrollbar-width:thin}
+#nav .ng{margin-bottom:var(--s3)}
+#nav h2{margin:0 0 var(--s1);padding:0 var(--s2);font-size:var(--fs-xs);letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted);font-weight:800}
+#nav a{display:flex;align-items:center;gap:var(--s2);min-height:var(--hit);padding:var(--s1) var(--s2);border-radius:var(--r2);color:var(--text);text-decoration:none;font-size:var(--fs-sm)}
+#nav a b{flex:none;min-width:28px;text-align:center;border-radius:var(--r1);background:var(--surface-2);color:var(--text-muted);font-size:var(--fs-xs);padding:1px 4px}
+#nav a span{min-width:0}
+#nav a:hover{background:var(--hover)}
+#nav a[aria-current="true"]{background:var(--accent-soft);color:var(--accent)}
+#nav a[aria-current="true"] b{background:var(--accent);color:var(--text-on-accent)}
+.content{min-width:0}
+@media (max-width:900px){.shell{grid-template-columns:minmax(0,1fr)}#nav{position:static;max-height:none;border-right:0;border-bottom:1px solid var(--line)}}

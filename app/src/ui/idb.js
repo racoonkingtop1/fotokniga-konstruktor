@@ -1,0 +1,60 @@
+// IndexedDB: автосохранение, дескрипторы файлов, список «Недавних». Каждая запись — одна транзакция:
+// пока новая не записана целиком, старая на месте (ЛОГИКА §11). Ошибки приходят кодом, а не исключением.
+
+const DB_NAME = 'fotokniga';
+const STORES = ['autosave', 'handles', 'recent'];
+
+let opening = null;
+function open() {
+  opening ??= new Promise((res, rej) => {
+    let req;
+    try { req = indexedDB.open(DB_NAME, 1); } catch (e) { return rej(e); }
+    req.onupgradeneeded = () => { for (const s of STORES) if (!req.result.objectStoreNames.contains(s)) req.result.createObjectStore(s, { keyPath: 'id' }); };
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+    req.onblocked = () => rej(new Error('blocked'));
+  });
+  opening.catch(() => { opening = null; });
+  return opening;
+}
+
+const codeOf = (e) => (e?.name === 'QuotaExceededError' ? 'quota' : 'fail');
+
+async function tx(store, mode, run) {
+  const db = await open();
+  return new Promise((res, rej) => {
+    const t = db.transaction(store, mode);
+    let out;
+    t.oncomplete = () => res(out);
+    t.onerror = () => rej(t.error);
+    t.onabort = () => rej(t.error ?? new Error('abort'));
+    out = run(t.objectStore(store), t);
+  });
+}
+
+// Читать надо внутри транзакции: результат запроса забираем по onsuccess.
+function read(store, run) {
+  return open().then((db) => new Promise((res, rej) => {
+    const t = db.transaction(store, 'readonly');
+    const r = run(t.objectStore(store));
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  }));
+}
+
+export function createIdb() {
+  const wrap = async (p) => { try { return { ok: true, value: await p }; } catch (e) { return { ok: false, code: codeOf(e), error: e }; } };
+  return {
+    // Доступна ли база (приватное окно и т. п. — нет).
+    available: () => wrap(open()).then((r) => r.ok),
+    putAutosave: (rec) => wrap(tx('autosave', 'readwrite', (s) => { s.put(rec); })),
+    getAutosave: (id) => wrap(read('autosave', (s) => s.get(id))),
+    allAutosaves: () => wrap(read('autosave', (s) => s.getAll())),
+    deleteAutosave: (id) => wrap(tx('autosave', 'readwrite', (s) => { s.delete(id); })),
+    putHandle: (id, handle) => wrap(tx('handles', 'readwrite', (s) => { s.put({ id, handle }); })),
+    getHandle: (id) => wrap(read('handles', (s) => s.get(id))).then((r) => (r.ok ? r.value?.handle ?? null : null)),
+    allRecent: () => wrap(read('recent', (s) => s.getAll())),
+    putRecent: (rec) => wrap(tx('recent', 'readwrite', (s) => { s.put(rec); })),
+    deleteRecent: (id) => wrap(tx('recent', 'readwrite', (s) => { s.delete(id); })),
+  };
+}

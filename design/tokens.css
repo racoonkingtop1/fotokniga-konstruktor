@@ -1,0 +1,132 @@
+/* Токены дизайн-системы конструктора фотокниг. Цвета, отступы, размеры интерфейса — только отсюда. */
+@font-face{font-family:"Jost";src:url("../fonts/jost/Jost%5Bwght%5D.ttf");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Cormorant Garamond";src:url("../fonts/cormorantgaramond/CormorantGaramond%5Bwght%5D.ttf");font-weight:300 700;font-display:swap}
+@font-face{font-family:"Cormorant Garamond";src:url("../fonts/cormorantgaramond/CormorantGaramond-Italic%5Bwght%5D.ttf");font-weight:300 700;font-style:italic;font-display:swap}
+@font-face{font-family:"Montserrat";src:url("../fonts/montserrat/Montserrat%5Bwght%5D.ttf");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Playfair Display";src:url("../fonts/playfairdisplay/PlayfairDisplay%5Bwght%5D.ttf");font-weight:400 900;font-display:swap}
+@font-face{font-family:"Lora";src:url("../fonts/lora/Lora%5Bwght%5D.ttf");font-weight:400 700;font-display:swap}
+@font-face{font-family:"Marck Script";src:url("../fonts/marckscript/MarckScript-Regular.ttf");font-display:swap}
+
+:root,[data-theme="dark"]{
+  color-scheme:dark;
+  /* поверхности: тёмная палитра варианта C1 */
+  --bg:#0C0D0F;           /* фон приложения */
+  --surface:#17181B;      /* панели, карточки */
+  --surface-2:#222328;    /* поля ввода, утопленные области */
+  --canvas-bg:#101114;    /* подложка холста */
+  --line:#2B2D33;         /* границы */
+  --line-strong:#42444C;
+  --hover:#26272D;
+  --press:#30323A;
+  --text:#ECEDEF;
+  --text-muted:#9B9EA8;   /* ≥4.5:1 на --bg и --surface */
+  --text-on-accent:#04211C;
+  --accent:#2EE6C5;
+  --accent-hover:#5BF0D6;
+  --accent-soft:rgba(46,230,197,.14);
+  --focus:#2EE6C5;
+  --ok:#5FD39A;     --ok-bg:rgba(95,211,154,.14);
+  --warn:#F0CB74;   --warn-bg:rgba(240,203,116,.14);
+  --bad:#FF8A80;    --bad-bg:rgba(255,107,95,.16);
+  --info:#8CC1E3;   --info-bg:rgba(140,193,227,.14);
+  --guide-safe:#5FD1BF;--guide-fold:#7FA8FF;
+  --tip-bg:#ECEDEF;--tip-text:#17181B;--tip-kbd:rgba(0,0,0,.12);
+  --shadow-1:0 1px 2px rgba(0,0,0,.5);--shadow-2:0 8px 28px rgba(0,0,0,.6);
+  --shadow-float:0 8px 28px rgba(0,0,0,.6),0 0 0 1px #3A3C45;
+  --float-bg:#26272D;
+  --on-status:#101114;   /* текст на сплошной плашке --bad/--warn/--info */
+  /* печатные ориентиры на холсте */
+  --guide-trim-a:#FFFFFF; --guide-trim-b:#000000;
+  --stage-1:#3C342D; --stage-2:#130F0E; --stage-ink:#F1E8D8; --stage-mute:#A99D8A;   /* сцена листалки всегда тёмная, на любой теме */
+  --guide-flap:rgba(240,200,0,.35);
+  --guide-barcode:rgba(255,107,95,.28);
+  /* отступы: шаг 4 px (вариант C1, 13.11.2026) */
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:20px;--s6:32px;--s7:48px;
+  /* скругления: 4 — картинки и мелочь, 6 — кнопки, поля, чипы, вкладки; 8 — панели, плавающие плашки; 12 — окна и шторки */
+  --r1:4px;--r2:6px;--r3:8px;--r4:12px;--r-pill:9999px;
+  --r-chip:6px;--r-seg:6px;--r-float:8px;
+  /* зазор между панелями и поля вокруг */
+  --gap:4px;--pad:4px;
+  /* заглушки фото для холста (в приложении вместо них настоящие фото) */
+  --ph-1:linear-gradient(135deg,#C9783A,#7A3E1B);
+  --ph-2:linear-gradient(160deg,#E2B25A,#9A6A22);
+  --ph-3:linear-gradient(135deg,#8A9A5B,#3F5A2E);
+  --ph-4:linear-gradient(150deg,#D9A07A,#8A4A5A);
+  --ph-5:linear-gradient(135deg,#7FA3B5,#2F5568);
+  --ph-6:linear-gradient(160deg,#B9845A,#4B2E1C);
+  --ph-7:linear-gradient(135deg,#C9B48A,#7A6A44);
+  --ph-8:linear-gradient(150deg,#A8602F,#E7C27D);
+  /* типографика: размеры не мельче 12px */
+  --font-ui:"Montserrat",system-ui,sans-serif;
+  --font-display:"Montserrat",system-ui,sans-serif;
+  --fs-xs:12px;--fs-sm:12px;--fs-md:13px;--fs-lg:15px;--fs-xl:22px;
+  /* зоны нажатия: мышь ≥32, сенсор ≥44 */
+  --hit:32px;
+  --topbar-h:44px;--panel-w:296px;--props-w:256px;--film-h:136px;--th-h:60px;
+  /* движение: ЛОГИКА_этап1.md §18. Быстро — отклик на наведение и нажатие, средне — появление, медленно — смена экрана */
+  --dur-1:120ms;--dur-2:200ms;--dur-3:320ms;
+  --ease:cubic-bezier(.2,0,0,1);
+}
+@media (max-width:1040px),(pointer:coarse){:root{--hit:44px}}
+@media (prefers-reduced-motion:reduce){:root{--dur-1:0ms;--dur-2:0ms;--dur-3:0ms}}
+
+[data-theme="light"]{
+  color-scheme:light;
+  /* светлая пара: те же пропорции и акцент, затемнённый до 4,5:1 */
+  --bg:#F2F3F5;
+  --surface:#FFFFFF;
+  --surface-2:#ECEDF0;
+  --canvas-bg:#E4E6EA;
+  --line:#DCDEE3;
+  --line-strong:#B3B7C0;
+  --hover:#ECEDF0;
+  --press:#DCDEE3;
+  --text:#17181B;
+  --text-muted:#5B5F6B;
+  --text-on-accent:#FFFFFF;
+  --accent:#07796A;
+  --accent-hover:#066457;
+  --accent-soft:#DDF4EF;
+  --focus:#07796A;
+  --ok:#2E6B3F;     --ok-bg:#DDEFD9;
+  --warn:#7A5200;   --warn-bg:#F8E8B6;
+  --bad:#A3302A;    --bad-bg:#F7D9D4;
+  --info:#2A5B7C;   --info-bg:#D8E8F2;
+  --guide-safe:#2A8A7A;--guide-fold:#3E63DD;
+  --tip-bg:#17181B;--tip-text:#F2F2F2;--tip-kbd:rgba(255,255,255,.18);
+  --shadow-1:0 1px 2px rgba(0,0,0,.12);--shadow-2:0 8px 28px rgba(0,0,0,.18);
+  --shadow-float:0 4px 16px rgba(0,0,0,.14),0 0 0 1px var(--line);
+  --float-bg:#FFFFFF;
+  --on-status:#FFFFFF;
+}
+@media (prefers-color-scheme:light){
+  :root:not([data-theme="dark"]){
+    color-scheme:light;
+    /* светлая пара: те же пропорции и акцент, затемнённый до 4,5:1 */
+    --bg:#F2F3F5;
+    --surface:#FFFFFF;
+    --surface-2:#ECEDF0;
+    --canvas-bg:#E4E6EA;
+    --line:#DCDEE3;
+    --line-strong:#B3B7C0;
+    --hover:#ECEDF0;
+    --press:#DCDEE3;
+    --text:#17181B;
+    --text-muted:#5B5F6B;
+    --text-on-accent:#FFFFFF;
+    --accent:#07796A;
+    --accent-hover:#066457;
+    --accent-soft:#DDF4EF;
+    --focus:#07796A;
+    --ok:#2E6B3F;     --ok-bg:#DDEFD9;
+    --warn:#7A5200;   --warn-bg:#F8E8B6;
+    --bad:#A3302A;    --bad-bg:#F7D9D4;
+    --info:#2A5B7C;   --info-bg:#D8E8F2;
+    --guide-safe:#2A8A7A;--guide-fold:#3E63DD;
+    --tip-bg:#17181B;--tip-text:#F2F2F2;--tip-kbd:rgba(255,255,255,.18);
+    --shadow-1:0 1px 2px rgba(0,0,0,.12);--shadow-2:0 8px 28px rgba(0,0,0,.18);
+    --shadow-float:0 4px 16px rgba(0,0,0,.14),0 0 0 1px var(--line);
+    --float-bg:#FFFFFF;
+  --on-status:#FFFFFF;
+  }
+}

@@ -1,0 +1,36 @@
+/* Вариант B «Бумага»: тёплая нейтральная гамма, тонкие линии без теней, засечки в заголовках, терракотовый акцент (приёмы Claude и ChatGPT). */
+:root{
+  --font:"Manrope",system-ui,sans-serif;--font-h:"Lora",Georgia,serif;--font-brand:"Lora",Georgia,serif;--font-doc:"Lora",Georgia,serif;--fw:500;--fs:14px;--fs-xs:12px;--fs-sm:13.5px;--fs-md:15px;--fs-lg:20px;--sw:1.6;
+  --h1:600 22px/1.2 var(--font-h);--h2:600 22px/1.2 var(--font-h);--h-ls:-.01em;
+  --bg:#F4F0E7;--panel:#FAF8F2;--field:#F0EBDF;--hover:#EFEADD;--line:#E3DCCB;--line-strong:#C9BFA8;
+  --text:#2A2620;--muted:#6E6759;
+  --accent:#C2573A;--accent-hover:#AD4A2F;--accent-soft:#F6E3DA;--accent-ink:#FFFFFF;--focus:#C2573A;--sel:#C2573A;
+  --ok:#3F7A4A;--ok-bg:#E1EEDC;
+  --btn-bg:#FAF8F2;--btn-ink:#2A2620;--btn-hover:#EFEADD;--btn-bd:1px solid #D9D0BC;
+  --seg-bg:#E9E3D4;--seg-on-bg:#FAF8F2;--seg-on-ink:#2A2620;
+  --chip-bg:transparent;--chip-bd:1px solid #D9D0BC;--chip-on-bg:#2A2620;--chip-on-ink:#FAF8F2;
+  --badge-bg:rgba(250,248,242,.92);--badge-ink:#2A2620;
+  --paper:#FFFDF8;--track-bg:#E3DCCB;--thumb-bd:1.5px solid #2A2620;
+  --logo-bg:#C2573A;--logo-ink:#fff;--r-logo:8px;
+  --stage-bg:#E9E2D2;
+  --gap:0px;--pad:0px;--hit:36px;--hit-lg:40px;--top-h:56px;--rail-w:68px;--panel-w:332px;--props-w:292px;--film-h:136px;--th-h:64px;
+  --r-panel:0px;--r-btn:10px;--r-field:12px;--r-pic:8px;--r-chip:9999px;--r-seg:10px;--r-sw:50%;--r-card:12px;--r-th:6px;--r-float:14px;--r-pill:9999px;--r-sheet:2px;
+  --bd:0;--bd-in:1px solid #E8E1D0;--card-bg:#F3EEE2;--pgap:8px;--pcols:3;--fs-rail:0px;
+  --sh-panel:none;--sh-1:0 1px 1px rgba(60,40,20,.12);--sh-sheet:0 1px 2px rgba(60,40,20,.12),0 12px 32px rgba(60,40,20,.14);
+  --sh-float:0 4px 18px rgba(60,40,20,.12);--float-bg:#FAF8F2;--float-bd:1px solid #DDD5C2;
+  --th-sh:0 0 0 1px #DDD5C2;--th-ring:2px;--sheet-pad:104px;--h3-tt:uppercase;--h3-ls:.06em;
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;
+}
+.top{border-bottom:1px solid var(--line)}
+.rail{border-right:1px solid var(--line);padding-top:var(--s3)}
+.rail button span{display:none}
+.rail button{padding:12px 0;width:44px;height:44px;justify-content:center}
+.panel{border-right:1px solid var(--line)}
+.props{border-left:1px solid var(--line)}
+.film{border-top:1px solid var(--line)}
+.btn.pri{border-radius:9999px}
+.search{border:1px solid transparent}
+.th.on{color:var(--text)}
+.th.on .mini{box-shadow:0 0 0 2px var(--accent),0 0 0 5px var(--accent-soft)}
+.shead{padding:var(--s4) var(--s5) 0}
+.hintbar,.arrow{box-shadow:none}

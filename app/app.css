@@ -1,0 +1,41 @@
+/* Связка приложения с компонентами design/components.css. Цвета, отступы, размеры — только токены. */
+html,body{height:100%;margin:0;background:var(--bg)}
+#app.app{height:100dvh;width:100%}
+.spread canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.spread .cell{z-index:1}
+.spread .cell:focus-visible{outline:3px solid var(--focus);outline-offset:-3px;z-index:3}
+.spread .cell.drop{outline:3px dashed var(--accent);outline-offset:-3px;box-shadow:inset 0 0 0 9999px color-mix(in srgb,var(--accent) 18%,transparent)}
+.spread .cell .q{pointer-events:auto}
+.thumb .box canvas{position:absolute;inset:0;width:100%;height:100%}
+.hide{display:none!important}
+.rail .photos .ph .img{background-size:cover;background-position:center}
+.rail .foot{min-height:var(--hit)}
+.main{container-type:size}   /* высота области известна: высокий разворот (30×30, 21×30) не вылезает за неё */
+.main .spreadwrap{position:relative;width:min(100%,1600px,calc(100cqh * var(--spread-k,3)))}
+
+/* текстовые блоки: на холсте текст рисуется в canvas, поверх лежит прозрачная область для выбора */
+.spread .tbox{position:absolute;z-index:2;cursor:pointer;border-radius:2px}
+.spread .tbox:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+@media (hover:hover){.spread .tbox:hover{outline:2px dashed var(--accent);outline-offset:2px}}
+.spread .tbox.sel{outline:2px solid var(--focus);outline-offset:2px}
+
+/* режим «Кадр»: фото двигают перетаскиванием */
+.spread .cell.cropping{cursor:move;outline:3px solid var(--accent);outline-offset:-3px;touch-action:none}
+
+/* плашка действий над ячейкой не должна мешать краям экрана */
+.spreadwrap .pillbar{max-width:calc(100vw - var(--s4))}
+
+/* поле выбора цвета: как поля ввода, но компактное */
+.inp.color{width:calc(var(--hit) + var(--s4));padding:2px;cursor:pointer}
+.inp.color::-webkit-color-swatch-wrapper{padding:0}
+.inp.color::-webkit-color-swatch{border:0;border-radius:calc(var(--r2) - 4px)}
+textarea.inp{font:inherit;line-height:1.35}
+
+/* диалог: полупрозрачная подложка закрывает всё приложение, не только центр */
+.app.has-dialog{overflow:hidden}
+.dialog .list li .btn.tx{border-radius:var(--r1)}
+
+/* обучение (ЛОГИКА §24): слой живёт отдельно от #app, поэтому закреплён за окном */
+.tour.live{position:fixed;font-family:var(--font-ui);font-size:var(--fs-sm);line-height:1.35;color:var(--text)}
+.tour-body{display:contents}
+.tour-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

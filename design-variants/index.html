@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Три варианта дизайн-системы</title>
+<style>
+@font-face{font-family:"Manrope";src:url("../fonts/manrope/Manrope%5Bwght%5D.ttf");font-weight:200 800}
+*{box-sizing:border-box;margin:0}
+body{font:500 15px/1.5 Manrope,system-ui,sans-serif;background:#F6F5F2;color:#22201C;padding:40px 24px 80px}
+main{max-width:1200px;margin:0 auto}
+h1{font-size:30px;letter-spacing:-.02em;margin-bottom:6px}
+.lead{color:#625D54;max-width:760px;margin-bottom:32px}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:#625D54;margin:36px 0 14px}
+.pat{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.pat div{background:#fff;border:1px solid #E6E2D8;border-radius:14px;padding:16px}
+.pat b{display:block;margin-bottom:4px}
+.pat span{color:#625D54;font-size:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:20px}
+.card{background:#fff;border:1px solid #E6E2D8;border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+.prev{position:relative;aspect-ratio:1.6;overflow:hidden;background:#ddd;border-bottom:1px solid #E6E2D8}
+.prev iframe{position:absolute;left:0;top:0;width:1440px;height:900px;border:0;transform-origin:0 0;pointer-events:none}
+.body{padding:18px;display:flex;flex-direction:column;gap:10px;flex:1}
+.body h3{font-size:20px;display:flex;align-items:center;gap:10px}
+.body h3 i{font-style:normal;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:#fff;font-size:14px}
+.body p{color:#4D4941;font-size:14px}
+.sw{display:flex;gap:6px}.sw b{width:26px;height:26px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.14)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px;color:#4D4941}dt{color:#8A8478}
+.go{margin-top:auto;display:inline-flex;align-self:flex-start;height:40px;align-items:center;padding:0 18px;border-radius:10px;background:#22201C;color:#fff;font-weight:700;text-decoration:none}
+.go:hover{background:#000}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #E6E2D8;border-radius:14px;overflow:hidden;font-size:14px}
+th,td{padding:10px 14px;text-align:left;border-bottom:1px solid #EEEAE0}th{color:#8A8478;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+tr:last-child td{border:0}
+.note{margin-top:24px;color:#625D54;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>Три варианта дизайн-системы</h1>
+<p class="lead">Каркас приложения тот же: верхняя панель, рейка инструментов, панель фото, холст с разворотом, свойства справа и лента разворотов. Меняются пропорции, цвета, шрифты, радиусы и плотность. На каждой странице одни и те же тестовые данные: книга «Осенний Зарайск», разворот 3, выбрано фото. Приложение не тронуто, всё лежит в папке <code>design-variants</code>.</p>
+
+<h2>Что общего у Canva, ChatGPT, Claude, CapCut</h2>
+<div class="pat">
+  <div><b>Содержимое важнее рамок</b><span>Меньше линий и подписей, фото и холст получают больше места. Панели отделяются тоном фона, а не контуром.</span></div>
+  <div><b>Крупные радиусы</b><span>8–16 px на кнопках и карточках, пилюли для главных действий и фильтров. Острых углов в интерфейсе нет.</span></div>
+  <div><b>Один акцент, остальное нейтральное</b><span>Один насыщенный цвет только на главном действии и выделении. Фон, панели и текст спокойные.</span></div>
+  <div><b>Плавающие панели над холстом</b><span>Контекстная панель над выбранным объектом, масштаб в углу, подсказки внизу. Холст остаётся чистым.</span></div>
+  <div><b>Крупные цели нажатия и воздух</b><span>Кнопки 36–44 px, отступы кратны 4 и 8, заголовки заметно крупнее подписей.</span></div>
+  <div><b>Живое движение коротко</b><span>Наведение и выбор меняются за 120–200 мс, без тяжёлых теней и градиентов, кроме одного фирменного места.</span></div>
+</div>
+
+<h2>Варианты</h2>
+<div class="cards">
+  <article class="card"><div class="prev"><iframe src="a.html" title="A" loading="lazy"></iframe></div><div class="body">
+    <h3><i style="background:#6A4DF5">A</i>Облако</h3>
+    <p>Как Canva: светлый воздушный холодный фон, белые плавающие карточки с мягкой тенью, фиолетовая градиентная шапка, подписи под значками на рейке.</p>
+    <div class="sw"><b style="background:#ECEEF8"></b><b style="background:#fff"></b><b style="background:#6A4DF5"></b><b style="background:#B14DE6"></b><b style="background:#14162A"></b></div>
+    <dl><dt>Шрифт</dt><dd>Nunito, округлый</dd><dt>Радиусы</dt><dd>20 панели, 12 кнопки</dd><dt>Кнопки</dt><dd>40 px</dd><dt>Плотность</dt><dd>свободная</dd></dl>
+    <a class="go" href="a.html">Открыть A</a></div></article>
+  <article class="card"><div class="prev"><iframe src="b.html" title="B" loading="lazy"></iframe></div><div class="body">
+    <h3><i style="background:#C2573A">B</i>Бумага</h3>
+    <p>Как Claude и ChatGPT: тёплая бумажная гамма, тонкие линии без теней, заголовки с засечками, терракотовый акцент, рейка из одних значков.</p>
+    <div class="sw"><b style="background:#F4F0E7"></b><b style="background:#FAF8F2"></b><b style="background:#C2573A"></b><b style="background:#E9E2D2"></b><b style="background:#2A2620"></b></div>
+    <dl><dt>Шрифт</dt><dd>Manrope и Lora</dd><dt>Радиусы</dt><dd>0 панели, 10 кнопки</dd><dt>Кнопки</dt><dd>36 px</dd><dt>Плотность</dt><dd>спокойная</dd></dl>
+    <a class="go" href="b.html">Открыть B</a></div></article>
+  <article class="card"><div class="prev"><iframe src="c.html" title="C" loading="lazy"></iframe></div><div class="body">
+    <h3><i style="background:#2EE6C5;color:#04211C">C</i>Студия</h3>
+    <p>Как CapCut: тёмная рабочая среда, бирюзовый акцент, вкладки сверху панели, нижняя лента как таймлайн, плотные размеры для долгой работы.</p>
+    <div class="sw"><b style="background:#0C0D0F"></b><b style="background:#17181B"></b><b style="background:#2EE6C5"></b><b style="background:#4D8DFF"></b><b style="background:#ECEDEF"></b></div>
+    <dl><dt>Шрифт</dt><dd>Montserrat, геометрический</dd><dt>Радиусы</dt><dd>10 панели, 8 кнопки</dd><dt>Кнопки</dt><dd>32 px</dd><dt>Плотность</dt><dd>высокая</dd></dl>
+    <a class="go" href="c.html">Открыть C</a></div></article>
+  <article class="card"><div class="prev"><iframe src="c1.html" title="C1" loading="lazy"></iframe></div><div class="body">
+    <h3><i style="background:#2EE6C5;color:#04211C">C1</i>Студия · плотная сетка</h3>
+    <p>Тот же C, но всё собрано на шаге 4 px и ужато на 15–20 %: панели 296 и 256 px, лента 136 px, вкладки сверху панели остались.</p>
+    <dl><dt>Панели</dt><dd>296 · 256 px</dd><dt>Лента</dt><dd>136 px</dd><dt>Кнопки</dt><dd>32 px</dd><dt>Радиусы</dt><dd>8 панели, 6 кнопки</dd></dl>
+    <a class="go" href="c1.html">Открыть C1</a></div></article>
+  <article class="card"><div class="prev"><iframe src="c2.html" title="C2" loading="lazy"></iframe></div><div class="body">
+    <h3><i style="background:#2EE6C5;color:#04211C">C2</i>Студия · холст в центре</h3>
+    <p>Другой подход: узкая рейка из значков, панели 240 и 232 px без контуров, крупные радиусы 14, зазоры 8 px. Холсту больше всего места.</p>
+    <dl><dt>Панели</dt><dd>52 + 240 · 232 px</dd><dt>Лента</dt><dd>120 px</dd><dt>Кнопки</dt><dd>32 px</dd><dt>Радиусы</dt><dd>14 панели, 8 кнопки</dd></dl>
+    <a class="go" href="c2.html">Открыть C2</a></div></article>
+</div>
+
+<h2>Сравнение</h2>
+<table>
+<tr><th></th><th>A «Облако»</th><th>B «Бумага»</th><th>C «Студия»</th></tr>
+<tr><td>Тема</td><td>светлая, холодная</td><td>светлая, тёплая</td><td>тёмная</td></tr>
+<tr><td>Панели</td><td>плавающие карточки с тенью</td><td>плоские, тонкие линии</td><td>карточки с контуром, плотно</td></tr>
+<tr><td>Рейка</td><td>значки с подписями</td><td>только значки</td><td>вкладки в панели</td></tr>
+<tr><td>Лента разворотов</td><td>белая карточка</td><td>полоса с линией</td><td>таймлайн с заголовком</td></tr>
+<tr><td>Главное действие</td><td>белая кнопка на градиенте</td><td>терракотовая пилюля</td><td>бирюзовая кнопка</td></tr>
+<tr><td>Подходит, если нужно</td><td>дружелюбно и ярко</td><td>камерно, «книжно»</td><td>много разворотов и долгая работа</td></tr>
+</table>
+<p class="note">Тёмную и светлую версию каждого варианта можно будет сделать после выбора. Сейчас A и B светлые, C тёмный, чтобы разброс был виден.</p>
+</main>
+<script>
+document.querySelectorAll('.prev').forEach((p)=>{const f=p.querySelector('iframe');const fit=()=>{f.style.transform=`scale(${p.clientWidth/1440})`};fit();addEventListener('resize',fit)});
+</script>
+</body>
+</html>

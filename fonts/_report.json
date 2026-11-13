@@ -1,0 +1,140 @@
+{
+ "cormorantgaramond": [
+  "CormorantGaramond-Italic[wght].ttf",
+  "CormorantGaramond[wght].ttf",
+  "METADATA.pb",
+  "OFL.txt"
+ ],
+ "ebgaramond": [
+  "EBGaramond[wght].ttf",
+  "METADATA.pb",
+  "OFL.txt"
+ ],
+ "playfairdisplay": [
+  "FONTLOG.txt",
+  "METADATA.pb",
+  "OFL.txt",
+  "PlayfairDisplay[wght].ttf"
+ ],
+ "lora": [
+  "FONTLOG.txt",
+  "Lora[wght].ttf",
+  "METADATA.pb",
+  "OFL.txt"
+ ],
+ "ptserif": [
+  "METADATA.pb",
+  "OFL.txt",
+  "PT_Serif-Web-Bold.ttf",
+  "PT_Serif-Web-BoldItalic.ttf",
+  "PT_Serif-Web-Regular.ttf"
+ ],
+ "forum": [
+  "Forum-Regular.ttf",
+  "METADATA.pb",
+  "OFL.txt"
+ ],
+ "oranienbaum": [
+  "METADATA.pb",
+  "OFL.txt",
+  "Oranienbaum-Regular.ttf"
+ ],
+ "montserrat": [
+  "METADATA.pb",
+  "Montserrat[wght].ttf",
+  "OFL.txt"
+ ],
+ "raleway": [
+  "FONTLOG.txt",
+  "METADATA.pb",
+  "OFL.txt",
+  "Raleway[wght].ttf"
+ ],
+ "jost": [
+  "Jost[wght].ttf",
+  "METADATA.pb",
+  "OFL.txt"
+ ],
+ "nunito": [
+  "METADATA.pb",
+  "Nunito[wght].ttf",
+  "OFL.txt"
+ ],
+ "manrope": [
+  "FONTLOG.txt",
+  "METADATA.pb",
+  "Manrope[wght].ttf",
+  "OFL.txt"
+ ],
+ "tenorsans": [
+  "METADATA.pb",
+  "OFL.txt",
+  "TenorSans-Regular.ttf"
+ ],
+ "caveat": [
+  "Caveat[wght].ttf",
+  "METADATA.pb",
+  "OFL.txt"
+ ],
+ "marckscript": [
+  "METADATA.pb",
+  "MarckScript-Regular.ttf",
+  "OFL.txt"
+ ],
+ "amaticsc": [
+  "AmaticSC-Bold.ttf",
+  "AmaticSC-Regular.ttf",
+  "METADATA.pb",
+  "OFL.txt"
+ ],
+ "neucha": [
+  "METADATA.pb",
+  "Neucha.ttf",
+  "OFL.txt"
+ ],
+ "badscript": [
+  "BadScript-Regular.ttf",
+  "FONTLOG.txt",
+  "METADATA.pb",
+  "OFL.txt"
+ ],
+ "greatvibes": [
+  "FONTLOG.txt",
+  "GreatVibes-Regular.ttf",
+  "METADATA.pb",
+  "OFL.txt"
+ ],
+ "pacifico": [
+  "METADATA.pb",
+  "OFL.txt",
+  "Pacifico-Regular.ttf"
+ ],
+ "yesevaone": [
+  "METADATA.pb",
+  "OFL.txt",
+  "YesevaOne-Regular.ttf"
+ ],
+ "philosopher": [
+  "METADATA.pb",
+  "OFL.txt",
+  "Philosopher-Bold.ttf",
+  "Philosopher-BoldItalic.ttf",
+  "Philosopher-Regular.ttf"
+ ],
+ "alice": [
+  "Alice-Regular.ttf",
+  "FONTLOG.txt",
+  "METADATA.pb",
+  "OFL.txt"
+ ],
+ "comfortaa": [
+  "Comfortaa[wght].ttf",
+  "METADATA.pb",
+  "OFL.txt"
+ ],
+ "ruslandisplay": [
+  "METADATA.pb",
+  "OFL.txt",
+  "RuslanDisplay-Regular.ttf"
+ ]
+}

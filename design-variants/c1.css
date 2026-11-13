@@ -1,0 +1,51 @@
+/* C1 «Студия · плотная сетка»: тот же C, все размеры собраны на шаге 4 px и ужаты примерно на 15–20 %. Вкладки сверху панели остаются, панели уже и ниже, кнопки 32 px (минимум для мыши), текст не мельче 12 px. Подключается после c.css. */
+:root{
+  --fs:13px;--fs-xs:12px;--fs-sm:12px;--fs-md:13px;--fs-lg:15px;--sw:1.6;
+  --h1:700 14px/1.2 var(--font);--h2:700 13px/1.2 var(--font);
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:20px;
+  --gap:4px;--pad:4px;--hit:32px;--hit-lg:32px;--top-h:44px;--panel-w:296px;--props-w:256px;--film-h:136px;--th-h:60px;
+  --r-panel:8px;--r-btn:6px;--r-field:6px;--r-pic:4px;--r-chip:6px;--r-seg:6px;--r-sw:6px;--r-card:6px;--r-th:4px;--r-float:8px;
+  --pgap:4px;--pcols:3;--sheet-pad:72px;
+}
+.brand{font-size:15px}
+.brand i{width:24px;height:24px}
+.brand i svg{width:14px;height:14px}
+.top{gap:var(--s3);padding:0 var(--s3)}
+.ph{padding:var(--s3) var(--s3) var(--s2);gap:var(--s2)}
+.pgrid{padding:0 var(--s3) var(--s3)}
+.psec{padding:var(--s3)}
+.pfoot{padding:var(--s2) var(--s3)}
+.ptabs{padding:0 var(--s1)}
+.ptabs button{padding:8px 10px 6px;gap:2px;font-size:12px}
+.ptabs svg{width:16px;height:16px}
+.chip{height:26px;padding:0 10px}
+.sw b{width:24px;height:24px}
+.btn svg{width:16px;height:16px}
+.ibtn svg,.ctx svg,.zoom svg{width:18px;height:18px}
+.shead{padding:var(--s2) var(--s3)}
+.canvas{padding:0 var(--s3)}
+.ctx .ibtn{width:28px;height:28px}
+.ctx .btn{height:28px}
+.zoom .ibtn{width:28px;height:28px}
+.arrow{width:32px;height:32px}
+.hintbar{padding:4px 10px}
+.film{padding:0 0 0 var(--s3);gap:var(--s2)}
+.film:before{left:var(--s3);top:6px;font-size:12px;letter-spacing:.1em}
+.fl{padding-top:24px;padding-bottom:var(--s2);gap:var(--s2)}
+.th{gap:4px;font-size:12px}
+.add{margin-bottom:20px}
+.fstat{min-width:120px;padding:0 var(--s3)}
+.pic .n{min-width:18px;height:18px;font-size:12px;right:4px;bottom:4px}
+.sel .dim{font-size:12px}
+.ptabs button{padding:8px 0;flex:1;min-width:0}
+.ptabs{padding:0 var(--s2)}
+.two .btn{padding:0 var(--s2);gap:6px;min-width:0}
+.pic{aspect-ratio:var(--pic-ar)}
+.pic:before{display:none}
+.pgrid{grid-auto-rows:max-content}.pic{height:auto;min-height:0;width:100%}
+/* правки Павла 13.11.2026: без надписи «Фотокнига»; вкладки левой панели — одни значки, имя во всплывающей подсказке; в плашке с клавишами нет текста */
+.ptabs button span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.ptabs button{position:relative;padding:10px 0;min-height:40px;justify-content:center}
+.ptabs svg{width:20px;height:20px}
+[data-tip]:hover:after,[data-tip]:focus-visible:after{content:attr(data-tip);position:absolute;left:50%;top:calc(100% + 6px);transform:translateX(-50%);white-space:nowrap;padding:4px 8px;border-radius:6px;background:var(--float-bg);color:var(--float-ink);border:var(--float-bd);font:600 12px var(--font);z-index:30;pointer-events:none}
+.hintbar[data-tip]:hover:after{top:auto;bottom:calc(100% + 6px)}

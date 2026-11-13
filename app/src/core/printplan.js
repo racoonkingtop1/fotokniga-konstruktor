@@ -1,0 +1,99 @@
+// План сохранения для печати (ЛОГИКА §10): какие файлы, как называются, какого размера; тексты исходов.
+// Чистые функции: рисование, запись и браузер — в слое интерфейса.
+
+import { coverSize } from './profile.js';
+import { plural } from './plural.js';
+import { fileSafeName, nameChanges, NAME_MAX } from './filename.js';
+
+// Шаблоны имён (ЛОГИКА §10.1) лежат в профиле (`names`); эти — на случай профиля без них.
+const DEFAULT_NAMES = { cover: '{name}_обложка.jpg', spread: '{name}_{n}.jpg', zip: '{name}.zip', pad: 3, translit: false };
+const namesOf = (profile) => ({ ...DEFAULT_NAMES, ...profile?.names });
+const fill = (tpl, vars) => tpl.replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+
+// Имя, с которого начинаются все файлы: введённое человеком (или название книги, если имя не задано) после очистки.
+export const rawNameOf = (project) => project.name ?? project.title ?? '';
+export const baseName = (raw, profile) => fileSafeName(raw, { translit: namesOf(profile).translit });
+export const folderName = baseName;
+export const zipName = (raw, profile) => fill(namesOf(profile).zip, { name: baseName(raw, profile) });
+
+// Пояснение под полем имени: что заменено при очистке; пусто, если имя осталось как есть.
+export function nameNote(raw, profile) {
+  const w = nameChanges(raw, { translit: namesOf(profile).translit });
+  const rep = [w.includes('space') && 'пробелы', w.includes('chars') && 'запрещённые знаки'].filter(Boolean);
+  const out = [];
+  if (rep.length) out.push(`${rep.join(' и ')} заменены на _`);
+  if (w.includes('translit')) out.push('буквы заменены латиницей');
+  if (w.includes('cut')) out.push(`имя обрезано до ${NAME_MAX} знаков`);
+  return out.join('; ');
+}
+
+// Выбор: spreads — номера разворотов с нуля (или 'all'), cover — сохранять ли обложку, name — введённое имя (иначе из проекта).
+// Порядок: обложка, затем развороты по номерам. Размер строго из профиля.
+export function printJobs(project, profile, { spreads = 'all', cover = true, name = rawNameOf(project) } = {}) {
+  const n = project.spreads.length;
+  const idx = spreads === 'all' ? [...Array(n).keys()] : [...new Set(spreads)].filter((i) => Number.isInteger(i) && i >= 0 && i < n).sort((a, b) => a - b);
+  const names = namesOf(profile);
+  const base = baseName(name, profile);
+  const jobs = [];
+  if (cover) {
+    const c = coverSize(profile, project.cover.spineMm);
+    if (!c.ok) return { ok: false, message: c.message };
+    jobs.push({ kind: 'cover', index: -1, name: fill(names.cover, { name: base }), width: c.widthPx, height: c.heightPx });
+  }
+  const [w, h] = profile.spread.px;
+  for (const i of idx) jobs.push({ kind: 'spread', index: i, name: fill(names.spread, { name: base, n: String(i + 1).padStart(names.pad, '0') }), width: w, height: h });
+  if (!jobs.length) return { ok: false, message: 'Отметьте хотя бы один разворот' };
+  return { ok: true, jobs };
+}
+
+const files = (n) => `${n} ${plural(n, 'файл', 'файла', 'файлов')}`;
+
+// Причина сбоя записи по имени исключения браузера.
+export function writeReason(err) {
+  const name = err?.name ?? '';
+  if (name === 'QuotaExceededError' || /space|quota|ENOSPC/i.test(err?.message ?? '')) return 'space';
+  if (name === 'NotAllowedError' || name === 'SecurityError') return 'access';
+  if (name === 'AbortError') return 'cancel';
+  if (name === 'NotFoundError' || name === 'InvalidStateError') return 'access';
+  return 'write';
+}
+
+// Итог по таблице §10 и §10.1. r: { code, done, total, name?, index?, photo?, folder?, way?, file? }.
+// way: folder | zip | file (zip и file пишутся целиком: при сбое их нет). code: ok | cancel | space | write | access | memory | photo | size.
+export function printOutcome(r) {
+  const of = `Сохранено ${r.done} из ${r.total}`;
+  const whole = r.way === 'zip' || r.way === 'file';
+  const noun = r.way === 'zip' ? 'архив' : 'файл';
+  const none = `${noun[0].toUpperCase()}${noun.slice(1)} не создан`;
+  if (whole && r.code !== 'ok') {
+    switch (r.code) {
+      case 'cancel': return { kind: 'warn', text: `Остановлено. ${none}`, action: 'restart' };
+      case 'space': return { kind: 'bad', text: `Не удалось записать ${noun}: нет места. ${none}`, action: 'restart-place' };
+      case 'write': return { kind: 'bad', text: `Не удалось записать ${noun}: запись отклонена. ${none}`, action: 'restart-place' };
+      case 'access': return { kind: 'bad', text: `Не удалось записать ${noun}: нет доступа. ${none}`, action: 'restart-place' };
+      case 'zip-size': return { kind: 'bad', text: `Архив получился слишком большим. Сохраните папкой`, action: null };
+      default: break;
+    }
+  }
+  switch (r.code) {
+    case 'ok':
+      if (r.way === 'zip') return { kind: 'ok', text: `Сохранён архив ${r.file ?? ''} (${files(r.total)})`.replace('  ', ' '), action: null };
+      if (r.way === 'file') return { kind: 'ok', text: `Сохранён файл ${r.file ?? ''}`.trim(), action: null };
+      return { kind: 'ok', text: `Сохранено ${files(r.total)} в папку ${r.folder ?? ''}`.trim(), action: null };
+    case 'cancel': return { kind: 'warn', text: `Остановлено: ${of.toLowerCase()}`, action: 'resume' };
+    case 'space': return { kind: 'bad', text: `Не удалось записать ${r.name}: нет места. ${of}`, action: 'other-folder' };
+    case 'write': return { kind: 'bad', text: `Не удалось записать ${r.name}: запись отклонена. ${of}`, action: 'other-folder' };
+    case 'access': return { kind: 'bad', text: 'Доступ к папке потерян. Укажите папку снова', action: 'other-folder' };
+    case 'memory': return { kind: 'bad', text: `Не хватило памяти на ${r.index < 0 ? 'обложку' : `разворот ${r.index + 1}`}. Закройте другие вкладки и повторите`, action: 'retry' };
+    case 'photo': return { kind: 'bad', text: `Фото ${r.photo} стало недоступно`, action: 'to-checks' };
+    case 'font': return { kind: 'bad', text: `Шрифт ${r.font} не загрузился`, action: 'to-checks' };
+    case 'size': return { kind: 'bad', text: `Файл ${r.name} получился неверного размера`, action: 'retry' };
+    default: return { kind: 'bad', text: 'Сохранение не удалось', action: 'retry' };
+  }
+}
+
+// Сколько файлов осталось дописать, если уже записанные есть: имена, которых нет в готовых.
+export function remaining(jobs, doneNames) {
+  const done = new Set(doneNames);
+  return jobs.filter((j) => !done.has(j.name));
+}

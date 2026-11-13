@@ -1,0 +1,59 @@
+// Исполнитель команд рисования: берёт раскладку из core/layout.js и рисует её в canvas.
+// Единицы раскладки — мм; масштаб «мм → пиксели холста» задаётся один раз. Тот же код пойдёт в сохранение JPG.
+
+import { drawTexts } from './textdraw.js';
+
+// bitmapOf(id) → ImageBitmap | undefined; metaOf(id) → { w, h } полного фото (команды заданы в его пикселях).
+// Цвет заглушки для фото, которое ещё не загрузилось, передаёт вызывающий (из токенов).
+export function drawSpread(ctx, layout, bitmapOf, metaOf, { placeholder = '#E0E0E0', fonts = null, skipText = null } = {}) {
+  const { width, height } = ctx.canvas;
+  const k = width / layout.size.w;
+  const ky = height / layout.size.h;   // для файла строго по пикселям профиля: 7181/608 и 2398/203 мм не совпадают в долях пикселя
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = layout.bg;
+  ctx.fillRect(0, 0, width, height);
+  ctx.setTransform(k, 0, 0, ky, 0, 0);
+  const fill = (f) => { ctx.fillStyle = f.color; ctx.fillRect(f.rect.x, f.rect.y, f.rect.w, f.rect.h); };
+  for (const f of layout.fills ?? []) if (!f.over) fill(f);
+  for (const c of layout.cells) {
+    if (c.state !== 'photo') continue;
+    const bm = bitmapOf(c.photo);
+    const r = c.rect;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(r.x, r.y, r.w, r.h);
+    ctx.clip();
+    if (!bm) {
+      ctx.fillStyle = placeholder;
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+    } else {
+      const m = metaOf(c.photo);
+      const sx = bm.width / m.w;
+      const sy = bm.height / m.h;
+      const { src, dest, rot } = c.draw;
+      ctx.translate(dest.x + dest.w / 2, dest.y + dest.h / 2);
+      ctx.rotate((rot * Math.PI) / 180);
+      ctx.drawImage(bm, src.x * sx, src.y * sy, src.w * sx, src.h * sy, -dest.w / 2, -dest.h / 2, dest.w, dest.h);
+    }
+    ctx.restore();
+  }
+  for (const f of layout.fills ?? []) if (f.over) fill(f);
+  for (const l of layout.lines ?? []) {
+    ctx.strokeStyle = l.color;
+    ctx.lineWidth = l.widthMm;
+    ctx.strokeRect(l.rect.x, l.rect.y, l.rect.w, l.rect.h);
+  }
+  if (fonts && layout.texts?.length) drawTexts(ctx, skipText ? layout.texts.filter((t) => t.id !== skipText) : layout.texts, fonts);
+  ctx.restore();
+}
+
+// Размер холста под ширину в CSS-пикселях: резкость по плотности экрана, но не больше 3000 px по ширине.
+export function sizeCanvas(canvas, cssWidth, layout, dpr = 1, maxW = 3000) {
+  const w = Math.min(maxW, Math.max(1, Math.round(cssWidth * dpr)));
+  const h = Math.round((w * layout.size.h) / layout.size.w);
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+  }
+}

@@ -1,0 +1,258 @@
+[
+ {
+  "id": "cormorantgaramond",
+  "name": "Cormorant Garamond",
+  "category": "serif",
+  "license": "OFL",
+  "files": [
+   "CormorantGaramond-Italic[wght].ttf",
+   "CormorantGaramond[wght].ttf"
+  ],
+  "cyrillic": true
+ },
+ {
+  "id": "ebgaramond",
+  "name": "EB Garamond",
+  "category": "serif",
+  "license": "OFL",
+  "files": [
+   "EBGaramond[wght].ttf"
+  ],
+  "cyrillic": true
+ },
+ {
+  "id": "playfairdisplay",
+  "name": "Playfair Display",
+  "category": "serif",
+  "license": "OFL",
+  "files": [
+   "PlayfairDisplay[wght].ttf"
+  ],
+  "cyrillic": true
+ },
+ {
+  "id": "lora",
+  "name": "Lora",
+  "category": "serif",
+  "license": "OFL",
+  "files": [
+   "Lora[wght].ttf"
+  ],
+  "cyrillic": true
+ },
+ {
+  "id": "ptserif",
+  "name": "PT Serif",
+  "category": "serif",
+  "license": "OFL",
+  "files": [
+   "PT_Serif-Web-Bold.ttf",
+   "PT_Serif-Web-BoldItalic.ttf",
+   "PT_Serif-Web-Regular.ttf"
+  ],
+  "cyrillic": true
+ },
+ {
+  "id": "forum",
+  "name": "Forum",
+  "category": "serif",
+  "license": "OFL",
+  "files": [
+   "Forum-Regular.ttf"
+  ],
+  "cyrillic": true
+ },
+ {
+  "id": "oranienbaum",
+  "name": "Oranienbaum",
+  "category": "serif",
+  "license": "OFL",
+  "files": [
+   "Oranienbaum-Regular.ttf"
+  ],
+  "cyrillic": true
+ },
+ {
+  "id": "montserrat",
+  "name": "Montserrat",
+  "category": "sans",
+  "license": "OFL",
+  "files": [
+   "Montserrat[wght].ttf"
+  ],
+  "cyrillic": true
+ },
+ {
+  "id": "raleway",
+  "name": "Raleway",
+  "category": "sans",
+  "license": "OFL",
+  "files": [
+   "Raleway[wght].ttf"
+  ],
+  "cyrillic": true
+ },
+ {
+  "id": "jost",
+  "name": "Jost",
+  "category": "sans",
+  "license": "OFL",
+  "files": [
+   "Jost[wght].ttf"
+  ],
+  "cyrillic": true
+ },
+ {
+  "id": "nunito",
+  "name": "Nunito",
+  "category": "sans",
+  "license": "OFL",
+  "files": [
+   "Nunito[wght].ttf"
+  ],
+  "cyrillic": true
+ },
+ {
+  "id": "manrope",
+  "name": "Manrope",
+  "category": "sans",
+  "license": "OFL",
+  "files": [
+   "Manrope[wght].ttf"
+  ],
+  "cyrillic": true
+ },
+ {
+  "id": "tenorsans",
+  "name": "Tenor Sans",
+  "category": "sans",
+  "license": "OFL",
+  "files": [
+   "TenorSans-Regular.ttf"
+  ],
+  "cyrillic": true
+ },
+ {
+  "id": "caveat",
+  "name": "Caveat",
+  "category": "script",
+  "license": "OFL",
+  "files": [
+   "Caveat[wght].ttf"
+  ],
+  "cyrillic": true
+ },
+ {
+  "id": "marckscript",
+  "name": "Marck Script",
+  "category": "script",
+  "license": "OFL",
+  "files": [
+   "MarckScript-Regular.ttf"
+  ],
+  "cyrillic": true
+ },
+ {
+  "id": "amaticsc",
+  "name": "Amatic SC",
+  "category": "script",
+  "license": "OFL",
+  "files": [
+   "AmaticSC-Bold.ttf",
+   "AmaticSC-Regular.ttf"
+  ],
+  "cyrillic": true
+ },
+ {
+  "id": "neucha",
+  "name": "Neucha",
+  "category": "script",
+  "license": "OFL",
+  "files": [
+   "Neucha.ttf"
+  ],
+  "cyrillic": true
+ },
+ {
+  "id": "badscript",
+  "name": "Bad Script",
+  "category": "script",
+  "license": "OFL",
+  "files": [
+   "BadScript-Regular.ttf"
+  ],
+  "cyrillic": true
+ },
+ {
+  "id": "greatvibes",
+  "name": "Great Vibes",
+  "category": "script",
+  "license": "OFL",
+  "files": [
+   "GreatVibes-Regular.ttf"
+  ],
+  "cyrillic": true
+ },
+ {
+  "id": "pacifico",
+  "name": "Pacifico",
+  "category": "script",
+  "license": "OFL",
+  "files": [
+   "Pacifico-Regular.ttf"
+  ],
+  "cyrillic": true
+ },
+ {
+  "id": "yesevaone",
+  "name": "Yeseva One",
+  "category": "display",
+  "license": "OFL",
+  "files": [
+   "YesevaOne-Regular.ttf"
+  ],
+  "cyrillic": true
+ },
+ {
+  "id": "philosopher",
+  "name": "Philosopher",
+  "category": "display",
+  "license": "OFL",
+  "files": [
+   "Philosopher-Bold.ttf",
+   "Philosopher-BoldItalic.ttf",
+   "Philosopher-Regular.ttf"
+  ],
+  "cyrillic": true
+ },
+ {
+  "id": "alice",
+  "name": "Alice",
+  "category": "display",
+  "license": "OFL",
+  "files": [
+   "Alice-Regular.ttf"
+  ],
+  "cyrillic": true
+ },
+ {
+  "id": "comfortaa",
+  "name": "Comfortaa",
+  "category": "display",
+  "license": "OFL",
+  "files": [
+   "Comfortaa[wght].ttf"
+  ],
+  "cyrillic": true
+ },
+ {
+  "id": "ruslandisplay",
+  "name": "Ruslan Display",
+  "category": "display",
+  "license": "OFL",
+  "files": [
+   "RuslanDisplay-Regular.ttf"
+  ],
+  "cyrillic": true
+ }
+]

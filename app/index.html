@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Конструктор фотокниг</title>
+<link rel="stylesheet" href="../design/tokens.css">
+<link rel="stylesheet" href="../design/components.css">
+<link rel="stylesheet" href="app.css">
+<script src="../design/icons.js"></script>
+<script src="../design/tips.js"></script>
+</head>
+<body>
+<div id="app" class="app"></div>
+<script>
+/* Если модули не загрузились (старый кеш, нет поддержки), страница не должна оставаться пустой. */
+addEventListener('error', function (e) {
+  var a = document.getElementById('app');
+  if (!a || a.childElementCount) return;
+  var m = String((e && e.message) || '');
+  if (!/module|import|export|Unexpected|undefined/i.test(m)) return;
+  a.innerHTML = '<div style="padding:24px;max-width:520px;margin:0 auto;color:var(--text);font:16px/1.5 system-ui,sans-serif">' +
+    '<h1 style="font-size:20px;margin:0 0 8px">Не удалось запустить конструктор</h1>' +
+    '<p style="color:var(--text-muted);margin:0 0 8px">Скорее всего, браузер хранит старую копию файлов. Нажмите Ctrl+F5 (или Ctrl+Shift+R), чтобы обновить страницу без кеша.</p>' +
+    '<p style="color:var(--text-muted);margin:0">Если не помогло, откройте страницу в Chrome или Edge. Подробности: ' + m.replace(/</g, '&lt;') + '</p></div>';
+}, true);
+</script>
+<script type="module" src="src/ui/main.js"></script>
+<script src="../design/tooltip.js"></script>
+</body>
+</html>
