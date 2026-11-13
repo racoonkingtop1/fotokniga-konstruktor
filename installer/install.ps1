@@ -64,7 +64,7 @@ while ($l.IsListening) {
     $rel = [Uri]::UnescapeDataString($c.Request.Url.AbsolutePath).TrimStart('/') -replace '/', '\'
     if ($rel -eq '') { $c.Response.Redirect('/app/index.html'); $c.Response.Close(); continue }
     $p = [IO.Path]::GetFullPath((Join-Path $site $rel))
-    if (-not $p.StartsWith($site, [StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path $p -PathType Leaf)) { $c.Response.StatusCode = 404 }
+    if (-not $p.StartsWith($site, [StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path -LiteralPath $p -PathType Leaf)) { $c.Response.StatusCode = 404 }
     else {
       $b = [IO.File]::ReadAllBytes($p)
       $c.Response.ContentType = $(if ($mime.ContainsKey([IO.Path]::GetExtension($p).ToLower())) { $mime[[IO.Path]::GetExtension($p).ToLower()] } else { 'application/octet-stream' })
