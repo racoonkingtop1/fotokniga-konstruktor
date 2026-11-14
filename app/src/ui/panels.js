@@ -6,9 +6,11 @@ import { LIMITS } from '../core/project.js';
 import { COVER_TEMPLATES, roleName, unplacedTexts, readyMatch } from '../core/cover.js';
 import { LIMITS as TXT } from '../core/text.js';
 import { FONT_PAIRS } from '../core/edit.js';
+import { formatShot } from '../core/exif.js';
 import { spreadRange } from '../core/profile.js';
 import { coverZones, coverSize } from '../core/profile.js';
 import { esc, ic, tip, help, lblh, seg, stepper, numRu, acc, banner, plural } from './html.js';
+import { metaLine, LIMITS as SNAP } from '../core/snapshots.js';
 
 const TP = window.TIPS;
 const cum = (a) => a.reduce((o, x) => (o.push(o[o.length - 1] + x), o), [0]);
@@ -53,7 +55,7 @@ function coverBody(cx) {
   const isReady = c.template === 'ready';
   const note = spine.spineTextAllowed || isReady ? '' : banner('warn', 'Корешок тоньше 10 мм: текст на нём не помещается');
   const load = `<button class="btn" style="width:100%" data-act="cover-file" data-fid="cover-file"${tip('cover-file')}>${ic('image')}Загрузить готовую обложку</button>`;
-  return `${formatField(cx)}${load}${isReady ? readyInfo(cx) : ''}${acc(ui.open, 'cover-tpl', 'Шаблон', COVER_TEMPLATES.find((t) => t.id === c.template).title, cards)}${acc(ui.open, 'cover-bg', 'Фон', c.bg, bg + extra)}${note}`;
+  return `${formatField(cx)}${load}${isReady ? readyInfo(cx) : ''}${acc(ui.open, 'cover-tpl', 'Шаблон', COVER_TEMPLATES.find((t) => t.id === c.template).title, cards)}${acc(ui.open, 'cover-bg', 'Фон', c.bg, bg + extra)}${note}${snapsAcc(cx)}${trialAcc(cx)}`;
 }
 
 // Готовая обложка: нужный и загруженный размер; если пропорции не те (W11) — предупреждение и три действия.
@@ -144,6 +146,17 @@ const QCLS = { good: 'ok', medium: 'warn', poor: 'bad', blurry: 'bad' };
 const QNAME = { good: 'хорошее', medium: 'среднее', poor: 'мелкое', blurry: 'размыто' };
 const QTIP = { good: 'q-good', medium: 'q-mid', poor: 'q-low', blurry: 'q-blur' };
 
+// Раздел «Подпись» (§31.3): нет на обложке и на узком экране. Дата — из снимка, не из даты файла.
+function captionAcc(cx, cell, m) {
+  if (cx.isCover || cx.narrow) return '';
+  const date = formatShot(m?.shot);
+  const loaded = cx.loaded(cell.photo);
+  const ro = !!cx.snaps?.ro;
+  const why = !loaded ? 'Фото ещё не загружено' : !date ? 'В снимке нет даты съёмки. Подпись с датой недоступна' : '';
+  const body = `<button class="btn" data-act="caption-date" data-fid="caption-date"${why || ro ? ' disabled' : ''}${tip('caption-date')}>${ic('text')}${date && loaded ? `С датой съёмки · ${date}` : 'С датой съёмки'}</button>${why ? `<span class="hint">${why}</span>` : ''}<button class="btn" data-act="caption-blank" data-fid="caption-blank"${ro ? ' disabled' : ''}${tip('caption-blank')}>${ic('text')}Пустая подпись</button>`;
+  return acc(cx.ui.open, 'caption', 'Подпись', why ? (loaded ? 'даты нет' : 'нет файла') : 'дата съёмки', body);
+}
+
 function photoBody(cx) {
   const { selCell: cell, content, ui } = cx;
   if (!cell || cell.state === 'empty') {
@@ -164,6 +177,7 @@ function photoBody(cx) {
     ${acc(ui.open, 'frame', 'Кадр', `Масштаб ${zoom}%`, kadr)}
     <button class="btn" data-act="swap" data-fid="p-swap"${tip('swap')}>${ic('swap')}Заменить фото</button>
     <button class="btn danger" data-act="clear" data-fid="p-clear"${tip('clear')}>${ic('trash')}Убрать из ячейки</button>
+    ${captionAcc(cx, cell, m)}
     ${cx.isCover ? '' : acc(ui.open, 'cellgrid', 'Ячейка', 'делить, объединить', cellBody(cx))}
     ${times > 1 ? banner('info', `Это фото в книге ${times} ${plural(times, 'раз', 'раза', 'раз')}`) : ''}`;
 }
@@ -209,6 +223,39 @@ function formatField(cx) {
   return `<div class="field">${lblh('Формат', 'format')}<div class="fmtpick" role="radiogroup" aria-label="Формат">${tiles}</div>${hint}</div>`;
 }
 
+// Раздел «Снимки» (ЛОГИКА §25.4): кнопка «Сохранить снимок» и список; cx.snaps — { list, ask, edit, idb, ro, msg }.
+function snapRow(x, i, { ask, edit, ro }) {
+  if (x.bad) return `<li class="bad"><span class="sn-th"></span><span class="sn-main"><span class="sn-name"><button data-fid="sn-n-${esc(x.id)}" disabled>Снимок</button></span><span class="sn-meta">Снимок повреждён</span></span><span class="sn-act"><button class="btn icon ghost danger" data-act="snap-ask" data-id="${esc(x.id)}" data-fid="sn-d-${esc(x.id)}" aria-label="${esc(TP['snap-del'][0])}"${tip('snap-del', 'top')}>${ic('trash')}</button></span></li>`;
+  const P = 'data:image/jpeg;base64,';
+  const th = x.thumb?.startsWith(P) && !/[^A-Za-z0-9+=]/.test(x.thumb.slice(P.length).split('/').join('')) ? `url('${x.thumb}')` : `var(--ph-${(i % 8) + 1})`;
+  const name = edit === x.id
+    ? `<input class="inp" value="${esc(x.name)}" maxlength="${SNAP.name}" data-snap-name="${esc(x.id)}" data-fid="sn-edit" aria-label="Имя снимка" style="min-width:0">`
+    : `<button data-act="snap-edit" data-id="${esc(x.id)}" data-fid="sn-n-${esc(x.id)}"${tip('snap-name', 'top')}>${esc(x.name)}</button>${x.auto ? '<span class="badge auto">авто</span>' : ''}`;
+  const act = ask === x.id
+    ? `<span class="sn-ask">Удалить снимок?</span><button class="btn" data-act="snap-no" data-fid="sn-no-${esc(x.id)}">Нет</button><button class="btn danger" data-act="snap-del" data-id="${esc(x.id)}" data-fid="sn-yes-${esc(x.id)}">Да, удалить</button>`
+    : `<button class="btn" data-act="snap-back" data-id="${esc(x.id)}" data-fid="sn-b-${esc(x.id)}"${ro ? ' aria-disabled="true"' : ''}${tip('snap-back', 'top')}>${ic('undo')}Вернуться</button><button class="btn icon ghost danger" data-act="snap-ask" data-id="${esc(x.id)}" data-fid="sn-d-${esc(x.id)}" aria-label="${esc(TP['snap-del'][0])}"${tip('snap-del', 'top')}>${ic('trash')}</button>`;
+  return `<li><span class="sn-th" style="background-image:${th}"></span><span class="sn-main"><span class="sn-name">${name}</span><span class="sn-meta">${esc(metaLine(x))}</span></span><span class="sn-act">${act}</span></li>`;
+}
+
+function snapsBody(cx) {
+  const sn = cx.snaps;
+  const manual = sn.list.filter((x) => !x.bad && !x.auto).length;
+  const full = manual >= SNAP.manual;
+  const dead = !sn.idb || full || sn.ro;
+  const save = `<button class="btn primary" data-act="snap-save" data-fid="snap-save"${dead ? ' aria-disabled="true"' : ''}${tip(full ? 'snap-limit' : 'snap-save')}>${ic('save')}Сохранить снимок</button>`;
+  const warn = sn.idb ? (sn.ro ? banner('info', 'Книга только для чтения: снимки не создаются и не возвращаются') : '') : banner('warn', 'В этом режиме браузер не хранит снимки. Сохраняйте книгу в файл');
+  const note = sn.msg ? banner(sn.msg.kind, esc(sn.msg.text)) : '';
+  const body = !sn.idb ? '' : sn.list.length
+    ? `<ul class="snaps">${sn.list.map((x, i) => snapRow(x, i, { ask: sn.ask, edit: sn.edit, ro: sn.ro })).join('')}</ul>`
+    : (sn.loaded ? '<span class="hint">Снимков пока нет. Сохраните снимок перед большой правкой: к нему можно вернуться</span>' : '<span class="hint">Читаю снимки…</span>');
+  return `${warn}${note}${save}${body}${full ? `<span class="hint">${SNAP.manual} из ${SNAP.manual}: чтобы сохранить новый снимок, удалите ненужный</span>` : ''}`;
+}
+
+export const snapsAcc = (cx) => acc(cx.ui.open, 'snap', 'Снимки', String(cx.snaps.list.length), snapsBody(cx), 'snap');
+
+// Раздел «Пробная печать» (ЛОГИКА §26.1): только на компьютере, нужна печать с большого экрана.
+export const trialAcc = (cx) => (cx.narrow ? '' : acc(cx.ui.open, 'trial', 'Пробная печать', '', `<span class="hint">Тест-лист и разворот кусками на листах A4 в натуральную величину</span><button class="btn" data-act="trial-open" data-fid="trial-open"${tip('trial-open')}>${ic('print')}Открыть</button>`, 'trial'));
+
 function bookBody(cx) {
   const { project, profile, ui, plan } = cx;
   const range = spreadRange(profile, project.layer);
@@ -218,7 +265,8 @@ function bookBody(cx) {
     ${formatField(cx)}
     <div class="field">${lblh('Прослойка', 'layer')}${seg('layer', project.layer, [['none', 'Без'], ['1mm', '1 мм'], ['2mm', '2 мм', ...(profile.spineMmByPages.maxSpreads['2mm'] === undefined ? ['layer-na', true] : [])]], 'Прослойка')}</div>
     <div class="field">${lblh('Разворотов', 'spreads')}${stepper('count', n, 'Число разворотов', { min: range.min, max: range.max })}</div>
-    <div class="banner info">${ic('info')}<span class="t">${spineIn}</span>${help('spine')}</div>`;
+    <div class="banner info">${ic('info')}<span class="t">${spineIn}</span>${help('spine')}</div>
+    ${snapsAcc(cx)}${trialAcc(cx)}`;
 }
 
 // Левая панель: пять вкладок-значков. Имя вкладки — в подсказке и в заголовке панели.

@@ -2,6 +2,8 @@
 // Решения (что брать, сколько можно) — в core/photos.js. Файлы остаются у пользователя; в памяти только уменьшенные копии.
 
 import { contrastFocus } from '../core/focus.js';
+import { dhash } from '../core/similar.js';
+import { readExifDate, bottomMeanLum, EXIF_READ_BYTES } from '../core/exif.js';
 import { classifyFile, tooManyPixels, photoKey, importSummary } from '../core/photos.js';
 
 const THUMB_W = 240;
@@ -12,6 +14,11 @@ const hex = (buf) => [...new Uint8Array(buf)].slice(0, 8).map((b) => b.toString(
 
 async function hashHead(file) {
   return hex(await crypto.subtle.digest('SHA-256', await file.slice(0, 65536).arrayBuffer()));
+}
+
+// Дата съёмки из EXIF (§31): «ГГГГ-ММ-ДД» или '' (не JPG, нет метки, неверная дата, сбой чтения).
+async function shotOf(file) {
+  try { return readExifDate(new Uint8Array(await file.slice(0, EXIF_READ_BYTES).arrayBuffer())); } catch { return ''; }
 }
 
 function scaled(bm, maxSide) {
@@ -25,13 +32,37 @@ function scaled(bm, maxSide) {
   return c;
 }
 
+// Отпечаток для «Похожих кадров» (§29): миниатюра → 9×8 серых пикселей → 64 бита. Сбой чтения — без отпечатка.
+function printOf(bm) {
+  try {
+    const c = document.createElement('canvas');
+    c.width = 9;
+    c.height = 8;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(bm, 0, 0, 9, 8);
+    const d = g.getImageData(0, 0, 9, 8).data;
+    const gray = new Array(72);
+    for (let i = 0; i < 72; i++) gray[i] = (d[i * 4] * 77 + d[i * 4 + 1] * 150 + d[i * 4 + 2] * 29) >> 8;
+    return dhash(gray);
+  } catch { return null; }
+}
+
 export function createLibrary() {
   const files = new Map();      // id → File (в памяти страницы)
   const thumbs = new Map();     // id → ImageBitmap (малая копия, всегда)
   const previews = new Map();   // id → ImageBitmap (≈1400 px, по требованию, не больше PREVIEW_KEEP)
   const pending = new Map();
+  const prints = new Map();     // id → отпечаток кадра (только в памяти страницы, §29)
+  const keepThumb = async (id, bm) => {
+    const t = await createImageBitmap(scaled(bm, THUMB_W));
+    thumbs.set(id, t);
+    const fp = printOf(t);
+    if (fp) prints.set(id, fp);
+  };
   return {
     thumbOf: (id) => thumbs.get(id),
+    prints,
     // Автофокус по малой копии (ЛОГИКА §23.5.1): { x, y } в долях фото либо null (нет копии, однотонный снимок, сбой).
     focusOf(id) {
       const bm = thumbs.get(id);
@@ -43,6 +74,23 @@ export function createLibrary() {
         for (let i = 0; i < lum.length; i++) lum[i] = (d[i * 4] * 77 + d[i * 4 + 1] * 150 + d[i * 4 + 2] * 29) >> 8;
         return contrastFocus(lum, c.width, c.height);
       } catch { return null; }
+    },
+    // Средняя яркость нижней полосы ячейки по малой копии (§31.2): 0..255, NaN если копии нет. frac — доли ячейки { x, y, w, h } на фото.
+    bottomLumOf(id, area) {
+      const bm = thumbs.get(id);
+      if (!bm) return NaN;
+      try {
+        const c = document.createElement('canvas');
+        c.width = bm.width;
+        c.height = bm.height;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(bm, 0, 0);
+        const x0 = Math.max(0, Math.floor(area.x * c.width)), x1 = Math.min(c.width, Math.ceil((area.x + area.w) * c.width));
+        const y0 = Math.max(0, Math.floor(area.y * c.height)), y1 = Math.min(c.height, Math.ceil((area.y + area.h) * c.height));
+        if (x1 <= x0 || y1 <= y0) return NaN;
+        const d = g.getImageData(x0, y0, x1 - x0, y1 - y0);
+        return bottomMeanLum(d.data, d.width, d.height, 1);
+      } catch { return NaN; }
     },
     previewOf: (id) => previews.get(id),
     has: (id) => files.has(id),
@@ -69,8 +117,8 @@ export function createLibrary() {
           continue;
         }
         if (tooManyPixels(bm.width, bm.height)) { bm.close(); counts.huge++; continue; }
-        const meta = { id, name: file.name, path, w: bm.width, h: bm.height, size: file.size, taken: file.lastModified };
-        thumbs.set(id, await createImageBitmap(scaled(bm, THUMB_W)));
+        const meta = { id, name: file.name, path, w: bm.width, h: bm.height, size: file.size, taken: file.lastModified, shot: await shotOf(file) };
+        await keepThumb(id, bm);
         bm.close();
         files.set(id, file);
         counts.added++;
@@ -93,8 +141,8 @@ export function createLibrary() {
       let bm;
       try { bm = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch { return { ok: false, message: 'файл повреждён или не картинка' }; }
       if (tooManyPixels(bm.width, bm.height)) { bm.close(); return { ok: false, message: 'картинка больше 100 Мп' }; }
-      const meta = { id, name: file.name, path: file.name, w: bm.width, h: bm.height, size: file.size, taken: file.lastModified };
-      thumbs.set(id, await createImageBitmap(scaled(bm, THUMB_W)));
+      const meta = { id, name: file.name, path: file.name, w: bm.width, h: bm.height, size: file.size, taken: file.lastModified, shot: await shotOf(file) };
+      await keepThumb(id, bm);
       bm.close();
       files.set(id, file);
       return { ok: true, id, meta };

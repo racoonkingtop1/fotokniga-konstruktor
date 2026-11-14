@@ -58,7 +58,7 @@ test('каталог подсказок: таблица в логике §17.3 �
 });
 
 test('каталог подсказок: короткие, без «Нажмите», сочетания только из договорённых', () => {
-  const allowed = new Set(['', 'Ctrl+Z', 'Ctrl+Y', 'Ctrl+S', 'Ctrl+D', 'Enter', 'Delete', 'Esc', 'Home', 'End', '←', '→', 'Пробел']);
+  const allowed = new Set(['', 'Ctrl+Z', 'Ctrl+Y', 'Ctrl+S', 'Ctrl+D', 'Enter', 'Delete', 'Esc', 'Home', 'End', '←', '→', 'Пробел', '?']);
   for (const [k, [text, key]] of Object.entries(TIPS)) {
     assert.ok(text.length <= 90, `${k}: ${text.length} знаков`);
     assert.ok(!/нажмите/i.test(text), k);

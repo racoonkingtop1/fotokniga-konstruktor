@@ -2,14 +2,19 @@
 // пока новая не записана целиком, старая на месте (ЛОГИКА §11). Ошибки приходят кодом, а не исключением.
 
 const DB_NAME = 'fotokniga';
-const STORES = ['autosave', 'handles', 'recent'];
+const STORES = ['autosave', 'handles', 'recent', 'snapshots'];   // snapshots — с версии 2 (ЛОГИКА §25.1)
+const VERSION = 2;
 
 let opening = null;
 function open() {
   opening ??= new Promise((res, rej) => {
     let req;
-    try { req = indexedDB.open(DB_NAME, 1); } catch (e) { return rej(e); }
-    req.onupgradeneeded = () => { for (const s of STORES) if (!req.result.objectStoreNames.contains(s)) req.result.createObjectStore(s, { keyPath: 'id' }); };
+    try { req = indexedDB.open(DB_NAME, VERSION); } catch (e) { return rej(e); }
+    req.onupgradeneeded = () => {
+      for (const s of STORES) if (!req.result.objectStoreNames.contains(s)) req.result.createObjectStore(s, { keyPath: 'id' });
+      const sn = req.transaction.objectStore('snapshots');
+      if (!sn.indexNames.contains('bookId')) sn.createIndex('bookId', 'bookId');
+    };
     req.onsuccess = () => res(req.result);
     req.onerror = () => rej(req.error);
     req.onblocked = () => rej(new Error('blocked'));
@@ -56,5 +61,11 @@ export function createIdb() {
     allRecent: () => wrap(read('recent', (s) => s.getAll())),
     putRecent: (rec) => wrap(tx('recent', 'readwrite', (s) => { s.put(rec); })),
     deleteRecent: (id) => wrap(tx('recent', 'readwrite', (s) => { s.delete(id); })),
+    // Снимки (ЛОГИКА §25): запись нового и вытеснение лишних авто — одной транзакцией.
+    putSnapshot: (rec, dropIds = []) => wrap(tx('snapshots', 'readwrite', (s) => { for (const id of dropIds) s.delete(id); s.put(rec); })),
+    snapshotsOf: (bookId) => wrap(read('snapshots', (s) => s.index('bookId').getAll(bookId))),
+    renameSnapshot: (id, name) => wrap(tx('snapshots', 'readwrite', (s) => { const r = s.get(id); r.onsuccess = () => { if (r.result) s.put({ ...r.result, name }); }; })),
+    deleteSnapshot: (id) => wrap(tx('snapshots', 'readwrite', (s) => { s.delete(id); })),
+    deleteSnapshotsOf: (bookId) => wrap(tx('snapshots', 'readwrite', (s) => { const c = s.index('bookId').openKeyCursor(IDBKeyRange.only(bookId)); c.onsuccess = () => { const k = c.result; if (k) { s.delete(k.primaryKey); k.continue(); } }; })),
   };
 }

@@ -2,7 +2,7 @@
 // Исходы по таблице ЛОГИКИ §10: ошибки приходят как { code, ... } (см. core/printplan.js printOutcome).
 
 import { drawSpread } from './render.js';
-import { finishJpeg } from '../core/jpeg.js';
+import { finishJpeg, verifyJpeg } from '../core/jpeg.js';
 
 export const fail = (code, extra = {}) => Object.assign(new Error(code), { code, ...extra });
 
@@ -18,6 +18,21 @@ async function readyFonts(layout, fonts) {
   }
 }
 
+// Самопроверка (ЛОГИКА §10.2): структура и профиль + файл открывается с теми же размерами. Не блокирует запись.
+// Возвращает { issues: ['structure'|'icc'|'decode'], unchecked: bool, size }.
+export async function selfCheck(bytes, job) {
+  const { issues, size } = verifyJpeg(bytes);
+  let unchecked = false;
+  let bm = null;
+  try {
+    bm = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
+    if (bm.width !== job.width || bm.height !== job.height) issues.push('decode');
+  } catch (e) {
+    if (e?.name === 'InvalidStateError' || e?.name === 'EncodingError') issues.push('decode'); else unchecked = true;
+  } finally { bm?.close(); }
+  return { issues, unchecked, size };
+}
+
 export function createExporter({ profile, lib, fonts, metaOf }) {
   let canvas = null;
 
@@ -29,6 +44,7 @@ export function createExporter({ profile, lib, fonts, metaOf }) {
     await readyFonts(layout, fonts);
     canvas ??= document.createElement('canvas');
     const bitmaps = new Map();
+    let out;
     try {
       for (const c of layout.cells) {
         if (c.state !== 'photo' || bitmaps.has(c.photo)) continue;
@@ -46,10 +62,12 @@ export function createExporter({ profile, lib, fonts, metaOf }) {
       if (!blob) throw fail('memory', { job });
       const done = finishJpeg(new Uint8Array(await blob.arrayBuffer()), { dpi: profile.dpi, width: job.width, height: job.height });
       if (!done.ok) throw fail('size', { job, detail: done.message });
-      return { bytes: done.bytes, info: done.info };
+      out = { bytes: done.bytes, info: done.info };
     } finally {
       for (const bm of bitmaps.values()) bm.close();
     }
+    out.check = await selfCheck(out.bytes, job);   // после закрытия фото: лишней памяти не держим
+    return out;
   }
 
   return {

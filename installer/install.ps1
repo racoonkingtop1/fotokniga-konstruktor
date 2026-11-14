@@ -19,32 +19,49 @@ if (-not $Token) {
 if (-not $Token) { Stop-With 'Токен не введён.' }
 
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$tmp = Join-Path ([IO.Path]::GetTempPath()) ('fk-' + [guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Path $tmp | Out-Null
-try {
-  Write-Host 'Скачиваю проект с GitHub...'
-  $zip = Join-Path $tmp 'p.zip'
-  try {
-    Invoke-WebRequest -Uri "https://api.github.com/repos/$Repo/zipball/$Branch" -OutFile $zip -UseBasicParsing `
-      -Headers @{ Authorization = "Bearer $Token"; 'User-Agent' = 'fk-installer'; Accept = 'application/vnd.github+json' }
-  } catch {
-    $code = $_.Exception.Response.StatusCode.value__
-    if ($code -in 401, 403, 404) { Stop-With "GitHub не пустил (код $code): токен неверный, просрочен или без доступа к репозиторию." }
-    Stop-With "Не удалось скачать: $($_.Exception.Message)"
-  }
-  Write-Host 'Распаковываю...'
-  Expand-Archive -Path $zip -DestinationPath (Join-Path $tmp 'x') -Force
-  $root = Get-ChildItem (Join-Path $tmp 'x') -Directory | Select-Object -First 1
-  if (-not (Test-Path (Join-Path $root.FullName 'app\index.html'))) { Stop-With 'В архиве нет app\index.html: проект скачан неполностью.' }
+$hdr = @{ Authorization = "Bearer $Token"; 'User-Agent' = 'fk-installer'; Accept = 'application/vnd.github+json' }
+function Fail-Http($e) {
+  $code = 0; try { $code = $e.Exception.Response.StatusCode.value__ } catch {}
+  if ($code -in 401, 403, 404) { Stop-With "GitHub не пустил (код $code): токен неверный, просрочен или без доступа к репозиторию." }
+  Stop-With "Не удалось связаться с GitHub: $($e.Exception.Message)"
+}
 
-  # Новая версия кладётся рядом, старая заменяется только после успешной распаковки.
-  New-Item -ItemType Directory -Force -Path $Dir | Out-Null
-  $new = Join-Path $Dir 'site.new'
-  if (Test-Path $new) { Remove-Item $new -Recurse -Force }
-  Move-Item $root.FullName $new
-  if (Test-Path $AppDir) { Remove-Item $AppDir -Recurse -Force }
-  Move-Item $new $AppDir
-} finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+# Какая версия сейчас на GitHub (хэш последнего коммита) и какая уже стоит у вас.
+Write-Host 'Проверяю версию...'
+$latest = ''
+try {
+  $latest = (Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/commits/$Branch" -Headers @{ Authorization = "Bearer $Token"; 'User-Agent' = 'fk-installer'; Accept = 'application/vnd.github.sha' } -UseBasicParsing).ToString().Trim()
+} catch { Fail-Http $_ }
+$verFile = Join-Path $Dir 'version.txt'
+$have = ''
+if (Test-Path -LiteralPath $verFile) { $have = (Get-Content -LiteralPath $verFile -Raw).Trim() }
+$installed = Test-Path -LiteralPath (Join-Path $AppDir 'app\index.html')
+
+if ($installed -and $latest -and $have -eq $latest) {
+  Write-Host 'Обновление не нужно: у вас уже последняя версия.' -ForegroundColor Green
+} else {
+  if ($installed) { Write-Host 'Есть новая версия, обновляю.' } else { Write-Host 'Устанавливаю.' }
+  $tmp = Join-Path ([IO.Path]::GetTempPath()) ('fk-' + [guid]::NewGuid().ToString('N'))
+  New-Item -ItemType Directory -Path $tmp | Out-Null
+  try {
+    Write-Host 'Скачиваю проект с GitHub...'
+    $zip = Join-Path $tmp 'p.zip'
+    try { Invoke-WebRequest -Uri "https://api.github.com/repos/$Repo/zipball/$Branch" -OutFile $zip -UseBasicParsing -Headers $hdr } catch { Fail-Http $_ }
+    Write-Host 'Распаковываю...'
+    Expand-Archive -Path $zip -DestinationPath (Join-Path $tmp 'x') -Force
+    $root = Get-ChildItem (Join-Path $tmp 'x') -Directory | Select-Object -First 1
+    if (-not (Test-Path -LiteralPath (Join-Path $root.FullName 'app\index.html'))) { Stop-With 'В архиве нет app\index.html: проект скачан неполностью.' }
+
+    # Новая версия кладётся рядом, старая заменяется только после успешной распаковки.
+    New-Item -ItemType Directory -Force -Path $Dir | Out-Null
+    $new = Join-Path $Dir 'site.new'
+    if (Test-Path -LiteralPath $new) { Remove-Item -LiteralPath $new -Recurse -Force }
+    Move-Item -LiteralPath $root.FullName -Destination $new
+    if (Test-Path -LiteralPath $AppDir) { Remove-Item -LiteralPath $AppDir -Recurse -Force }
+    Move-Item -LiteralPath $new -Destination $AppDir
+    [IO.File]::WriteAllText($verFile, $latest)
+  } finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+}
 
 # Запуск: мини-сервер на своём компьютере (ES-модули не работают при открытии файла напрямую).
 $run = @'

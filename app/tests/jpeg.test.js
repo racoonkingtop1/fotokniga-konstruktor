@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { iccSrgb, inspectJpeg, finishJpeg, ICC_NAME } from '../src/core/jpeg.js';
+import { iccSrgb, inspectJpeg, finishJpeg, verifyJpeg, ICC_NAME } from '../src/core/jpeg.js';
 
 // Каркас baseline-JPG как отдаёт Chrome: SOI, JFIF 1:1, DQT, SOF0, SOS, данные, EOI.
 function fake({ w = 7181, h = 2398, sub = [0x22, 0x11, 0x11], baseline = true, dens = [0, 1, 1], app2 = false } = {}) {
@@ -66,4 +66,22 @@ test('finishJpeg отказывает: неверный размер, не basel
   assert.match(finishJpeg(fake({ w: 7000 }), { dpi: 300, width: 7181, height: 2398 }).message, /7000×2398 вместо 7181×2398/);
   assert.equal(finishJpeg(fake({ baseline: false }), { dpi: 300, width: 7181, height: 2398 }).ok, false);
   assert.equal(finishJpeg(Uint8Array.from([0, 1, 2, 3, 4]), { dpi: 300, width: 1, height: 1 }).ok, false);
+});
+
+test('verifyJpeg: готовый файл проходит, поломки видны (§10.2)', () => {
+  const good = finishJpeg(fake(), { dpi: 300, width: 7181, height: 2398 });
+  assert.ok(good.ok);
+  const v = verifyJpeg(good.bytes);
+  assert.deepEqual(v.issues, []);
+  assert.equal(v.size, good.bytes.length);
+  // нет профиля
+  assert.deepEqual(verifyJpeg(fake()).issues, ['icc']);
+  // обрезанный конец и мусор
+  assert.deepEqual(verifyJpeg(good.bytes.subarray(0, good.bytes.length - 2)).issues, ['structure']);
+  assert.ok(verifyJpeg(Uint8Array.from([1, 2, 3, 4, 5])).issues.includes('structure'));
+  // испорченная подпись профиля
+  const bad = good.bytes.slice();
+  const at = bad.findIndex((_, i) => bad[i] === 0x61 && bad[i + 1] === 0x63 && bad[i + 2] === 0x73 && bad[i + 3] === 0x70);
+  bad[at] = 0x78;
+  assert.deepEqual(verifyJpeg(bad).issues, ['icc']);
 });

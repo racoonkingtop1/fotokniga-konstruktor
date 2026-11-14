@@ -246,7 +246,7 @@ export function createPersist({ store, profile, idb, thumb = () => null, onChang
     status, flush, saveFile, openFile, choose, openLink, openRecent, openAsCopy, openNew, start,
     info: () => ({ id: st.id, hasFile: !!st.handle, fileName: st.fileName, fileAt: st.fileAt, failed: st.failed, idbOk: st.idbOk, readOnly: st.readOnly, why: st.readOnlyWhy, dirtyFile: dirtyFile(), rev: st.rev }),
     recent: async () => ((await idb.allRecent()).value ?? []).sort((a, b) => b.savedAt - a.savedAt).slice(0, 10),
-    removeRecent: async (id) => { await idb.deleteRecent(id); await idb.deleteAutosave(id); },
+    removeRecent: async (id) => { await idb.deleteRecent(id); await idb.deleteAutosave(id); await idb.deleteSnapshotsOf?.(id); },   // снимки книги удаляются вместе с ней (§25.3)
     ext: FILE_EXT,
   };
 }

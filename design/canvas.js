@@ -135,24 +135,25 @@ function topbar({title='Осенний Зарайск 2026',fmt='30×20 · ко�
  ${btn('undo','undo')}${btn('redo','redo')}
  <button class="btn" data-tour="checks" aria-label="${TP.checks[0]}"${tip('checks')}>${ic(checks?'warn':'check')}${checks?`<span class="badge${bad?' bad':''}">${checks}</span>`:''}</button>
  <button class="btn" aria-label="${TP.flip[0]}"${tip('flip')}>${ic('flip')}</button>
- ${btn('link','copy-link')}${btn('share','share')}<button class="btn icon ghost" data-tour="help" aria-label="${TP.tour[0]}"${tip('tour')}>${ic('q')}</button>
+ ${btn('link','copy-link')}${btn('share','share')}${btn('keys','keys')}<button class="btn icon ghost" data-tour="help" aria-label="${TP.tour[0]}"${tip('tour')}>${ic('q')}</button>
  <button class="btn" data-tour="save"${tip('save-file')}>${ic('save')}Сохранить</button><button class="btn primary" data-tour="print"${tip('save-print')}>${ic('download')}Для печати</button></header>`;
 }
-function photoItems({n=12,used=[0,1,2,4,5,7,8],bad=[],miss=[],long=false}){
+function photoItems({n=12,used=[0,1,2,4,5,7,8],bad=[],miss=[],long=false,ser=[]}){
  let h='';
  for(let i=0;i<n;i++){
   const nm=long?`Зарайск_кремль_осенний_вечер_Диана_оригинал_IMG_${4021+i}_финал.jpg`:`IMG_${4021+i}.jpg`;
   const nmTip=long?` data-tip="${nm}"`:'';   /* полное имя — подсказкой, и только когда оно обрезано */
   if(bad.includes(i))h+=`<button class="ph bad"${tip('ph-bad')}><span class="img">${ic('warn')}</span><span class="nm"${nmTip}>${nm}</span></button>`;
   else if(miss.includes(i))h+=`<button class="ph"${tip('ph-missing')}><span class="img" style="background:var(--surface-2);display:grid;place-items:center;color:var(--text-muted)">${ic('q')}</span><span class="nm"${nmTip}>${nm}</span></button>`;
-  else{const u=used.includes(i);h+=`<button class="ph${u?' used':''}"><span class="img" style="background-image:var(--ph-${i%8+1})">${u?`<span class="mark"${tip('ph-used')}>${ic('check')}${(i%3)+1}</span>`:''}</span><span class="nm"${nmTip}>${nm}</span></button>`}
+  else{const u=used.includes(i);const g=ser.find(a=>a.includes(i));h+=`<button class="ph${u?' used':''}${g?' ser':''}"><span class="img" style="background-image:var(--ph-${i%8+1})">${g&&g[0]===i?`<span class="ser-tag"${tip('ph-series')}>Серия: ${g.length}</span>`:''}${u?`<span class="mark"${tip('ph-used')}>${ic('check')}${(i%3)+1}</span>`:''}</span><span class="nm"${nmTip}>${nm}</span></button>`}
  }
  return h;
 }
-function rail({summary='41 из 58 использовано',filter='all',empty=false,missing=false,items,sort='По дате съёмки'}={}){
+function rail({summary='41 из 58 использовано',filter='all',empty=false,missing=false,items,sort='По дате съёмки',note=''}={}){
  const head=`<div class="head"><h2>Фото</h2><button class="btn icon ghost" aria-label="${TP['add-photos'][0]}"${tip('add-photos')}>${ic('folder')}</button></div>`;
  if(empty)return `<aside class="rail" aria-label="Фото">${ltabs('ph')}${head}<div class="empty-state" style="flex:1">${ic('image')}<b>Здесь будут ваши фото</b><span>Перетащите их или выберите папку</span><button class="btn primary">${ic('folder')}Выбрать папку</button><span class="hint">JPG, PNG, WebP. HEIC в этом браузере не открывается</span></div></aside>`;
- return `<aside class="rail" aria-label="Фото">${ltabs('ph')}${head}<div class="hint" style="padding:0 var(--s3) var(--s2)">${summary}</div>
+ return `<aside class="rail" aria-label="Фото">${ltabs('ph')}${head}<div class="hint" style="padding:0 var(--s3) var(--s2)">${summary}${note?'<br>'+note:''}</div>
+ <div style="padding:0 var(--s3) var(--s2)"><button class="btn" style="width:100%"${tip('auto-build','top')}>${ic('layout')}Собрать автоматически</button></div>
  <div class="chips"><button class="chip" aria-pressed="${filter==='all'}">Все</button><button class="chip" aria-pressed="${filter==='free'}"${tip('chip-free')}>Не использованы 17</button><button class="chip" aria-pressed="false"${tip('chip-sort')}>${ic('sort').replace('class="ic"','class="ic" style="width:16px;height:16px;margin-right:4px"')}${sort}</button></div>
  <div class="photos">${items??photoItems({})}</div></aside>`;
 }
@@ -211,11 +212,13 @@ function bodySpread({gap='1',gut='1',gutOff=false,gapLo=false,gapHi=false,gutLo=
  acc('Проверка печати','3',false);
 }
 const spreadProps=(o={})=>props('Разворот',bodySpread(o));
-function bodyFoto({dpi='187 dpi · среднее',cls='mid',zoom=130,used='Это фото уже есть в книге: разворот 4'}={}){
+const capSec=(date)=>acc('Подпись',date?'дата съёмки':'даты нет',true,`<button class="btn"${date?'':' disabled'}${tip('caption-date')}>${ic('text')}${date?'С датой съёмки · '+date:'С датой съёмки'}</button>${date?'':'<span class="hint">В снимке нет даты съёмки. Подпись с датой недоступна</span>'}<button class="btn"${tip('caption-blank')}>${ic('text')}Пустая подпись</button>`);
+function bodyFoto({dpi='187 dpi · среднее',cls='mid',zoom=130,used='Это фото уже есть в книге: разворот 4',date='14 октября 2026'}={}){
  return `<div class="field"><span class="lbl">Фото</span><b>IMG_4026.jpg</b><span class="hint">6000×4000 px · разворот 3, ячейка 3</span></div>
  <div class="banner ${cls==='low'?'bad':cls==='mid'?'warn':'ok'}">${ic(cls==='good'?'check':'warn')}<span class="t">Качество: ${dpi}</span>${help('quality')}</div>
  ${acc('Кадр','Масштаб '+zoom+'%',true,`<input class="range" type="range" min="100" max="400" value="${zoom}" aria-label="${TP.range[0]}"${tip('range')}><div class="row"><button class="btn"${tip('rotate')}>${ic('rotate')}Повернуть</button><button class="btn"${tip('crop')}>${ic('crop')}Кадр</button></div><div class="seg" role="group" aria-label="Подгонка фото" style="align-self:stretch"><button style="flex:1" aria-pressed="true"${tip('fit-cover','top')}>На всю ячейку</button><button style="flex:1" aria-pressed="false"${tip('fit-contain','top')}>Целиком</button></div>`)}
  <button class="btn">${ic('swap')}Заменить фото</button><button class="btn danger"${tip('clear')}>${ic('trash')}Убрать из ячейки</button>
+ ${capSec(date)}
  ${acc('Ячейка','делить, объединить',false)}
  <div class="banner info">${ic('info')}<span class="t">${used}</span></div>`;
 }
@@ -226,14 +229,40 @@ function bodyText(){
  <button class="btn primary"${tip('add-text')}>${ic('text')}Добавить текст</button><span class="hint">Шрифт, размер, цвет и положение правятся на самом тексте: нажмите на него на холсте</span>`+
  acc('Тонкая настройка','1.15 · 0',false);
 }
-function bodyKniga({n=16,layer='без',spine=12,err=false,f='30x20',na={}}={}){
+/* Снимки проекта (Логика §25) */
+const plr=(n,a,b,c)=>{const m=n%100,d=n%10;return m>10&&m<15?c:d===1?a:d>1&&d<5?b:c};
+const SNAPS=[
+ {n:'Перед печатью: фото на сгибе',t:'14 ноя, 15:20',s:16,f:'30×20',ph:1},
+ {n:'До смены формата на 25×25',t:'14 ноя, 14:05',s:16,f:'30×20',ph:2,auto:1},
+ {n:'Снимок 12 ноя, 21:40',t:'12 ноя, 21:40',s:14,f:'30×20',ph:3}];
+function snapRow(x,{ask=false,edit=false,bad=false}={}){
+ const name=edit?'<input class="inp" value="'+x.n+'" aria-label="Имя снимка" style="min-width:0">':'<button'+tip('snap-name','top')+'>'+x.n+'</button>'+(x.auto?'<span class="badge auto">авто</span>':'');
+ const meta=bad?'Снимок повреждён':x.t+' · '+x.s+' '+plr(x.s,'разворот','разворота','разворотов')+' · '+x.f;
+ const trash='<button class="btn icon ghost danger" aria-label="Удалить снимок"'+tip('snap-del','top')+'>'+ic('trash')+'</button>';
+ const back='<button class="btn"'+tip('snap-back','top')+'>'+ic('undo')+'Вернуться</button>';
+ const act=ask?'<span class="sn-ask">Удалить снимок?</span><button class="btn">Нет</button><button class="btn danger">Да, удалить</button>':bad?trash:back+trash;
+ return '<li'+(bad?' class="bad"':'')+'><span class="sn-th" style="background-image:'+(bad?'none':'var(--ph-'+x.ph+')')+'"></span><span class="sn-main"><span class="sn-name">'+name+'</span><span class="sn-meta">'+meta+'</span></span><span class="sn-act">'+act+'</span></li>';
+}
+function bodySnaps({list=SNAPS,ask=-1,edit=-1,full=false,mob=false,idb=true,badAt=-1,msg=''}={}){
+ const dead=!idb||full;
+ const save='<button class="btn primary'+(dead?' disabled':'')+'"'+(dead?' aria-disabled="true"':'')+tip(full?'snap-limit':'snap-save')+'>'+ic('save')+'Сохранить снимок</button>';
+ const warn=idb?'':'<div class="banner warn">'+ic('warn')+'<span class="t">В этом режиме браузер не хранит снимки. Сохраняйте книгу в файл</span></div>';
+ const note=msg?'<div class="banner '+msg[0]+'">'+ic(msg[0]==='bad'?'warn':'check')+'<span class="t">'+msg[1]+'</span></div>':'';
+ const body=!idb?'':list.length?'<ul class="snaps">'+list.map((x,i)=>snapRow(x,{ask:i===ask,edit:i===edit,mob,bad:i===badAt})).join('')+'</ul>':'<span class="hint">Снимков пока нет. Сохраните снимок перед большой правкой: к нему можно вернуться</span>';
+ return warn+note+save+body+(full?'<span class="hint">20 из 20: чтобы сохранить новый снимок, удалите ненужный</span>':'');
+}
+const trialAcc=(o)=>o?acc('Пробная печать','',true,'<span class="hint">Тест-лист и разворот кусками на листах A4 в натуральную величину</span><button class="btn"'+tip('trial-open')+'>'+ic('print')+'Открыть</button>','trial'):acc('Пробная печать','',false,'','trial');
+const snapAcc=(o)=>o?acc('Снимки',o.v||String((o.list||SNAPS).length),true,bodySnaps(o),'snap'):acc('Снимки','3',false,'','snap');
+function bodyKniga({n=16,layer='без',spine=12,err=false,f='30x20',na={},snaps=null,trial=false}={}){
  const F=FM[f],cw=F.base+spine,cpx=Math.round(cw*300/25.4);
  return `<div class="field"><label>Название</label><input class="inp" value="Осенний Зарайск 2026"></div>
  <div class="field">${lblh('Формат','format','label')}${fmtPickN(f,na)}</div>
  <div class="field">${lblh('Прослойка','layer','label')}<div class="seg" style="align-self:flex-start"><button aria-pressed="${layer==='без'}">Без</button><button aria-pressed="${layer==='1 мм'}">1 мм</button>${f==='30x30'?`<button aria-pressed="false" aria-disabled="true"${tip('layer-na','top')}>2 мм</button>`:`<button aria-pressed="${layer==='2 мм'}">2 мм</button>`}</div></div>
  <div class="field">${lblh('Разворотов','spreads','label')}${stepper(n,'Число разворотов')}</div>
  <div class="banner info">${ic('info')}<span class="t">Корешок ${spine} мм · обложка ${cw}×${F.ch} мм (${cpx}×${F.cp} px)</span>${help('spine')}</div>
- ${acc('Обложка','v7 Осенний Зарайск',false)}`;
+ ${acc('Обложка','v7 Осенний Зарайск',false)}
+ ${snapAcc(snaps)}
+ ${trialAcc(trial)}`;
 }
 const LV={p:['Ошибка','lv-error'],w:['Внимание','lv-warn'],i:['Совет','lv-tip']};
 const lvb=c=>`<span class="lv ${c}" tabindex="0"${tip(LV[c][1])}>${LV[c][0]}</span>`;
@@ -331,7 +360,7 @@ board('A6','Светлая тема','Логика §2 · токены light','�
 /* A7 */
 const drawer=(title,body)=>`<div class="dscrim"></div><div class="drawer" role="dialog" aria-label="${title}"><span class="grab"></span><div class="dhead"><h2>${title}</h2>${btn('close','close')}</div><div class="pbody">${body}</div></div>`;
 const nTip=t=>`<div class="banner info" style="margin:0 var(--s4) var(--s2)">${ic('info')}<span class="t">${t}</span></div>`;
-const nFoto=({noSel=false}={})=>nTip(noSel?'Сначала нажмите ячейку на развороте':'Нажмите фото: оно встанет в выбранную ячейку')+`<div class="chips"><button class="chip" aria-pressed="true">Все</button><button class="chip" aria-pressed="false">Не использованы 17</button><button class="chip" aria-pressed="false">${ic('sort').replace('class="ic"','class="ic" style="width:16px;height:16px;margin-right:4px"')}По дате съёмки</button></div><div class="photos">${photoItems({n:9})}</div><div style="padding:0 var(--s4) var(--s3)"><button class="btn" style="width:100%">${ic('folder')}Выбрать файлы</button></div>`;
+const nFoto=({noSel=false,sort='По дате съёмки',ser=[],note='',n=9,used}={})=>nTip(noSel?'Сначала нажмите ячейку на развороте':'Нажмите фото: оно встанет в выбранную ячейку')+`<div class="chips"><button class="chip" aria-pressed="true">Все</button><button class="chip" aria-pressed="false">Не использованы 17</button><button class="chip" aria-pressed="false">${ic('sort').replace('class="ic"','class="ic" style="width:16px;height:16px;margin-right:4px"')}${sort}</button></div>${note?`<div class="hint" style="padding:0 var(--s4) var(--s2)">${note}</div>`:''}<div class="photos">${photoItems({n,ser,...(used?{used}:{})})}</div><div style="padding:0 var(--s4) var(--s3)"><button class="btn" style="width:100%">${ic('folder')}Выбрать файлы</button></div>`;
 const nRazv=({sel=true}={})=>`<div style="display:flex;flex-direction:column;gap:var(--s2);padding:0 var(--s4) var(--s3)">${sel?`<button class="btn">${ic('image')}Заменить фото</button><button class="btn">${ic('swap')}Поменять местами</button><button class="btn danger"${tip('clear')}>${ic('trash')}Очистить ячейку</button>`:'<span class="hint">Нажмите ячейку на развороте</span>'}<span class="hint">Раскладку и оформление удобнее менять на компьютере</span></div>`;
 const nText=()=>`<div style="display:flex;flex-direction:column;gap:var(--s3);padding:0 var(--s4) var(--s3)"><div class="field"><label>Текст 1</label><input class="inp" value="Осенний Зарайск" maxlength="200"></div><div class="field"><label>Текст 2</label><input class="inp" value="Фото: Диана" maxlength="200"></div><span class="hint">Шрифт, размер, цвет и новые надписи — на компьютере</span></div>`;
 const nKniga=()=>`<div style="display:flex;flex-direction:column;gap:var(--s3);padding:0 var(--s4) var(--s3)"><div class="field"><label>Название</label><input class="inp" value="Осенний Зарайск 2026"></div><div class="field"><label>Формат</label><div class="tipwrap"${tip('format-mobile')}><input class="inp" value="30×20" disabled></div></div><div class="field"><label>Прослойка · разворотов</label><input class="inp" value="Без · 16" disabled></div><span class="hint">Прослойку и число разворотов меняют корешок и обложку: это на компьютере</span><button class="btn"${tip('flip')}>${ic('flip')}Листать книгу</button></div>`;
@@ -401,8 +430,10 @@ board('C5','Сохранение для печати','Логика §9, §10, �
  frame('Ошибка записи: нет места',1440,720,blank(dlg('Сохранение остановлено',steps(3)+`<div class="banner bad">${ic('warn')}<span class="t">Не удалось записать 007.jpg: нет места. Сохранено 6 из 17</span></div>`,`<button class="btn">Закрыть</button><button class="btn primary">Выбрать папку и продолжить</button>`,{wide:true}),1440,720)),
  frame('Остановлен ZIP',1440,720,blank(dlg('Сохранение остановлено',steps(3)+`<div class="banner warn">${ic('warn')}<span class="t">Остановлено. Архив не создан</span></div>`,`<button class="btn">Закрыть</button><button class="btn primary">Начать заново</button>`,{wide:true}),1440,720)),
  frame('Ошибка записи: ZIP, нет места',1440,720,blank(dlg('Сохранение остановлено',steps(3)+`<div class="banner bad">${ic('warn')}<span class="t">Не удалось записать архив: нет места. Архив не создан</span></div>`,`<button class="btn">Закрыть</button><button class="btn primary">Выбрать место и повторить</button>`,{wide:true}),1440,720)),
- frame('Успех: папка',1440,720,blank(dlg('Сохранено',steps(3)+`<div class="banner ok">${ic('check')}<span class="t">Сохранено 17 файлов в папку Осенний_Зарайск</span></div>`,`<button class="btn">Закрыть</button>`,{wide:true}),1440,720)),
- frame('Успех: ZIP',1440,720,blank(dlg('Сохранено',steps(3)+`<div class="banner ok">${ic('check')}<span class="t">Сохранён архив Осенний_Зарайск.zip (17 файлов)</span></div>`,`<button class="btn">Закрыть</button>`,{wide:true}),1440,720))]);
+ frame('Успех: папка',1440,720,blank(dlg('Сохранено',steps(3)+`<div class="banner ok">${ic('check')}<span class="t">Сохранено 17 файлов в папку Осенний_Зарайск</span></div><p class="hint" style="margin:0">Проверено 17 из 17: размер, 300 dpi, sRGB, файлы открываются. Самый большой — 6,1 МБ</p>`,`<button class="btn">Закрыть</button>`,{wide:true}),1440,720)),
+ frame('Успех: ZIP',1440,720,blank(dlg('Сохранено',steps(3)+`<div class="banner ok">${ic('check')}<span class="t">Сохранён архив Осенний_Зарайск.zip (17 файлов)</span></div><p class="hint" style="margin:0">Проверено 17 из 17: размер, 300 dpi, sRGB, файлы открываются. Самый большой — 6,1 МБ</p>`,`<button class="btn">Закрыть</button>`,{wide:true}),1440,720)),
+ frame('Успех, но есть замечание по файлу',1440,720,blank(dlg('Сохранено',steps(3)+`<div class="banner warn">${ic('warn')}<span class="t">Сохранено 17 файлов в папку Осенний_Зарайск. Замечание по 1: 007.jpg не открылся</span></div><p class="hint" style="margin:0">Проверено 16 из 17. Самый большой — 6,1 МБ. Файл записан, но лучше сохранить этот разворот заново</p>`,`<button class="btn">Закрыть</button><button class="btn primary">Повторить только этот</button>`,{wide:true}),1440,720)),
+ frame('Успех: проверка не смогла выполниться',1440,720,blank(dlg('Сохранено',steps(3)+`<div class="banner warn">${ic('warn')}<span class="t">Сохранено 17 файлов в папку Осенний_Зарайск. Не удалось проверить 007.jpg: не хватило памяти</span></div><p class="hint" style="margin:0">Проверено 16 из 17. Самый большой — 6,1 МБ</p>`,`<button class="btn">Закрыть</button>`,{wide:true}),1440,720))]);
 /* C6 */
 board('C6','Ошибки','Логика §12, §13','Человеческие тексты: что случилось и что делать. Никогда не пустая страница.',[
  frame('Книга не открылась',1440,720,blank(dlg('Книга не открылась',`<div class="banner bad">${ic('warn')}<span class="t">Книга не открылась: Разворот 3 → ячейка 2 → кадр: число вне диапазона</span></div><span class="hint">zaraisk.fotokniga.json</span>`,`<button class="btn">Закрыть</button><button class="btn primary">Открыть другой файл</button>`),1440,720)),
@@ -779,7 +810,7 @@ function fmtNA(na){return Object.keys(na).length?`<span class="hint">Недос�
 function fmtPickN(f,na={}){return `<div class="fmtpick" role="radiogroup" aria-label="Формат">${Object.entries(FM).map(([id,F])=>`<button role="radio" aria-checked="${id===f}" tabindex="${id===f?0:-1}"${na[id]?` aria-disabled="true"${tip('format-na','top')}`:id===f?'':tip('format-tile','top')}><i style="width:${F.trim[0]*.16}px;height:${F.trim[1]*.16}px"></i>${F.l}</button>`).join('')}</div>${fmtNA(na)}`}
 const chg=(a,b)=>`<dt>${a}</dt><dd>${b}</dd>`;
 const spPx=id=>`${FM[id].sw}×${FM[id].sh} мм (${mmPx(FM[id].sw)}×${mmPx(FM[id].sh)} px)`;
-const fmtDlg=(from,to,{layerReset=false,rebuilt=0,moved=0,photos=58,ready=false,err=''}={})=>{
+const fmtDlg=(from,to,{layerReset=false,rebuilt=0,moved=0,photos=58,ready=false,err='',snapErr=false}={})=>{
  const A=FM[from],B=FM[to],S0=12,S1=layerReset?10:14;
  const cp=(F,s)=>`${mmPx(F.base+s)}×${F.cp} px`;
  const rows=chg('Формат',`${A.l} → ${B.l}`)+chg('Разворот',`${A.sw}×${A.sh} → ${B.sw}×${B.sh} мм`)+chg('Обложка',`${cp(A,S0)} → ${cp(B,S1)}`)+chg('Корешок',`${S0} → ${S1} мм`)+(layerReset?chg('Прослойка','2 мм → без'):'');
@@ -787,7 +818,8 @@ const fmtDlg=(from,to,{layerReset=false,rebuilt=0,moved=0,photos=58,ready=false,
   layerReset?`Прослойка 2 мм будет сброшена: в ${B.l} её нет`:'',
   rebuilt?`Раскладка перестроится на ${rebuilt} ${rebuilt===1?'развороте':'разворотах'}: ячейки получались меньше 20 мм`:'',
   moved?`Тексты сдвинутся вместе с книгой: ${moved}`:'',
-  ready?'Готовая обложка: нужен файл другого размера, предупреждение W11 покажет, как вписать':''].filter(Boolean);
+  ready?'Готовая обложка: нужен файл другого размера, предупреждение W11 покажет, как вписать':'',
+  snapErr?'Снимок не сохранится: не хватает места в браузере':`Перед сменой сохранится снимок «До смены формата на ${B.l}»: к нему можно вернуться позже`].filter(Boolean);
  const e=err?`<div class="banner bad">${ic('warn')}<span class="t">${err}</span></div>`:'';
  return dlg(`Сменить формат на ${B.l}?`,`${e}<dl class="kv">${rows}</dl><ul style="margin:0;padding-left:var(--s4);display:flex;flex-direction:column;gap:var(--s1);font-size:var(--fs-sm)">${notes.map(n=>`<li>${n}</li>`).join('')}</ul><p class="hint" style="margin:0">Отменить смену можно одним шагом</p>`,`<button class="btn">Отмена</button><button class="btn primary${err?' disabled':''}"${err?' aria-disabled="true"':''}>Сменить формат</button>`);
 };
@@ -887,8 +919,182 @@ board('O1','Обучение при первом входе','Логика §24,
  frame('Телефон 390: кнопка «Показать обучение» в «Книга»',390,844,tourPhone(drawer('Книга',nKniga()+`<div style="padding:0 var(--s4) var(--s3)"><button class="btn" style="width:100%">${ic('q')}Показать обучение</button></div>`),3))
 ]);
 
+/* S1: снимки проекта (ЛОГИКА §25) */
+const restoreDlg=(x,{fmtTo=null,err='',miss=0}={})=>{
+ const rows=chg('Разворотов','16 → '+x.s)+(fmtTo?chg('Формат','25×25 → '+fmtTo)+chg('Корешок','14 → 12 мм'):'')+chg('Фото в ячейках','58 → 52')+chg('Тексты','3 → 2');
+ const notes=[`Перед возвратом сохранится снимок «До возврата к «${x.n}»»`,miss?`Фото берутся из ленты: у ${miss} фото файла сейчас нет, на их местах будет «Фото не найдены»`:''].filter(Boolean);
+ const e=err?`<div class="banner bad">${ic('warn')}<span class="t">${err}</span></div>`:'';
+ return dlg(`Вернуться к «${x.n}»?`,`${e}<dl class="kv">${rows}</dl><ul style="margin:0;padding-left:var(--s4);display:flex;flex-direction:column;gap:var(--s1);font-size:var(--fs-sm)">${notes.map(n=>`<li>${n}</li>`).join('')}</ul><p class="hint" style="margin:0">Вернуть можно одним шагом: Ctrl+Z</p>`,`<button class="btn">Отмена</button><button class="btn primary${err?' disabled':''}"${err?' aria-disabled="true"':''}>Вернуться</button>`);
+};
+const delDlg=(n,photos,snapErr=false)=>dlg(`Удалить разворот ${n}?`,`<ul style="margin:0;padding-left:var(--s4);display:flex;flex-direction:column;gap:var(--s1);font-size:var(--fs-sm)">${photos?`<li>В нём ${photos} ${plr(photos,'фото','фото','фото')}: они вернутся в ленту</li>`:''}<li>${snapErr?'Снимок не сохранится: не хватает места в браузере':`Перед удалением сохранится снимок «До удаления разворота ${n}»: к нему можно вернуться`}</li></ul><p class="hint" style="margin:0">Удаление можно отменить одним шагом: Ctrl+Z</p>`,'<button class="btn" data-primary>Отмена</button><button class="btn danger">Удалить</button>');
+const S20=Array.from({length:20},(_,i)=>({n:i===0?'Перед печатью: фото на сгибе':`Снимок ${20-i} ноя, 1${i%10}:00`,t:`${14-Math.floor(i/4)} ноя, 1${i%10}:00`,s:16,f:'30×20',ph:1+i%4}));
+const wsSnap=(snaps,o={})=>wsBook('30x20',{snaps},o);
+board('S1','Снимки проекта','Логика §25, §11, §23.3','Раздел «Снимки» в панели «Книга»: кнопка «Сохранить снимок» и список (имя, время, число разворотов, формат). Снимок запоминает книгу целиком, без файлов фото. Создаётся вручную и автоматически перед сменой формата, удалением разворота и возвратом. Возврат: окно с цифрами «сейчас → в снимке», одна запись истории (Ctrl+Z возвращает). Ручных до 20, авто до 5. Хранится в браузере.',[
+ frame('Раздел «Снимки»: три снимка, один автоматический',1440,900,wsSnap({list:SNAPS})),
+ frame('Пустой список',1440,900,wsSnap({list:[]})),
+ frame('Переименование: имя в поле, Enter сохраняет, Esc отменяет',1440,900,wsSnap({list:SNAPS,edit:0})),
+ frame('Удаление: подтверждение в строке',1440,900,wsSnap({list:SNAPS,ask:2})),
+ frame('Лимит: 20 из 20, кнопка неактивна',1440,900,wsSnap({list:S20,full:true,v:'20 из 20'})),
+ frame('Окно «Вернуться к снимку?»: тот же формат',1440,720,blank(restoreDlg(SNAPS[0],{miss:2}),1440,720)),
+ frame('Окно: снимок в другом формате, 25×25 → 30×20',1440,720,blank(restoreDlg(SNAPS[2],{fmtTo:'30×20'}),1440,720)),
+ frame('Ошибка: нет размера обложки в таблице',1440,720,blank(restoreDlg(SNAPS[2],{fmtTo:'21×30',err:'Не удалось вернуться: нет размера обложки в таблице Фабрики'}),1440,720)),
+ frame('Результат возврата: сообщение «Вернуть»',1440,900,wsSnap({list:[{n:'До возврата к «Перед печатью: фото на сгибе»',t:'14 ноя, 15:41',s:16,f:'30×20',ph:2,auto:1},...SNAPS]},{banner:bn('ok','Книга возвращена к «Перед печатью: фото на сгибе»',{undo:true}).replace('Отменить','Вернуть')})),
+ frame('Удаление разворота: окно подтверждения',1440,720,blank(delDlg(4,3),1440,720)),
+ frame('Удаление разворота: пустой разворот, снимок не сохранится (нет места)',1440,720,blank(delDlg(7,0,true),1440,720)),
+ frame('Телефон 390: удаление разворота',390,844,app({w:390,h:844,narrow:true,tabAt:1,mainH:`<section class="main" style="padding:var(--s3)"><div style="width:100%">${spread({layout:'three',items:[1,2,3]})}</div></section>`,filmH:film({count:16,cur:3,cap:2}),overlay:delDlg(4,3)})),
+ frame('Окно смены формата: строка про снимок перед сменой',1440,720,blank(fmtDlg('30x20','25x25',{moved:3}),1440,720)),
+ frame('Окно смены формата: снимок сохранить нельзя (нет места)',1440,720,blank(fmtDlg('30x20','25x25',{moved:3,snapErr:true}),1440,720)),
+ frame('Авто-снимок не сохранён после смены формата',1440,900,wsBook('25x25',{},{topO:{fmt:'25×25 · корешок 14 мм · 16 разворотов'},banner:bn('warn','Формат теперь 25×25 · фото подогнаны: 58. Снимок перед сменой не сохранён: не хватает места',{undo:true}).replace('Отменить','Вернуть')})),
+ frame('Ошибка: нет места при ручном снимке',1440,900,wsSnap({list:SNAPS,msg:['bad','Не хватает места в браузере. Удалите старые снимки или сохраните книгу в файл']})),
+ frame('Снимок повреждён: есть только корзина',1440,900,wsSnap({list:SNAPS,badAt:2})),
+ frame('Браузер не хранит снимки (приватное окно)',1440,900,wsSnap({list:SNAPS,idb:false,v:'нет'})),
+ frame('Светлая тема: раздел «Снимки»',1440,900,wsSnap({list:SNAPS},{theme:'light'})),
+ frame('Телефон 390: возврат и удаление снимков работают так же',390,844,app({w:390,h:844,narrow:true,tabAt:3,mainH:`<section class="main" style="padding:var(--s3)"><div style="width:100%">${spread({layout:'three',items:[1,2,3]})}</div></section>`,filmH:film({count:16,cur:3,cap:2}),overlay:drawer('Книга','<div style="padding:0 var(--s4) var(--s3);display:flex;flex-direction:column;gap:var(--s3)">'+bodySnaps({list:SNAPS})+'</div>')}))
+]);
+
+/* P1: пробная печать 1:1 (ЛОГИКА §26) */
+const TP_PAD=8,TP_OV=10;
+/* листы: ориентация с меньшим числом листов (при равенстве — портрет); шаг = область − нахлёст */
+const tpGrid=(w,h,[pw,ph])=>{const aw=pw-2*TP_PAD,ah=ph-2*TP_PAD,st=(a,s)=>s<=a?1:Math.ceil((s-TP_OV)/(a-TP_OV));return{cols:st(aw,w),rows:st(ah,h),aw,ah}};
+const tpPlan=(w,h)=>{const p=tpGrid(w,h,[210,297]),l=tpGrid(w,h,[297,210]);return l.cols*l.rows<p.cols*p.rows?{...l,land:true,n:l.cols*l.rows}:{...p,land:false,n:p.cols*p.rows}};
+const tpFont='font-family="Inter,Arial,sans-serif" fill="#000"';
+const tpTestSheet=()=>{const L=(pt,y)=>`<text x="20" y="${y}" font-size="${(pt*.3528).toFixed(2)}" ${tpFont}>${pt} pt · Образец подписи</text>`;
+ return `<svg viewBox="0 0 210 297" width="336" height="475" style="background:#fff;box-shadow:var(--shadow-2);display:block" role="img" aria-label="Тест-лист A4">
+ <rect x="5" y="5" width="200" height="287" fill="none" stroke="#888" stroke-width=".3" stroke-dasharray="2 1.5"/>
+ <text x="105" y="14" font-size="4" text-anchor="middle" ${tpFont}>Пробная печать 1:1 · тест-лист</text>
+ <rect x="55" y="30" width="100" height="100" fill="none" stroke="#000" stroke-width=".4"/>
+ <text x="105" y="27" font-size="3" text-anchor="middle" ${tpFont}>100 мм</text>
+ <text x="158" y="82" font-size="3" ${tpFont}>100 мм</text>
+ <text x="105" y="82" font-size="3" text-anchor="middle" ${tpFont}>приложите линейку</text>
+ ${L(8,150)}${L(10,158)}${L(12,167)}${L(14,177)}${L(18,189)}
+ <text x="20" y="262" font-size="3.2" ${tpFont}>Если пунктирная рамка (5 мм от края) видна со всех сторон,</text>
+ <text x="20" y="267" font-size="3.2" ${tpFont}>принтер печатает до края. Если срезана, поля шире 5 мм.</text></svg>`};
+const tpPiece=(f,k,total,{cover=false}={})=>withFmt(f,()=>{const F=FM[f],W=cover?F.base+12:F.sw,H=cover?F.ch:F.sh,g=tpPlan(W,H),step=g.aw-TP_OV,col=k%g.cols,x0=Math.min(col*step,Math.max(0,W-g.aw)),vis=Math.min(g.aw,W-x0);
+ const id='cp'+f+k+(cover?'c':'');
+ const fold=cover?'':`<line x1="${W/2}" y1="0" x2="${W/2}" y2="${H}" stroke="#2f6fe0" stroke-width=".4" stroke-dasharray="3 1.5"/>`;
+ const bleed=`<rect x="${F.bx}" y="${F.by}" width="${W-2*F.bx}" height="${H-2*F.by}" fill="none" stroke="#d33" stroke-width=".3" stroke-dasharray="3 1.5"/>`;
+ const risk=`<rect x="${F.rx}" y="${F.ry}" width="${W-2*F.rx}" height="${H-2*F.ry}" fill="none" stroke="#e8890c" stroke-width=".3" stroke-dasharray="1.5 1"/>`;
+ const cells=[[0,0,.5,1],[.5,0,.5,.5],[.5,.5,.5,.5]].map(([a,b,c,d])=>`<rect x="${F.bx+a*(W-2*F.bx)+.25}" y="${F.by+b*(H-2*F.by)+.25}" width="${c*(W-2*F.bx)-.5}" height="${d*(H-2*F.by)-.5}" fill="#c9ced6"/>`).join('');
+ const ov=col<g.cols-1?`<rect x="${x0+g.aw-TP_OV}" y="0" width="${TP_OV}" height="${H}" fill="rgba(0,0,0,.1)"/>`:'';
+ const lw=g.land?297:210,lh=g.land?210:297;
+ return `<svg viewBox="0 0 ${lw} ${lh}" width="${g.land?475:336}" height="${g.land?336:475}" style="background:#fff;box-shadow:var(--shadow-2);display:block" role="img" aria-label="Лист ${k+1} из ${total}">
+ <defs><clipPath id="${id}"><rect x="${TP_PAD}" y="${TP_PAD}" width="${vis}" height="${Math.min(g.ah,H)}"/></clipPath></defs>
+ <rect x="${TP_PAD}" y="${TP_PAD}" width="${g.aw}" height="${g.ah}" fill="none" stroke="#bbb" stroke-width=".25" stroke-dasharray="1 1"/>
+ <g clip-path="url(#${id})"><g transform="translate(${TP_PAD-x0} ${TP_PAD})"><rect width="${W}" height="${H}" fill="#fff" stroke="#000" stroke-width=".25"/>${cells}${ov}${fold}${bleed}${risk}</g></g>
+ <text x="${TP_PAD}" y="5.2" font-size="3" ${tpFont}>${cover?'Обложка':'Разворот'} · лист ${k+1} из ${total} · столбец ${col+1}, ряд 1</text></svg>`});
+const tpDlg=({mode=2,n=4,cover=false,f='30x20',err=''}={})=>withFmt(f,()=>{const F=FM[f],W=cover?F.base+12:F.sw,H=cover?F.ch:F.sh,g=tpPlan(W,H),pieces=Array.from({length:g.n},(_,i)=>`Лист ${i+1} из ${g.n} · столбец ${i%g.cols+1}, ряд ${Math.floor(i/g.cols)+1}`);
+ const seg=`<div class="seg" role="group" aria-label="Что печатать">${['Тест-лист','Разворот','Тест-лист и разворот'].map((t,i)=>`<button aria-pressed="${i===mode}">${t}</button>`).join('')}</div>`;
+ const which=mode===0?'':`<div class="field"><label>Какой</label><div class="row" style="gap:var(--s2)">${cover?'':stepper(n,'Номер разворота')}<button class="chip" aria-pressed="${cover}">Обложка</button></div></div>`;
+ const list=(mode===0?[]:pieces).concat(mode===1?[]:['Тест-лист · 1 лист']);
+ const total=(mode===0?0:g.n)+(mode===1?0:1);
+ const e=err?`<div class="banner bad">${ic('warn')}<span class="t">${err}</span></div>`:'';
+ const prev=err?'':(mode===0?tpTestSheet():tpPiece(f,Math.min(1,g.n-1),g.n,{cover}));
+ const left=`${e}${seg}${which}<div class="banner info">${ic('info')}<span class="t">В окне печати браузера: масштаб 100 %, поля «Нет», колонтитулы выключить</span></div>${err?'':`<div class="hint" style="margin:0">Листов: ${total} (A4 ${g.land&&mode!==0?'альбомные':'портретные'}, поле ${TP_PAD} мм, нахлёст ${TP_OV} мм)</div><ul class="list">${list.map(t=>`<li><span class="tx">${t}</span></li>`).join('')}</ul>`}`;
+ return dlg('Пробная печать 1:1',`<div style="display:flex;gap:var(--s4);align-items:flex-start;flex-wrap:wrap"><div style="flex:1 1 280px;display:flex;flex-direction:column;gap:var(--s3)">${left}</div>${prev?`<div style="flex:0 0 auto">${prev}</div>`:''}</div>`,`<button class="btn">Закрыть</button><button class="btn primary${err?' disabled':''}"${err?' aria-disabled="true"':''}${tip('trial-print','top')}>${ic('print')}Печатать</button>`,{wide:true});});
+board('P1','Пробная печать 1:1','Логика §26','Раздел «Пробная печать» в панели «Книга» (на ширине ≤1040 его нет). Окно печатает на листах A4 тест-лист (квадрат 100 мм, образцы подписи 8–18 pt, рамка 5 мм от края) и разворот или обложку кусками в натуральную величину: поле 8 мм, нахлёст 10 мм, метки обреза, риска и сгиба. Окно печати браузера, масштаб 100 %. Файлов не создаёт, книгу не меняет.',[
+ frame('Раздел в панели «Книга»',1440,900,wsBook('30x20',{trial:true})),
+ frame('Окно: тест-лист и разворот 4 (4 листа в портрете)',1440,820,blank(tpDlg({mode:2,n:4}),1440,820)),
+ frame('Окно: только тест-лист',1440,820,blank(tpDlg({mode:0}),1440,820)),
+ frame('Окно: обложка 30×30',1440,820,blank(tpDlg({mode:1,cover:true,f:'30x30'}),1440,820)),
+ frame('Ошибка: не хватает памяти',1440,820,blank(tpDlg({mode:2,err:'Не хватает памяти для листов: выберите другой разворот или закройте лишние вкладки'}),1440,820)),
+ frame('Ошибка: печать не открылась',1440,820,blank(tpDlg({mode:2,err:'Печать не открылась. Откройте её клавишами Ctrl+P'}),1440,820)),
+ frame('Листы A4: тест-лист и два куска разворота',1200,640,blank(`<div style="display:flex;gap:var(--s5);justify-content:center;padding:var(--s4)">${tpTestSheet()}${tpPiece('30x20',0,4)}${tpPiece('30x20',1,4)}</div>`,1200,640),'Лист куска: серая заливка — фото; красный пунктир — обрез; оранжевый — линия риска; синий — сгиб; тёмная полоса справа — нахлёст 10 мм.'),
+ frame('Светлая тема: окно',1440,820,blank(tpDlg({mode:2,n:4}),1440,820).replace('data-theme="dark"','data-theme="light"')),
+ frame('Телефон 390: раздела «Пробная печать» нет',390,844,app({w:390,h:844,narrow:true,tabAt:3,mainH:`<section class="main" style="padding:var(--s3)"><div style="width:100%">${spread({layout:'three',items:[1,2,3]})}</div></section>`,filmH:film({count:16,cur:3,cap:2}),overlay:drawer('Книга','<div style="padding:0 var(--s4) var(--s3);display:flex;flex-direction:column;gap:var(--s3)">'+bodySnaps({list:SNAPS})+'</div>')}))
+]);
+
+/* P2: паспорт заказа (ЛОГИКА §27) */
+const ppBlock=({state='ready',way='folder',warn=0,unchecked=0,err=''}={})=>{
+ const line=`<p class="hint" style="margin:0">Книга 30×20 · 16 разворотов · корешок 12 мм · 17 файлов${unchecked?' · не проверено: '+unchecked:''}${warn?' · предупреждений: '+warn:' · предупреждений нет'}</p>`;
+ const note=way==='folder'?'Паспорт ляжет в папку рядом с подпапкой «Осенний_Зарайск», не внутрь: из подпапки вы грузите файлы.':'Паспорт сохраняется отдельным файлом; место выберете в следующем окне. В архив он не входит.';
+ const done=state==='done'?`<div class="banner ok">${ic('check')}<span class="t">Паспорт сохранён: Осенний_Зарайск_паспорт.html</span></div>`:'';
+ const bad=err?`<div class="banner bad">${ic('warn')}<span class="t">${err}</span></div>`:'';
+ return `<div class="field" style="border-top:1px solid var(--line);padding-top:var(--s3);display:flex;flex-direction:column;gap:var(--s2)"><label>Паспорт заказа</label>${line}<p class="hint" style="margin:0">${note}</p>${done}${bad}<div><button class="btn"${tip('passport-save','top')}>${ic('save')}${state==='done'?'Сохранить ещё раз':'Сохранить паспорт'}</button></div></div>`;};
+const ppDlg=(o={})=>blank(dlg('Сохранено',steps(3)+`<div class="banner ${o.warn?'warn':'ok'}">${ic(o.warn?'warn':'check')}<span class="t">${o.way==='zip'?'Сохранён архив Осенний_Зарайск.zip (17 файлов)':'Сохранено 17 файлов в папку Осенний_Зарайск'}</span></div><p class="hint" style="margin:0">Проверено 17 из 17: размер, 300 dpi, sRGB, файлы открываются. Самый большой — 6,1 МБ</p>`+ppBlock(o),`<button class="btn">Закрыть</button>`,{wide:true}),1440,760);
+const ppRow=(a,b,c,d)=>`<tr><td>${a}</td><td>${b}</td><td>${c}</td><td>${d}</td></tr>`;
+const ppPage=({warn=true,unchecked=false}={})=>`<div style="background:#fff;color:#111;width:620px;padding:36px 40px;box-shadow:var(--shadow-2);font:13px/1.45 Arial,sans-serif">
+ <div style="font-size:11px;color:#666">Паспорт заказа · 14.11.2026, 18:20</div>
+ <h1 style="font-size:22px;margin:4px 0 2px">Осенний Зарайск 2026</h1>
+ <div style="color:#444;margin-bottom:14px">Имя проекта: Осенний_Зарайск</div>
+ <h2 style="font-size:14px;margin:12px 0 4px">Книга</h2>
+ <div>Формат 30×20 · 16 разворотов · корешок 12 мм<br>Разворот 7181×2398 px · обложка 7866×2835 px · 300 dpi · sRGB</div>
+ <h2 style="font-size:14px;margin:12px 0 4px">Файлы (17)</h2>
+ <table style="width:100%;border-collapse:collapse;font-size:12px"><tr style="text-align:left;border-bottom:1px solid #999"><th>Имя</th><th>Что это</th><th>Размер</th><th>Проверка</th></tr>
+ ${ppRow('Осенний_Зарайск_обложка.jpg','обложка','7866×2835 · 5,8 МБ','проверен')}${ppRow('Осенний_Зарайск_001.jpg','разворот 1','7181×2398 · 6,1 МБ','проверен')}${ppRow('Осенний_Зарайск_002.jpg','разворот 2','7181×2398 · 4,9 МБ','проверен')}
+ ${unchecked?ppRow('Осенний_Зарайск_007.jpg','разворот 7','7181×2398 · 5,2 МБ','не проверен: не хватило памяти'):ppRow('…','','','')}</table>
+ <h2 style="font-size:14px;margin:12px 0 4px">Предупреждения</h2>
+ ${warn?'<ul style="margin:0;padding-left:18px"><li>Разворот 3: фото мелкое для печати (142 dpi)</li><li>Разворот 9: текст близко к линии риска</li></ul>':'Предупреждений нет'}
+ <h2 style="font-size:14px;margin:12px 0 4px">Что известно о приёме</h2>
+ <ul style="margin:0;padding-left:18px"><li>JPG, sRGB, 300 dpi; PDF Фабрика не принимает</li><li>Имена файлов Фабрикой пока не подтверждены</li><li>Лимит размера файла Фабрикой пока не подтверждён</li></ul>
+ </div>`;
+board('P2','Паспорт заказа','Логика §27','После успешного сохранения JPG на шаге «Запись» появляется блок «Паспорт заказа» и кнопка «Сохранить паспорт»: страница-итог одним файлом .html (формат, файлы с проверкой, предупреждения, что известно о приёме). Лежит рядом с папкой или отдельным файлом, в загрузку не попадает. Экспорт предупреждения не блокируют. Инструкции загрузки на сайте Фабрики нет: шагов в фактах нет.',[
+ frame('Итог: папка, предупреждений нет',1440,760,ppDlg({way:'folder'})),
+ frame('Итог: ZIP, есть предупреждения',1440,760,ppDlg({way:'zip',warn:2})),
+ frame('Паспорт сохранён',1440,760,ppDlg({way:'folder',state:'done'})),
+ frame('Ошибка записи паспорта',1440,760,ppDlg({way:'folder',err:'Не удалось записать паспорт: нет места. JPG при этом сохранены'})),
+ frame('Итог: часть проверок не выполнена',1440,760,ppDlg({way:'folder',unchecked:1,warn:1})),
+ frame('Страница паспорта (файл .html, печать A4)',760,720,blank('<div style="display:flex;justify-content:center;padding:var(--s4)">'+ppPage({warn:true,unchecked:true})+'</div>',760,720),'Страница светлая, самодостаточная: стили внутри, скриптов нет, шрифт системный. Фото, пути на диске и имя пользователя компьютера в неё не попадают.'),
+ frame('Страница паспорта: предупреждений нет',760,620,blank('<div style="display:flex;justify-content:center;padding:var(--s4)">'+ppPage({warn:false})+'</div>',760,620)),
+ frame('Светлая тема: итог',1440,760,ppDlg({way:'folder',warn:1}).replace('data-theme="dark"','data-theme="light"'))
+]);
+
+/* P3: автосборка книги (ЛОГИКА §28) */
+const abSeg=(items,sel)=>`<div class="seg" role="group" style="align-self:stretch">${items.map((t,i)=>`<button style="flex:1" aria-pressed="${i===sel}">${t}</button>`).join('')}</div>`;
+const abDlg=({way=0,dens=0,calc='Фото в очереди: 17 · разворотов понадобится: 6 из 16',warns=[],off=false,note})=>blank(dlg('Собрать книгу автоматически',
+ `<div class="field"><label>Куда</label>${abSeg(['В пустые развороты','Заново во всю книгу'],way)}<p class="hint" style="margin:0">${note??(way===0?'Раскладка пустых разворотов заменится. Заполненные не трогаем.':'Перед сборкой будет снимок «До автосборки». Фон, поля, зазоры и подписи останутся.')}</p></div>
+ <div class="field"><label>Плотность</label>${abSeg(['Просторно','Средне','Плотно'],dens)}<p class="hint" style="margin:0">${['1–2 фото на страницу','2–3 фото на страницу','3–4 фото на страницу'][dens]}. Порядок фото как в ленте.</p></div>
+ <p class="hint" style="margin:0">${calc}</p>${warns.map(w=>`<div class="banner ${w[0]}">${ic(w[0]==='warn'?'warn':'info')}<span class="t">${w[1]}</span></div>`).join('')}`,
+ `<button class="btn">Отмена</button><button class="btn primary"${off?' disabled':''}>Собрать</button>`,{wide:true}),1440,760);
+const abPg=(cols,rows,tags,w=150,h=100)=>`<div style="display:grid;grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr);gap:3px;width:${w}px;height:${h}px;padding:3px;border:1px solid var(--line)">${tags.map(t=>`<div style="border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:12px">${t}</div>`).join('')}</div>`;
+const abEx=(title,pg,cap)=>`<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-start"><b style="font-size:13px">${title}</b>${pg}<span class="hint">${cap}</span></div>`;
+board('P3','Автосборка книги','Логика §28','Кнопка «Собрать автоматически» в колонке «Фото» открывает окно: куда класть (в пустые развороты или заново, со снимком), плотность и расчёт до применения. Фото идут в порядке ленты, раскладка по пропорциям каждого фото из равных сеток. Только на компьютере: на планшете и телефоне кнопки нет.',[
+ frame('Окно: в пустые развороты, просторно',1440,760,abDlg({})),
+ frame('Окно: заново, плотно, корешок меняется',1440,760,abDlg({way:1,dens:2,calc:'Фото в очереди: 58 · разворотов понадобится: 19 из 24',warns:[['info','Корешок станет 14 мм, обложка шире на 71 px. Готовую обложку проверьте после сборки']]})),
+ frame('Окно: не помещается',1440,760,abDlg({dens:1,calc:'Фото в очереди: 120 · разворотов понадобится: 24 из 24',warns:[['warn','Не поместится: 31 фото (в книге не больше 24 разворотов)'],['info','Пропущено: 2 фото без размера']]})),
+ frame('Окно: все фото уже в книге',1440,760,abDlg({calc:'Фото в очереди: 0 · разворотов понадобится: 0 из 16',warns:[['info','Все фото уже в книге. Можно выбрать «Заново во всю книгу»']],off:true})),
+ frame('Окно: заново, собирать нечего',1440,760,abDlg({way:1,calc:'Фото в очереди: 0',warns:[['info','Собирать нечего: в ленте только фото с обложки']],off:true})),
+ frame('После сборки',1440,900,desktop({banner:bn('ok','Собрано: 6 разворотов, 17 фото',{undo:true}),cur:11,count:16})),
+ frame('После сборки: часть не поместилась',1440,900,desktop({banner:bn('warn','Собрано: 24 разворота, 89 фото. Не поместилось: 31. Снимок перед этим не сохранён',{undo:true}),cur:1,count:24})),
+ frame('Как выбирается раскладка страницы',1100,300,blank('<div style="display:flex;gap:var(--s4);flex-wrap:wrap;padding:var(--s4)">'+
+  abEx('Два вертикальных',abPg(2,1,['в','в']),'Просторно: рядом')+abEx('Горизонтальное',abPg(1,1,['г']),'Просторно: одно')+abEx('Вертикальное и горизонтальное',abPg(2,1,['в','г']),'Просторно: столбцы')+abEx('Три горизонтальных',abPg(1,3,['г','г','г']),'Плотно: строки')+abEx('Четыре',abPg(2,2,['г','г','г','г']),'Плотно: 2×2')+'</div>',1100,300),'Выбирается раскладка с наименьшей потерей кадра: пропорции фото сравниваются с пропорциями ячейки. Порядок фото не меняется.'),
+ frame('Светлая тема: окно',1440,760,abDlg({}).replace('data-theme="dark"','data-theme="light"'))
+]);
+
+board('P4','Похожие кадры','Логика §29','Третий вариант кнопки сортировки в колонке «Фото»: «Похожие рядом». Кадры серии идут подряд, у первого метка «Серия: N», у всех общая линия снизу. Под итогом строка «Серий: A · кадров в них: B». Ничего не скрывается и не удаляется, лучший кадр не выбирается. Работает и в шторке «Фото» на узком экране, и в режиме «только чтение».',[
+ frame('Лента: похожие рядом',1440,900,desktop({railO:{sort:'Похожие рядом',note:'Серий: 2 · кадров в них: 6',items:photoItems({n:12,used:[0,1,4,8],ser:[[3,4,5,6],[9,10]]})}})),
+ frame('Лента: похожих нет',1440,900,desktop({railO:{sort:'Похожие рядом',note:'Похожих кадров не нашлось',items:photoItems({n:12,used:[0,1,2,4,5,7,8]})}})),
+ frame('Светлая тема: похожие рядом',1440,900,desktop({theme:'light',railO:{sort:'Похожие рядом',note:'Серий: 2 · кадров в них: 6',items:photoItems({n:12,used:[0,1,4,8],ser:[[3,4,5,6],[9,10]]})}})),
+ frame('Телефон 390: шторка «Фото», похожие рядом',390,844,app({w:390,h:844,narrow:true,tabAt:0,mainH:`<section class="main" style="padding:var(--s3)"><div style="width:100%">${spread({layout:'three',items:[1,2,3],sel:2})}</div></section>`,filmH:film({count:16,cur:3,cap:2}),overlay:drawer('Фото',nFoto({sort:'Похожие рядом',ser:[[1,2,3],[6,7]],note:'Серий: 2 · кадров в них: 5',used:[0,1,5]}))})),
+ frame('Как собирается серия',1100,260,blank('<div style="display:flex;gap:var(--s4);flex-wrap:wrap;padding:var(--s4);align-items:flex-start"><div style="max-width:300px"><b>Похожи, если</b><p class="hint" style="margin:4px 0 0">расстояние между отпечатками не больше 10 из 64 и пропорции кадров различаются не больше чем на 15%</p></div><div style="max-width:300px"><b>Серия</b><p class="hint" style="margin:4px 0 0">два кадра и больше; сравнение с первым кадром серии, не цепочкой: медленная смена света не склеит всё подряд</p></div><div style="max-width:300px"><b>Порядок</b><p class="hint" style="margin:4px 0 0">по дате; серия встаёт на место своего самого раннего кадра, одиночные остаются на местах</p></div></div>',1100,260),'Отпечаток считается в браузере из миниатюры, хранится только в памяти страницы, в файл проекта и паспорт не попадает.')
+]);
+
+board('T1','Подпись с датой съёмки','Логика §31','В панели «Фото» у выбранной ячейки раздел «Подпись»: «С датой съёмки · 14 октября 2026» и «Пустая подпись» (то, что делает кнопка на плашке). Дата берётся из снимка (EXIF, «дата съёмки»), а не из даты файла. Подпись — обычный текст на развороте: правится, двигается и отменяется как любой другой. Если даты в снимке нет, кнопка отключена и сказано почему. На телефоне подписей нет (как кнопки «Подпись» на плашке).',[
+ frame('Ячейка выбрана: раздел «Подпись»',1440,900,desktop({sel:2,pillAt:[75,50],tab:'f',body:bodyFoto({}),hover:undefined,q:{2:['mid','187 dpi']}})),
+ frame('После нажатия: подпись внизу ячейки',1440,900,desktop({sel:2,tab:'t',hover:undefined,items:[1,2,3],layout:'three',body:bodyText(),extra:txt(SW/2+4,SH-16,SW/2-8,12,'14 октября 2026','Jost',4.94,'sel','color:#fff;text-align:center')})),
+ frame('В снимке нет даты',1440,900,desktop({sel:2,pillAt:[75,50],tab:'f',body:bodyFoto({date:null}),hover:undefined,q:{2:['mid','187 dpi']}})),
+ frame('Светлая тема',1440,900,desktop({theme:'light',sel:2,pillAt:[75,50],tab:'f',body:bodyFoto({}),hover:undefined,q:{2:['mid','187 dpi']}})),
+ frame('Как читается дата',900,300,blank('<div style="padding:var(--s4);display:grid;grid-template-columns:max-content 1fr;gap:var(--s2) var(--s4);align-items:center"><b>В снимке</b><b>Подпись</b><span>2026:10:14 15:32:07</span><span>14 октября 2026</span><span>нет блока EXIF (PNG, снимок экрана)</span><span>кнопка отключена</span><span>0000:00:00 00:00:00</span><span>кнопка отключена</span><span>год раньше 1995 или позже завтрашнего</span><span>кнопка отключена: часы камеры сбились</span><span>только дата файла</span><span>не используется: после копирования она неверна</span></div>'))
+]);
+
+const kbd=(...a)=>a.map(k=>`<kbd>${k}</kbd>`).join('+');
+const keysBody=(mac=false)=>{
+ const C=mac?'⌘':'Ctrl',A=mac?'⌥':'Alt';
+ const g=(t,rows)=>`<section class="keys-g"><h4>${t}</h4><dl>${rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></section>`;
+ return g('Книга',[[kbd(C,'S'),'Сохранить в файл'],[kbd(C,'Z'),'Отменить'],[kbd(C,'Y')+' или '+kbd(C,'Shift','Z'),'Повторить'],[kbd(C,'D'),'Дублировать разворот']])
+  +g('Развороты',[[kbd('←')+' '+kbd('→'),'Предыдущий и следующий разворот, пока ничего не выбрано'],[kbd(A,'←')+' '+kbd(A,'→'),'Сдвинуть разворот в ленте (фокус на его миниатюре)']])
+  +g('Выбранная ячейка или текст',[[kbd('Enter'),'Ячейка: кадрирование. Текст: правка'],[kbd('Delete'),'Убрать фото из ячейки или удалить текст'],[kbd('←')+' '+kbd('↑')+' '+kbd('→')+' '+kbd('↓'),'Сдвинуть текст; с Shift шаг в 5 раз больше'],[kbd('Esc'),'Снять выделение']])
+  +g('Окна',[[kbd('Esc'),'Закрыть окно, шторку или предпросмотр'],[kbd('Tab')+' или '+kbd('Shift','Tab'),'Следующий элемент или предыдущий'],[kbd('?'),'Открыть это окно']]);
+};
+const keysDlg=(mac=false)=>dlg('Клавиши',keysBody(mac),'<button class="btn primary">Закрыть</button>',{wide:true});
+board('K2','Клавиши (шпаргалка)','Логика §30','Окно «Клавиши»: кнопка с клавиатурой в шапке, перед «?», или клавиша «?» (Shift+/). Показывает только то, что приложение уже умеет; ничего не меняет в книге. На Mac вместо Ctrl и Alt показываются ⌘ и ⌥. Кнопки в шапке на узком экране нет (как у «?»), клавиша «?» работает везде, где есть клавиатура.',[
+ frame('Окно «Клавиши»',1440,900,blank(keysDlg())),
+ frame('Светлая тема',1440,900,blank(keysDlg()).replace('data-theme="dark"','data-theme="light"')),
+ frame('Mac: ⌘ и ⌥',720,820,plain(720,820,keysDlg(true).replace('class="scrim"','class="scrim" style="position:static;background:none;padding:0"'))),
+ frame('Телефон 390: окно с внешней клавиатурой',390,844,app({w:390,h:844,narrow:true,tabAt:0,mainH:'<section class="main"></section>',filmH:'',overlay:keysDlg()}))
+]);
+
 /* ---------- вывод ---------- */
-const GROUPS=[['Рабочий экран',['A1','A2','A3','A4','A5','A7','A6','A8','O1']],['Обложка',['B1','B2','J2']],['Книга и файлы',['C1','C2','N1','C3','C4','C5','C6','K1']],['Панели и холст',['H1','H2','J1','L1','M1']],['Листалка и форматы',['I2','I1']],['Система',['D2','D1','E1','F1','G1']]];
+const GROUPS=[['Рабочий экран',['A1','A2','A3','A4','A5','A7','A6','A8','O1']],['Обложка',['B1','B2','J2']],['Книга и файлы',['C1','C2','N1','S1','P1','P2','P3','P4','C3','C4','C5','C6','K1']],['Панели и холст',['H1','H2','J1','L1','M1','K2','T1']],['Листалка и форматы',['I2','I1']],['Система',['D2','D1','E1','F1','G1']]];
 function render(){
  const nav=document.getElementById('nav'),root=document.getElementById('boards');
  const byId=Object.fromEntries(BOARDS.map(b=>[b.id,b]));

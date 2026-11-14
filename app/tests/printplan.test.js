@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { profile } from './helpers.js';
 import { createProject } from '../src/core/project.js';
-import { printJobs, folderName, zipName, nameNote, printOutcome, writeReason, remaining } from '../src/core/printplan.js';
+import { printJobs, folderName, zipName, nameNote, printOutcome, checkSummary, writeReason, remaining } from '../src/core/printplan.js';
 
 const book = (n = 16, name = 'Осенний Зарайск') => createProject(profile, { spreads: n, name }).project;
 
@@ -83,4 +83,20 @@ test('причина сбоя записи', () => {
 test('остаток: то, чего нет среди записанного', () => {
   const jobs = printJobs(book(3), profile).jobs;
   assert.deepEqual(remaining(jobs, ['Осенний_Зарайск_обложка.jpg', 'Осенний_Зарайск_001.jpg']).map((j) => j.name), ['Осенний_Зарайск_002.jpg', 'Осенний_Зарайск_003.jpg']);
+});
+
+test('самопроверка: сводка и итог (§10.2)', () => {
+  const okAll = [1, 2, 3].map((n) => ({ name: `00${n}.jpg`, size: 6.1 * 1048576, issues: [], unchecked: false }));
+  const s = checkSummary(okAll);
+  assert.equal(s.line, 'Проверено 3 из 3: размер, 300 dpi, sRGB, файлы открываются. Самый большой — 6,1 МБ');
+  assert.equal(printOutcome({ code: 'ok', way: 'folder', total: 3, folder: 'X', ...s }).kind, 'ok');
+  const mixed = [...okAll.slice(0, 2), { name: '007.jpg', size: 1048576, issues: ['decode'], unchecked: false }];
+  const m = checkSummary(mixed);
+  assert.match(m.line, /^Проверено 2 из 3\. Самый большой — 6,1 МБ\. Файл записан, но лучше сохранить этот разворот заново$/);
+  const o = printOutcome({ code: 'ok', way: 'folder', total: 3, folder: 'X', ...m });
+  assert.deepEqual([o.kind, o.action, o.text], ['warn', 'redo', 'Сохранено 3 файла в папку X. Замечание по 1: 007.jpg не открылся']);
+  assert.equal(printOutcome({ code: 'ok', way: 'zip', total: 3, file: 'X.zip', ...m }).action, 'restart');
+  const u = checkSummary([...okAll.slice(0, 2), { name: '007.jpg', size: 100, issues: [], unchecked: true }]);
+  assert.equal(printOutcome({ code: 'ok', way: 'folder', total: 3, folder: 'X', ...u }).text, 'Сохранено 3 файла в папку X. Не удалось проверить 007.jpg: не хватило памяти');
+  assert.equal(checkSummary([]).line, '');
 });

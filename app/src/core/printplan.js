@@ -58,6 +58,26 @@ export function writeReason(err) {
   return 'write';
 }
 
+const ISSUE_TEXT = { decode: 'не открылся', structure: 'повреждена структура', icc: 'профиль sRGB не читается' };
+
+// Сводка самопроверки (ЛОГИКА §10.2). checks: [{ name, size, issues, unchecked }] → поля для printOutcome и строка под полосой.
+export function checkSummary(checks) {
+  const list = [...checks];
+  const problems = list.filter((c) => c.issues.length).map((c) => ({ name: c.name, text: ISSUE_TEXT[c.issues.includes('decode') ? 'decode' : c.issues[0]] }));
+  const unchecked = list.filter((c) => c.unchecked && !c.issues.length).map((c) => c.name);
+  const passed = list.filter((c) => !c.issues.length && !c.unchecked).length;
+  const maxBytes = list.reduce((m, c) => Math.max(m, c.size), 0);
+  const mb = (maxBytes / 1048576).toFixed(1).replace('.', ',');
+  let line = '';
+  if (list.length) {
+    line = `Проверено ${passed} из ${list.length}`;
+    if (!problems.length && !unchecked.length) line += ': размер, 300 dpi, sRGB, файлы открываются';
+    line += `. Самый большой — ${mb} МБ`;
+    if (list.some((c) => c.issues.includes('decode'))) line += '. Файл записан, но лучше сохранить этот разворот заново';
+  }
+  return { problems, unchecked, line, names: list.filter((c) => c.issues.length).map((c) => c.name) };
+}
+
 // Итог по таблице §10 и §10.1. r: { code, done, total, name?, index?, photo?, folder?, way?, file? }.
 // way: folder | zip | file (zip и file пишутся целиком: при сбое их нет). code: ok | cancel | space | write | access | memory | photo | size.
 export function printOutcome(r) {
@@ -76,10 +96,18 @@ export function printOutcome(r) {
     }
   }
   switch (r.code) {
-    case 'ok':
-      if (r.way === 'zip') return { kind: 'ok', text: `Сохранён архив ${r.file ?? ''} (${files(r.total)})`.replace('  ', ' '), action: null };
-      if (r.way === 'file') return { kind: 'ok', text: `Сохранён файл ${r.file ?? ''}`.trim(), action: null };
-      return { kind: 'ok', text: `Сохранено ${files(r.total)} в папку ${r.folder ?? ''}`.trim(), action: null };
+    case 'ok': {
+      const base = r.way === 'zip' ? { kind: 'ok', text: `Сохранён архив ${r.file ?? ''} (${files(r.total)})`.replace('  ', ' '), action: null }
+        : r.way === 'file' ? { kind: 'ok', text: `Сохранён файл ${r.file ?? ''}`.trim(), action: null }
+          : { kind: 'ok', text: `Сохранено ${files(r.total)} в папку ${r.folder ?? ''}`.trim(), action: null };
+      const bad = r.problems ?? [], skipped = r.unchecked ?? [];
+      if (bad.length) {
+        const list = bad.slice(0, 2).map((x) => `${x.name} ${x.text}`).join('; ') + (bad.length > 2 ? ` и ещё ${bad.length - 2}` : '');
+        return { kind: 'warn', text: `${base.text}. Замечание по ${bad.length}: ${list}`, action: r.way === 'folder' || !r.way ? 'redo' : 'restart' };
+      }
+      if (skipped.length) return { kind: 'warn', text: `${base.text}. Не удалось проверить ${skipped[0]}${skipped.length > 1 ? ` и ещё ${skipped.length - 1}` : ''}: не хватило памяти`, action: null };
+      return base;
+    }
     case 'cancel': return { kind: 'warn', text: `Остановлено: ${of.toLowerCase()}`, action: 'resume' };
     case 'space': return { kind: 'bad', text: `Не удалось записать ${r.name}: нет места. ${of}`, action: 'other-folder' };
     case 'write': return { kind: 'bad', text: `Не удалось записать ${r.name}: запись отклонена. ${of}`, action: 'other-folder' };

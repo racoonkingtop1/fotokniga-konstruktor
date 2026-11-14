@@ -1,9 +1,10 @@
 // Диалог «Сохранить для печати» (ЛОГИКА §10): что → проблемы → куда → запись. Файлы пишутся по одному.
 // Решения — core/printplan.js и core/checks.js; здесь порядок шагов, запись в папку и разметка.
 
-import { printJobs, baseName, zipName, nameNote, rawNameOf, printOutcome, writeReason, remaining } from '../core/printplan.js';
+import { printJobs, baseName, zipName, nameNote, rawNameOf, printOutcome, checkSummary, writeReason, remaining } from '../core/printplan.js';
 import { setName } from '../core/edit.js';
 import { createZip } from '../core/zip.js';
+import { passportData, passportHtml, passportLine, passportName } from '../core/passport.js';
 import { printGate } from '../core/checks.js';
 import { plural } from '../core/plural.js';
 import { esc, ic, btn, tip } from './html.js';
@@ -41,7 +42,7 @@ export function createPrint({ profile, store, exporter, layoutOf, checksOf, list
 
   function fresh() {
     const name = rawNameOf(project());
-    return { step: 0, mode: 'all', sel: new Set(), cover: true, ack: false, name, way: 'folder', root: null, sub: null, folder: baseName(name, profile), existing: new Set(), conflict: 'skip', run: null, done: [], result: null };
+    return { step: 0, mode: 'all', sel: new Set(), cover: true, ack: false, name, way: 'folder', root: null, sub: null, folder: baseName(name, profile), existing: new Set(), conflict: 'skip', run: null, done: [], checks: new Map(), result: null, passport: null, pp: null };
   }
 
   // ---------- запись ----------
@@ -75,6 +76,43 @@ export function createPrint({ profile, store, exporter, layoutOf, checksOf, list
       if ((await fh.getFile()).size === bytes.length) return;
     }
     throw Object.assign(new Error('size'), { code: 'size' });
+  }
+
+  // Итог самопроверки (ЛОГИКА §10.2) для printOutcome: problems, unchecked, строка, имена с замечаниями.
+  const summaryOf = () => { const c = checkSummary(p.checks.values()); return { problems: c.problems, unchecked: c.unchecked, checkLine: c.line, badNames: c.names }; };
+
+  // Паспорт (ЛОГИКА §27): снимок на момент успешной записи, чтобы позже правка имени его не меняла.
+  function snapPassport(way) {
+    const r = plan();
+    if (!r.ok) return null;
+    const jobs = whole() ? r.jobs : r.jobs.filter((j) => p.done.includes(j.name) || p.existing.has(j.name));
+    const warnings = scoped().filter((it) => it.level !== 'tip');
+    const d = passportData({ project: project(), profile, jobs, checks: p.checks.values(), done: p.done, warnings, at: Date.now() });
+    return { data: d, file: passportName(p.name, profile), way };
+  }
+
+  async function savePassport() {
+    const pass = p.passport;
+    if (!pass) return;
+    const bytes = new TextEncoder().encode(passportHtml(pass.data));
+    p.pp = null;
+    try {
+      if (pass.way === 'folder' && p.root) {
+        await writeFile(p.root, pass.file, bytes);
+      } else {
+        const h = await window.showSaveFilePicker({ suggestedName: pass.file, types: [{ description: 'Страница HTML', accept: { 'text/html': ['.html'] } }], id: 'fotokniga-passport' });
+        const w = await h.createWritable();
+        try { await w.write(bytes); await w.close(); } catch (e) { try { await w.abort(); } catch { /* закрыт */ } throw e; }
+        pass.file = h.name;
+      }
+      p.pp = { kind: 'ok', text: `Паспорт сохранён: ${pass.file}` };
+    } catch (e) {
+      const why = writeReason(e);
+      if (why === 'cancel') return refresh();   // окно закрыто без выбора: блок остаётся как был
+      const text = { space: 'нет места', access: 'нет доступа' }[why] ?? 'запись отклонена';
+      p.pp = { kind: 'bad', text: `Не удалось записать паспорт: ${text}. JPG при этом сохранены` };
+    }
+    refresh();
   }
 
   // todo — список заданий; done уже записанные имена (для итога «6 из 17»).
@@ -118,7 +156,8 @@ export function createPrint({ profile, store, exporter, layoutOf, checksOf, list
       refresh();
       await new Promise((r) => setTimeout(r, 30));
       try {
-        const { bytes } = await exporter.render(job, layoutOf(job.index));
+        const { bytes, check } = await exporter.render(job, layoutOf(job.index));
+        if (check) p.checks.set(job.name, { name: job.name, ...check });
         for (const chunk of zip ? zip.add(job.name, bytes) : [bytes]) { await w.write(chunk); written += chunk.length; }
         p.done.push(job.name);
       } catch (e) { outcome = failOf(e, job); break; }
@@ -134,7 +173,8 @@ export function createPrint({ profile, store, exporter, layoutOf, checksOf, list
     if (outcome && isNew) { try { await handle.remove?.(); } catch { /* не удалось убрать — останется пустой файл */ } }
     exporter.release();
     p.run = null;
-    p.result = { ...(outcome ?? { code: 'ok' }), way, file: handle.name, done: p.done.length, total };
+    p.result = { ...(outcome ?? { code: 'ok' }), way, file: handle.name, done: p.done.length, total, ...(outcome ? {} : summaryOf()) };
+    p.passport = outcome ? null : snapPassport(way); p.pp = null;
     refresh();
   }
 
@@ -157,7 +197,8 @@ export function createPrint({ profile, store, exporter, layoutOf, checksOf, list
       refresh();
       await new Promise((r) => setTimeout(r, 30));   // даём экрану показать ход
       try {
-        const { bytes } = await exporter.render(job, layoutOf(job.index));
+        const { bytes, check } = await exporter.render(job, layoutOf(job.index));
+        if (check) p.checks.set(job.name, { name: job.name, ...check });
         await writeFile(p.sub, job.name, bytes);
         p.done.push(job.name);
       } catch (e) {
@@ -167,7 +208,8 @@ export function createPrint({ profile, store, exporter, layoutOf, checksOf, list
     }
     exporter.release();
     p.run = null;
-    p.result = { ...(outcome ?? { code: 'ok' }), way: 'folder', done: p.done.length, total, folder: p.folder };
+    p.result = { ...(outcome ?? { code: 'ok' }), way: 'folder', done: p.done.length, total, folder: p.folder, ...(outcome ? {} : summaryOf()) };
+    p.passport = outcome ? null : snapPassport('folder'); p.pp = null;
     journal.clear();   // итог увидел человек; журнал нужен, только если вкладку закрыли посреди записи
     refresh();
   }
@@ -239,7 +281,19 @@ export function createPrint({ profile, store, exporter, layoutOf, checksOf, list
       return `${stepsHtml(3)}<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}"><i style="width:${pc}%"></i></div><p style="margin:0">${esc(p.run.name)} · ${p.done.length + 1} из ${p.run.total}</p>`;
     }
     const o = printOutcome(r);
-    return `${stepsHtml(3)}<div class="banner ${o.kind}">${ic(o.kind === 'ok' ? 'check' : 'warn')}<span class="t">${esc(o.text)}</span></div>`;
+    const line = r.code === 'ok' && r.checkLine ? `<p class="hint" style="margin:0">${esc(r.checkLine)}</p>` : '';
+    return `${stepsHtml(3)}<div class="banner ${o.kind}">${ic(o.kind === 'ok' ? 'check' : 'warn')}<span class="t">${esc(o.text)}</span></div>${line}${passportBlock()}`;
+  }
+
+  function passportBlock() {
+    const pass = p.result?.code === 'ok' ? p.passport : null;
+    if (!pass) return '';
+    const note = pass.way === 'folder'
+      ? `Паспорт ляжет в папку «${esc(p.root?.name ?? '')}» рядом с подпапкой «${esc(p.folder)}», не внутрь: из подпапки вы грузите файлы.`
+      : 'Паспорт сохраняется отдельным файлом; место выберете в следующем окне. В архив он не входит.';
+    const msg = p.pp ? `<div class="banner ${p.pp.kind}">${ic(p.pp.kind === 'ok' ? 'check' : 'warn')}<span class="t">${esc(p.pp.text)}</span></div>` : '';
+    const again = p.pp?.kind === 'ok';
+    return `<div class="field" style="border-top:1px solid var(--line);padding-top:var(--s3);display:flex;flex-direction:column;gap:var(--s2)"><label>Паспорт заказа</label><p class="hint" style="margin:0">${esc(passportLine(pass.data))}</p><p class="hint" style="margin:0">${note}</p>${msg}<div><button class="btn" data-act="pt-passport" data-fid="pt-passport"${tip('passport-save', 'top')}>${ic('save')}${again ? 'Сохранить ещё раз' : 'Сохранить паспорт'}</button></div></div>`;
   }
 
   function foot() {
@@ -266,7 +320,7 @@ export function createPrint({ profile, store, exporter, layoutOf, checksOf, list
     const o = printOutcome(p.result);
     const more = {
       resume: ['pt-resume', 'Продолжить'], retry: ['pt-resume', 'Повторить'], 'other-folder': ['pt-repick', 'Выбрать папку и продолжить'], 'to-checks': ['pt-checks', 'К списку проблем'],
-      restart: ['pt-restart', 'Начать заново'], 'restart-place': ['pt-restart', 'Выбрать место и повторить'],
+      restart: ['pt-restart', 'Начать заново'], redo: ['pt-redo', p.result?.badNames?.length > 1 ? `Повторить эти (${p.result.badNames.length})` : 'Повторить только этот'], 'restart-place': ['pt-restart', 'Выбрать место и повторить'],
     }[o.action];
     return `<button class="btn" data-act="dlg-cancel" data-fid="pt-x">Закрыть</button>${more ? `<button class="btn primary" data-act="${more[0]}" data-fid="pt-more" data-primary>${more[1]}</button>` : ''}`;
   }
@@ -304,14 +358,15 @@ export function createPrint({ profile, store, exporter, layoutOf, checksOf, list
         case 'pt-start': {
           const t = todoList();
           if (!t.ok || !t.jobs.length || (!whole() && !p.root)) break;
-          p.done = [];
+          p.done = []; p.checks = new Map();
           await start(t.jobs, t.jobs.length);
           return true;
         }
+        case 'pt-passport': await savePassport(); return true;
         case 'pt-stop': if (p.run) p.run.stop = true; return true;
         case 'pt-restart': {
           const t = todoList();
-          if (t.ok && t.jobs.length) { p.done = []; await start(t.jobs, t.jobs.length); return true; }
+          if (t.ok && t.jobs.length) { p.done = []; p.checks = new Map(); await start(t.jobs, t.jobs.length); return true; }
           break;
         }
         case 'pt-resume': {
@@ -319,6 +374,15 @@ export function createPrint({ profile, store, exporter, layoutOf, checksOf, list
           const t = todoList();
           if (t.ok && t.jobs.length) { await start(t.jobs, p.done.length + t.jobs.length); return true; }
           break;
+        }
+        case 'pt-redo': {
+          const bad = new Set(p.result?.badNames ?? []);
+          const all = plan();
+          const todo = all.ok ? all.jobs.filter((j) => bad.has(j.name)) : [];
+          if (!todo.length) break;
+          p.done = p.done.filter((n) => !bad.has(n));
+          await start(todo, p.done.length + todo.length);
+          return true;
         }
         case 'pt-repick': {
           const before = p.root;

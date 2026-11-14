@@ -107,6 +107,40 @@ export function inspectJpeg(b) {
   return info;
 }
 
+// Профиль из сегментов APP2 (куски по порядку) или null.
+function readIcc(b, segs) {
+  const parts = [];
+  for (const s of segs) {
+    const d = s.start + 4;
+    if (s.marker === 0xe2 && ICC_ID.every((v, k) => b[d + k] === v)) parts.push({ n: b[d + ICC_ID.length], total: b[d + ICC_ID.length + 1], data: b.subarray(d + ICC_ID.length + 2, s.end) });
+  }
+  if (!parts.length || parts.some((p) => p.total !== parts.length)) return null;
+  parts.sort((x, y) => x.n - y.n);
+  if (parts.some((p, k) => p.n !== k + 1)) return null;
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.data.length, 0));
+  let o = 0;
+  for (const p of parts) { out.set(p.data, o); o += p.data.length; }
+  return out;
+}
+
+const ascii = (a, i, s) => [...s].every((ch, k) => a[i + k] === ch.charCodeAt(0));
+
+// Самопроверка готового файла (ЛОГИКА §10.2, проверки 2, 3, 5). Возвращает { issues: ['structure'|'icc'], size }.
+export function verifyJpeg(b) {
+  const issues = [];
+  const segs = segments(b);
+  const info = segs ? inspectJpeg(b) : null;
+  const closed = b.length > 4 && b[b.length - 2] === 0xff && b[b.length - 1] === 0xd9;
+  if (!segs || !info?.ok || !info.width || !info.height || !closed) issues.push('structure');
+  const icc = segs ? readIcc(b, segs) : null;
+  const iccOk = icc && icc.length >= 132
+    && ((icc[0] << 24 | icc[1] << 16 | icc[2] << 8 | icc[3]) >>> 0) === icc.length
+    && ascii(icc, 36, 'acsp') && ascii(icc, 16, 'RGB ')
+    && [...icc.keys()].some((i) => ascii(icc, i, 'sRGB'));
+  if (!iccOk) issues.push('icc');
+  return { issues, size: b.length };
+}
+
 const be16 = (n) => [(n >> 8) & 255, n & 255];
 
 // Привести JPG к требованиям: плотность dpi × dpi, профиль sRGB; проверить размер в пикселях.
