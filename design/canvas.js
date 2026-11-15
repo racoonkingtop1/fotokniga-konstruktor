@@ -810,7 +810,7 @@ board('M1','Дорисованные состояния','Логика §2 (пр
  frame('Сообщение: книга слишком большая для ссылки',1440,260,plain(1440,260,`<div style="max-width:720px;margin:0 auto">${bnTop('warn','Книга слишком большая для ссылки (6120 из 4000 знаков). Сохраните её в файл','<button class="btn">Сохранить как…</button>'+btn('close','close'))}</div>`)),
  frame('Фон: у разворота свой',296,300,side(300,{sel:'bg',body:bodyBg({own:true})})),
  frame('Фон: «Все развороты»',296,300,side(300,{sel:'bg',body:bodyBg({own:true,sc:'all'})})),
- frame('Поля и зазор: «Все развороты»',296,360,side(300,{sel:'bg',body:bodySpread({sc:'all'})})),
+ frame('Поля и зазор: «Все развороты»',256,360,side(360,{sel:'p',body:bodySpread({sc:'all'})})),
  frame('Окно: сетка на всех разворотах',1440,720,blank(dlg('Сетка на всех разворотах','<p style="margin:0">Сетка 2 × 2 встанет на всех 16 разворотах. 9 фото вернутся в ленту.</p><p class="hint" style="margin:0">Отменить можно одним шагом.</p>',`<button class="btn">Отмена</button><button class="btn primary">Применить ко всем</button>`),1440,720)),
  frame('Отказ: ячейки меньше 20 мм на части разворотов',1440,260,plain(1440,260,`<div style="max-width:720px;margin:0 auto">${bnTop('warn','Не получилось: на разворотах 3, 7 и 12 ячейки станут меньше 20 мм. Ничего не изменено',btn('close','close'))}</div>`)),
  frame('Пустая ячейка выбрана: справа «Ячейка»',1440,900,desktop({items:[1,'e',3],layout:'three',sel:1,tab:'c',body:bodyCell()})),
