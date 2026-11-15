@@ -50,6 +50,24 @@ export function createProject(profile, opts = {}) {
   };
 }
 
+// ---------- правила Фабрики изменились (§3, §36) ----------
+// Книга создана по другой версии профиля того же формата.
+export function profileDrift(project, profile) {
+  return !!project.profile && project.profile.id === profile.id && project.profile.version !== profile.version;
+}
+
+// «Пересчитать»: корешок и версия профиля по текущим правилам. Нет значения в таблице — отказ без изменений.
+export function applyProfileUpdate(project, profile, now) {
+  const spine = spineMm(profile, project.layer, project.spreads.length);
+  if (!spine.ok) return spine;
+  const p = structuredClone(project);
+  p.profile = { id: profile.id, version: profile.version };
+  p.cover.spineMm = spine.mm;
+  p.revision += 1;
+  p.updatedAt = now ?? new Date().toISOString();
+  return { ok: true, project: p, spineFrom: project.cover.spineMm, spineTo: spine.mm };
+}
+
 // ---------- число разворотов и корешок ----------
 // План смены без применения: нужен диалог, только если корешок меняется.
 export function planSpreadCount(project, profile, count, layer = project.layer) {

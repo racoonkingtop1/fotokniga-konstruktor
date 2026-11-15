@@ -174,3 +174,41 @@ test('после сборки каждое фото в книге один ра�
 test('имя снимка «До автосборки»', () => {
   assert.equal(reasonName({ kind: 'build' }), 'До автосборки');
 });
+
+// §35: «Каждый день с новой страницы»
+const shotPh = (i, shot) => ({ id: `p${i}`, name: `IMG_${String(i).padStart(3, '0')}.jpg`, w: 2000, h: 3000, taken: 0, shot });
+const regionsDays = (plan, photos) => {
+  const day = Object.fromEntries(photos.map((x) => [x.id, x.shot]));
+  return plan.placed.flatMap((x) => x.regions.map((r) => r.ids.map((id) => day[id])));
+};
+
+test('по дням: страница не смешивает дни, одиночное фото дня остаётся на своей странице', () => {
+  const photos = [shotPh(1, '2024-05-01'), shotPh(2, '2024-05-01'), shotPh(3, '2024-05-01'), shotPh(4, '2024-05-02'), shotPh(5, '2024-05-02'), shotPh(6, '2024-05-02')];
+  const p = book(16);
+  const off = regionsDays(planBuild(p, profile, photos, { way: 'empty', density: 'roomy' }), photos);
+  assert.ok(off.some((r) => new Set(r).size > 1), 'без переключателя дни смешиваются');
+  const plan = planBuild(p, profile, photos, { way: 'empty', density: 'roomy', byDay: true });
+  const on = regionsDays(plan, photos);
+  assert.ok(on.every((r) => new Set(r).size === 1), 'дни не смешиваются');
+  assert.deepEqual(on.map((r) => r.length), [2, 1, 2, 1]);
+  assert.equal(plan.photosPlaced, 6);
+});
+
+test('по дням: порядок очереди сохраняется, выключено — как раньше, день берётся из файла без EXIF', () => {
+  const photos = [shotPh(1, '2024-05-01'), shotPh(2, '2024-05-02'), shotPh(3, '2024-05-02')];
+  const p = book(16);
+  const ids = (pl) => pl.placed.flatMap((x) => x.regions.flatMap((r) => r.ids));
+  const plan = planBuild(p, profile, photos, { way: 'empty', density: 'roomy', byDay: true });
+  assert.deepEqual(ids(plan), ['p1', 'p2', 'p3']);
+  assert.deepEqual(planBuild(p, profile, photos, { way: 'empty', density: 'roomy', byDay: false }), planBuild(p, profile, photos, { way: 'empty', density: 'roomy' }));
+  const noExif = [{ ...shotPh(1, ''), taken: new Date(2024, 4, 1, 9).getTime() }, { ...shotPh(2, ''), taken: new Date(2024, 4, 1, 20).getTime() }, { ...shotPh(3, ''), taken: new Date(2024, 4, 2, 9).getTime() }];
+  const onFile = planBuild(p, profile, noExif, { way: 'empty', density: 'roomy', byDay: true });
+  assert.deepEqual(onFile.placed.flatMap((x) => x.regions.map((r) => r.ids.length)), [2, 1]);
+});
+
+test('по дням: плотно — день из двух фото не добирает чужих', () => {
+  const photos = [shotPh(1, '2024-05-01'), shotPh(2, '2024-05-01'), shotPh(3, '2024-05-02'), shotPh(4, '2024-05-02'), shotPh(5, '2024-05-02')];
+  const plan = planBuild(book(16), profile, photos, { way: 'empty', density: 'dense', byDay: true });
+  assert.ok(regionsDays(plan, photos).every((r) => new Set(r).size === 1));
+  assert.equal(plan.photosPlaced, 5);
+});

@@ -62,7 +62,7 @@
   --fs-xs:12px;--fs-sm:12px;--fs-md:13px;--fs-lg:15px;--fs-xl:22px;
   /* зоны нажатия: мышь ≥32, сенсор ≥44 */
   --hit:32px;
-  --topbar-h:44px;--panel-w:296px;--props-w:256px;--film-h:136px;--th-h:60px;
+  --topbar-h:44px;--panel-w:296px;--props-w:256px;--film-h:122px;--th-h:60px;
   /* движение: ЛОГИКА_этап1.md §18. Быстро — отклик на наведение и нажатие, средне — появление, медленно — смена экрана */
   --dur-1:120ms;--dur-2:200ms;--dur-3:320ms;
   --ease:cubic-bezier(.2,0,0,1);

@@ -3,6 +3,7 @@
 
 import { contrastFocus } from '../core/focus.js';
 import { dhash } from '../core/similar.js';
+import { darkShare, DARK_SIZE } from '../core/darkness.js';
 import { readExifDate, bottomMeanLum, EXIF_READ_BYTES } from '../core/exif.js';
 import { classifyFile, tooManyPixels, photoKey, importSummary } from '../core/photos.js';
 
@@ -48,21 +49,40 @@ function printOf(bm) {
   } catch { return null; }
 }
 
+// Доля почти чёрных пикселей по миниатюре (§33): рисуем на белом, чтобы прозрачное не считалось чёрным. Сбой чтения — без значения.
+function darkOf(bm) {
+  try {
+    const c = document.createElement('canvas');
+    c.width = DARK_SIZE;
+    c.height = DARK_SIZE;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, DARK_SIZE, DARK_SIZE);
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(bm, 0, 0, DARK_SIZE, DARK_SIZE);
+    return darkShare(g.getImageData(0, 0, DARK_SIZE, DARK_SIZE).data);
+  } catch { return null; }
+}
+
 export function createLibrary() {
   const files = new Map();      // id → File (в памяти страницы)
   const thumbs = new Map();     // id → ImageBitmap (малая копия, всегда)
   const previews = new Map();   // id → ImageBitmap (≈1400 px, по требованию, не больше PREVIEW_KEEP)
   const pending = new Map();
   const prints = new Map();     // id → отпечаток кадра (только в памяти страницы, §29)
+  const dark = new Map();       // id → доля почти чёрных пикселей, % (только в памяти страницы, §33)
   const keepThumb = async (id, bm) => {
     const t = await createImageBitmap(scaled(bm, THUMB_W));
     thumbs.set(id, t);
     const fp = printOf(t);
     if (fp) prints.set(id, fp);
+    const dk = darkOf(t);
+    if (dk !== null) dark.set(id, dk);
   };
   return {
     thumbOf: (id) => thumbs.get(id),
     prints,
+    dark,
     // Автофокус по малой копии (ЛОГИКА §23.5.1): { x, y } в долях фото либо null (нет копии, однотонный снимок, сбой).
     focusOf(id) {
       const bm = thumbs.get(id);

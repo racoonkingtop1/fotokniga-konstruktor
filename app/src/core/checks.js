@@ -6,16 +6,19 @@ import { spineMm, spreadRange, coverSize, mmToPx } from './profile.js';
 import { spreadLayout } from './layout.js';
 import { coverLayout, templateOf, readyMatch } from './cover.js';
 import { usage } from './edit.js';
+import { isDark } from './darkness.js';
 
 export const LEVELS = { error: 'Ошибка', warn: 'Внимание', tip: 'Совет' };
 const FOLD_BAND_MM = 10;
 const ZOOM_WARN = 2;
 
+// Ячейка лежит через линию сгиба (обе страницы): не просто рядом с ней (ЛОГИКА §38.2).
+export const crossesFold = (rect, fold) => rect.x < fold - 1e-6 && rect.x + rect.w > fold + 1e-6;
 const hit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 const inside = (r, s) => r.x >= s.x - 1e-9 && r.y >= s.y - 1e-9 && r.x + r.w <= s.x + s.w + 1e-9 && r.y + r.h <= s.y + s.h + 1e-9;
 const dpiText = (d) => Math.round(d);
 
-// ctx: { photo(id) → { w, h, cmyk?, name? } | undefined, photos: [{ id }], fontState(font) → 'ok' | 'loading' | 'failed', fit(block, box, vertical) → { overflow } }
+// ctx: { photo(id) → { w, h, cmyk?, name? } | undefined, dark?(id) → доля почти чёрных, % | undefined, photos: [{ id }], fontState(font) → 'ok' | 'loading' | 'failed', fit(block, box, vertical) → { overflow } }
 export function runChecks(project, profile, ctx) {
   const out = [];
   const add = (code, level, text, where) => out.push({ code, level, text, where });
@@ -67,6 +70,7 @@ export function runChecks(project, profile, ctx) {
     const content = at === 'cover' ? project.cover.slots?.[cell.id] : project.spreads[at].grid.cells.find((c) => c.id === cell.id)?.content;
     if ((content?.crop?.zoom ?? 1) > ZOOM_WARN) add('W03', 'warn', `Фото сильно увеличено: ${loc}`, where);
     if (ctx.photo(cell.photo)?.cmyk) add('W09', 'warn', `Фото в CMYK: цвета могут отличаться: ${loc}`, where);
+    if (isDark(ctx.dark?.(cell.photo))) add('W12', 'warn', `Очень тёмное фото: на бумаге тени могут слиться: ${loc}`, where);
   };
 
   /* обложка */
@@ -94,6 +98,9 @@ export function runChecks(project, profile, ctx) {
     const L = spreadLayout(project, profile, i, ctx.photo);
     if (!L.cells.length) add('W01', 'warn', `Пустой разворот: ${place(i)}`, { at: i });
     for (const c of L.cells) photoChecks(c, i, L);
+    /* W13: фото через сгиб (§38.2). Один совет на разворот; «осознанно» снимает его для ячейки */
+    const open = L.cells.filter((c) => c.state === 'photo' && crossesFold(c.rect, L.guides.fold) && !sp.awareFold?.includes(c.id));
+    if (open.length) add('W13', 'warn', `Фото на весь разворот (${place(i)}): лица и текст на самой линии сгиба могут уйти в сшив. Если так задумано — отметьте «осознанно»`, { at: i, cell: open[0].id });
     for (const b of sp.texts ?? []) textChecks(b, b.rect, false, i, { safe: L.guides.safe, fold: L.guides.fold, aware: sp.awareFold?.includes(b.id) });
   });
 

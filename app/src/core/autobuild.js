@@ -6,6 +6,7 @@ import { spreadRange } from './profile.js';
 import { gridCtx, usage } from './edit.js';
 import { emptyGrid, fillRegion, regionOfCell, validateGrid, PAGE_REGIONS, MIN_CELL_MM } from './grid.js';
 import { addSpread, planSpreadCount } from './project.js';
+import { dayKey } from './photos.js';
 
 export const MAX_ROWS = 3;
 export const MAX_COLS = 4;
@@ -72,7 +73,8 @@ const regionsOf = (spread) => (spread.gridMode === 'pages'
 
 const emptySpread = (s) => !s.grid.cells.some((c) => c.content?.photo != null);
 
-// Что получится, ничего не меняя. opts: { way: 'empty' | 'all', density: 'roomy' | 'medium' | 'dense' }.
+// Что получится, ничего не меняя. opts: { way: 'empty' | 'all', density: 'roomy' | 'medium' | 'dense', byDay: bool }.
+// byDay (§35): страница не смешивает дни съёмки; новый день начинается с новой страницы.
 // photos — фото ленты в том порядке, как их видит человек (sortPhotos).
 export function planBuild(project, profile, photos, opts = {}) {
   const way = WAYS.includes(opts.way) ? opts.way : 'empty';
@@ -86,6 +88,11 @@ export function planBuild(project, profile, photos, opts = {}) {
   const skipped = base.length - queue.length;
   const targets = project.spreads.map((s, i) => i).filter((i) => way === 'all' || emptySpread(project.spreads[i]));
 
+  const byDay = !!opts.byDay;
+  const days = queue.map(dayKey);
+  // Конец дня, с которого начинается очередь с позиции i (первый кадр другого дня или конец очереди).
+  const dayEnd = (i) => { let k = i + 1; while (k < queue.length && days[k] === days[i]) k++; return k; };
+
   const placed = [];   // { at: номер разворота | null (новый), regions: [{ key, rows, cols, ids }] }
   let qi = 0;
   const fillOne = (spreadLike, at) => {
@@ -97,7 +104,7 @@ export function planBuild(project, profile, photos, opts = {}) {
     for (const [key, r] of regionsOf(spreadLike)) {
       const w = (r.x1 - r.x0) * sizeMm[0];
       const h = (r.y1 - r.y0) * sizeMm[1];
-      const pick = qi < queue.length ? pickLayout(queue, qi, w, h, rng) : null;
+      const pick = qi < queue.length ? pickLayout(byDay ? queue.slice(0, dayEnd(qi)) : queue, qi, w, h, rng) : null;
       if (!pick) {
         // очередь кончилась на первой странице: вторая получает одну пустую ячейку (§28.3 п.6)
         if (key === 'right') regions.push({ key, rows: 1, cols: 1, ids: [] });

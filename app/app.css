@@ -10,6 +10,19 @@ html,body{height:100%;margin:0;background:var(--bg)}
 .hide{display:none!important}
 .rail .photos .ph .img{background-size:cover;background-position:center}
 .rail .foot{min-height:var(--hit)}
+/* Края блоков (§38.1): полоса 8 px, зона нажатия шире за счёт ::before; линия видна при наведении, фокусе и перетаскивании */
+.sizer{position:absolute;z-index:5;touch-action:none;outline:none}
+.sizer[data-edge="panel"],.sizer[data-edge="props"]{width:8px;cursor:col-resize}
+.sizer[data-edge="film"]{height:8px;cursor:row-resize}
+.sizer::before{content:"";position:absolute;inset:0}
+.sizer[data-edge="panel"]::before,.sizer[data-edge="props"]::before{left:-6px;right:-6px}
+.sizer[data-edge="film"]::before{top:-6px;bottom:-6px}
+.sizer::after{content:"";position:absolute;background:var(--accent);opacity:0;transition:opacity .12s}
+.sizer[data-edge="panel"]::after,.sizer[data-edge="props"]::after{left:3px;width:2px;top:0;bottom:0}
+.sizer[data-edge="film"]::after{top:3px;height:2px;left:0;right:0}
+.sizer:hover::after,.sizer:focus-visible::after,.sizer.drag::after{opacity:1}
+body.resizing,body.resizing *{user-select:none!important}
+@media (prefers-reduced-motion:reduce){.sizer::after{transition:none}}
 .main{container-type:size}   /* высота области известна: высокий разворот (30×30, 21×30) не вылезает за неё */
 .main .spreadwrap{position:relative;width:min(100%,1600px,calc(100cqh * var(--spread-k,3)))}
 

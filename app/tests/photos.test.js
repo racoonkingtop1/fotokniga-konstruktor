@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyFile, tooManyPixels, importSummary, sortPhotos, photoKey, MAX_FILE_BYTES } from '../src/core/photos.js';
+import { classifyFile, tooManyPixels, importSummary, sortPhotos, dayKey, photoKey, MAX_FILE_BYTES } from '../src/core/photos.js';
 
 test('какие файлы берём: jpg/jpeg/png/webp; HEIC — отказ с пояснением; прочее молча', () => {
   for (const n of ['a.jpg', 'a.JPEG', 'a.png', 'a.webp', 'папка/IMG 1.JPG']) assert.equal(classifyFile(n, 1000), 'ok', n);
@@ -33,9 +33,36 @@ test('итог импорта: формулировка из логики', () =
   assert.match(importSummary({ added: 1, dupes: 11, skipped: 21 }), /11 дублей, 21 не фото/);
 });
 
-test('сортировка: по дате съёмки (равные — по имени с числами), по имени', () => {
-  const l = [{ name: 'IMG_10.jpg', taken: 5 }, { name: 'IMG_2.jpg', taken: 5 }, { name: 'A.jpg', taken: 9 }, { name: 'Z.jpg', taken: 1 }];
+const D = (y, m, d) => new Date(y, m - 1, d, 12).getTime();
+
+test('сортировка: по дню съёмки (равные — по имени с числами), по имени', () => {
+  const l = [{ name: 'IMG_10.jpg', taken: D(2024, 5, 5) }, { name: 'IMG_2.jpg', taken: D(2024, 5, 5) }, { name: 'A.jpg', taken: D(2024, 5, 9) }, { name: 'Z.jpg', taken: D(2024, 5, 1) }];
   assert.deepEqual(sortPhotos(l, 'date').map((p) => p.name), ['Z.jpg', 'IMG_2.jpg', 'IMG_10.jpg', 'A.jpg']);
   assert.deepEqual(sortPhotos(l, 'name').map((p) => p.name), ['A.jpg', 'IMG_2.jpg', 'IMG_10.jpg', 'Z.jpg']);
   assert.equal(l[0].name, 'IMG_10.jpg', 'вход не меняется');
+});
+
+test('сортировка по дате: EXIF важнее даты файла', () => {
+  const l = [
+    { name: 'B.jpg', shot: '2023-01-02', taken: D(2025, 1, 1) },
+    { name: 'A.jpg', shot: '2023-03-01', taken: D(2020, 1, 1) },
+  ];
+  assert.deepEqual(sortPhotos(l, 'date').map((p) => p.name), ['B.jpg', 'A.jpg']);
+});
+
+test('сортировка по дате: без EXIF — день файла среди остальных; одни без EXIF — по дате файла', () => {
+  const mix = [
+    { name: 'c.png', shot: '', taken: D(2023, 6, 1) },
+    { name: 'a.jpg', shot: '2023-07-01', taken: D(2025, 1, 1) },
+    { name: 'b.jpg', shot: '2023-05-01', taken: D(2025, 1, 1) },
+  ];
+  assert.deepEqual(sortPhotos(mix, 'date').map((p) => p.name), ['b.jpg', 'c.png', 'a.jpg']);
+  const none = [{ name: 'a', taken: D(2024, 2, 1) }, { name: 'b', taken: D(2023, 2, 1) }];
+  assert.deepEqual(sortPhotos(none, 'date').map((p) => p.name), ['b', 'a']);
+});
+
+test('dayKey: съёмка, запасной день файла, пусто', () => {
+  assert.equal(dayKey({ shot: '2022-09-03', taken: 0 }), '2022-09-03');
+  assert.equal(dayKey({ taken: D(2024, 12, 31) }), '2024-12-31');
+  assert.equal(dayKey({}), '');
 });

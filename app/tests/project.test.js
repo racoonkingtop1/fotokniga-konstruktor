@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { profile } from './helpers.js';
 import {
   createProject, planSpreadCount, addSpread, removeSpread, changeLayer,
-  validateProject, pathText, migrate, SCHEMA,
+  validateProject, pathText, migrate, SCHEMA, profileDrift, applyProfileUpdate,
 } from '../src/core/project.js';
 import { applyPreset } from '../src/core/grid.js';
 import { effectiveDpi, qualityLevel } from '../src/core/quality.js';
@@ -168,4 +168,26 @@ test('качество: поворот на 90° меняет ширину и в
   assert.ok(effectiveDpi(photo, cell, { rot: 90 }) > effectiveDpi(photo, cell, { rot: 0 }));
   const contain = effectiveDpi(photo, { w: 304, h: 203 }, { fit: 'contain' });
   assert.ok(Math.abs(contain - (6000 / 304) * 25.4) < 1e-6); // вписано по ширине
+});
+
+test('правила Фабрики обновились: версия профиля отличается — книга это видит, «пересчитать» ставит новую версию и корешок', () => {
+  const { project } = createProject(profile, { id: 'p1', now: '2026-10-26T00:00:00Z' });
+  assert.equal(profileDrift(project, profile), false);
+  const next = { ...profile, version: profile.version + 1 };
+  assert.equal(profileDrift(project, next), true);
+  assert.equal(profileDrift(project, { ...next, id: 'другой' }), false);   // другой формат — не наш случай
+  const r = applyProfileUpdate(project, next, '2026-11-15T00:00:00Z');
+  assert.ok(r.ok);
+  assert.equal(r.project.profile.version, next.version);
+  assert.equal(r.project.revision, project.revision + 1);
+  assert.equal(project.profile.version, profile.version);   // исходная книга не тронута
+  assert.equal(profileDrift(r.project, next), false);
+});
+
+test('правила Фабрики обновились: в таблице нет значения — отказ без изменений', () => {
+  const { project } = createProject(profile, { id: 'p1', now: '2026-10-26T00:00:00Z' });
+  const bad = { ...profile, version: profile.version + 1, spineMmByPages: { ...profile.spineMmByPages, table: { none: {}, '1mm': {}, '2mm': {} } } };
+  const r = applyProfileUpdate(project, bad);
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'PROFILE');
 });

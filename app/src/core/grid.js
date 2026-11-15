@@ -124,7 +124,7 @@ export function hasFoldEdge(grid) {
 const third = 1 / 3;
 export const PRESETS = [
   { id: 'two-pages', title: 'Две страницы', spreadOnly: false, rows: [1], cols: [0.5, 0.5], cells: [[0, 0, 1, 1], [0, 1, 1, 1]] },
-  { id: 'panorama', title: 'Панорама', spreadOnly: true, rows: [1], cols: [1], cells: [[0, 0, 1, 1]] },
+  { id: 'panorama', title: 'Одна на разворот', spreadOnly: true, rows: [1], cols: [1], cells: [[0, 0, 1, 1]] },
   { id: 'four', title: 'Четыре поровну', spreadOnly: false, rows: [0.5, 0.5], cols: [0.5, 0.5], cells: [[0, 0, 1, 1], [0, 1, 1, 1], [1, 0, 1, 1], [1, 1, 1, 1]] },
   { id: 'one-two', title: 'Одно и два', spreadOnly: false, rows: [0.5, 0.5], cols: [0.5, 0.5], cells: [[0, 0, 2, 1], [0, 1, 1, 1], [1, 1, 1, 1]] },
   { id: 'six', title: 'Шесть', spreadOnly: false, rows: [third, third, third], cols: [0.5, 0.5], cells: [[0, 0, 1, 1], [0, 1, 1, 1], [1, 0, 1, 1], [1, 1, 1, 1], [2, 0, 1, 1], [2, 1, 1, 1]] },
@@ -135,11 +135,17 @@ export const PRESETS = [
 export function applyPreset(grid, presetId, ctx) {
   const p = PRESETS.find((x) => x.id === presetId);
   if (!p) return fail('unknown', 'Нет такой раскладки');
+  return applyShape(grid, p, ctx);
+}
+
+// Та же замена по готовой форме { rows, cols, cells, spreadOnly }; для своих раскладок (§32) форма проверяется на размер ячеек.
+export function applyShape(grid, p, ctx, { check = false } = {}) {
   if (p.spreadOnly && ctx.mode === 'pages') return fail('spread-only', 'Эта раскладка работает только в режиме «на весь разворот»');
   const queue = readingOrder(grid.cells).filter((c) => c.content && c.content.photo != null).map((c) => c.content);
   let nextId = grid.nextId;
   const cells = p.cells.map(([r, c, rs, cs]) => ({ id: `c${nextId++}`, r, c, rs, cs, content: queue.shift() ?? null }));
   const next = { rows: [...p.rows], cols: [...p.cols], cells, nextId };
+  if (check && validateGrid(next, ctx).length) return fail('min', `Ячейки получатся меньше ${ctx.minMm} мм`);
   return { ok: true, grid: next, freed: queue.map((x) => x.photo) };
 }
 

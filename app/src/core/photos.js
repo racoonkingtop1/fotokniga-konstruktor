@@ -48,10 +48,22 @@ export function importSummary(c) {
   return text;
 }
 
-// Порядок в ленте: по дате (новые внизу) или по имени; при равенстве — по имени.
+// День для сортировки (ЛОГИКА §34): день съёмки из EXIF (shot), иначе локальный день даты файла (taken).
+export function dayKey(p) {
+  if (p.shot) return p.shot;
+  if (!Number.isFinite(p.taken)) return '';
+  const d = new Date(p.taken);
+  const z = (n) => String(n).padStart(2, '0');
+  return `${String(d.getFullYear()).padStart(4, '0')}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
+}
+
+// Порядок в ленте: по дню съёмки (новые внизу) или по имени; в один день — по имени.
 export function sortPhotos(list, by) {
   const byName = (a, b) => a.name.localeCompare(b.name, 'ru', { numeric: true });
   const copy = [...list];
-  copy.sort(by === 'name' ? byName : (a, b) => a.taken - b.taken || byName(a, b));
+  copy.sort(by === 'name' ? byName : (a, b) => {
+    const x = dayKey(a), y = dayKey(b);
+    return x < y ? -1 : x > y ? 1 : byName(a, b);
+  });
   return copy;
 }

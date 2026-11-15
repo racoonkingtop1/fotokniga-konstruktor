@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { profile } from './helpers.js';
 import { createProject } from '../src/core/project.js';
-import { placePhoto, clearCellAt, chooseLayout, setSpacing, usage } from '../src/core/edit.js';
+import { placePhoto, clearCellAt, chooseLayout, setSpacing, setGridMode, usage } from '../src/core/edit.js';
 import { createStore, HISTORY_LIMIT } from '../src/ui/store.js';
 
 const NOW = '2026-10-26T12:00:00Z';
@@ -182,4 +182,38 @@ test('имя проекта: хранится как введено, без кр
   assert.ok(validateProject(setName(r.project, '').project, profile).ok);
   assert.equal(validateProject({ ...r.project, name: 5 }, profile).ok, false);
   assert.equal(stripUnknown(r.project).name, 'Осенний Зарайск', 'имя доходит в ссылке');
+});
+
+test('режим сетки: на весь разворот → по страницам делит панораму по сгибу, фото слева; можно вернуть', () => {
+  const p0 = fresh();
+  const s = setGridMode(p0, profile, 0, 'spread', NOW);
+  assert.ok(s.ok);
+  assert.equal(s.divided, 0);
+  assert.equal(s.project.spreads[0].gridMode, 'spread');
+  let p = chooseLayout(s.project, profile, 0, 'panorama', NOW).project;
+  p = placePhoto(p, 0, cid(p, 0), 'a', NOW).project;
+  const r = setGridMode(p, profile, 0, 'pages', NOW);
+  assert.ok(r.ok);
+  assert.equal(r.divided, 1);
+  const sp = r.project.spreads[0];
+  assert.equal(sp.gridMode, 'pages');
+  assert.deepEqual(sp.grid.cells.map((c) => c.content?.photo ?? null).sort(), ['a', null]);
+  assert.equal(p.spreads[0].gridMode, 'spread');   // исходный проект не тронут
+  assert.equal(r.project.revision, p.revision + 1);
+});
+
+test('режим сетки: тот же режим — ничего не меняется; неизвестный режим и разворот — отказ', () => {
+  const p = fresh();
+  const same = setGridMode(p, profile, 0, 'pages', NOW);
+  assert.ok(same.ok && same.same);
+  assert.equal(same.project, p);
+  assert.equal(setGridMode(p, profile, 0, 'x', NOW).code, 'mode');
+  assert.equal(setGridMode(p, profile, 99, 'spread', NOW).code, 'range');
+});
+
+test('режим сетки: «по страницам» без панорам не делит ничего', () => {
+  const p = setGridMode(fresh(), profile, 0, 'spread', NOW).project;
+  const r = setGridMode(p, profile, 0, 'pages', NOW);
+  assert.ok(r.ok);
+  assert.equal(r.divided, 0);
 });

@@ -2,25 +2,27 @@
 // Разметка и классы — из design/components.css; тексты подсказок — design/tips.js; значки — design/icons.js.
 
 import { focusFrame } from '../core/focus.js';
-import { addSpread, removeSpread, duplicateSpread, planSpreadCount, changeLayer, moveSpread } from '../core/project.js';
+import { addSpread, removeSpread, duplicateSpread, planSpreadCount, changeLayer, moveSpread, profileDrift, applyProfileUpdate } from '../core/project.js';
 import { planFormatChange, applyFormatChange, formatAvailability } from '../core/reformat.js';
 import { spreadRange, workArea, profileFor, retarget, formatList, spreadAspect, coverSize, DEFAULT_FORMAT } from '../core/profile.js';
 import { spreadLayout, cropWindow } from '../core/layout.js';
 import { coverLayout, setReadyCover, setCoverTemplate, setCoverBg, setCoverPlate, setCoverText, placeCoverPhoto, clearCoverSlot, roleName } from '../core/cover.js';
+import { setSpacingAll, fillGridAll, setGridModeAll, chooseLayoutAll, chooseMyLayoutAll } from '../core/edit.js';
 import {
   placePhoto, clearCellAt, chooseLayout, setSpacing, movePhotoAt, usage, editContent, setSpreadBg, setBookBg, setTitle, setName,
   addSpreadText, updateSpreadText, removeSpreadText, setAwareFold, addTextAt, applyFontPair,
-  fillGrid, mergeCellsAt, moveBorderAt, removeCellAt,
+  fillGrid, mergeCellsAt, moveBorderAt, removeCellAt, chooseMyLayout, setGridMode,
 } from '../core/edit.js';
+import { readLayouts, writeLayouts, addLayout, removeLayout, restoreLayout, nextName, newLayoutId, spreadOnly as shapeSpreadOnly, NAME_MAX } from '../core/layouts.js';
 import { FONTS, PT_MM } from '../core/text.js';
 import { formatShot, captionColor } from '../core/exif.js';
 import { rotateContent, cropContent, fitContent } from '../core/content.js';
-import { findCell } from '../core/grid.js';
+import { findCell, crossingCells } from '../core/grid.js';
 import { sortPhotos } from '../core/photos.js';
 import { seriesOf, similarOrder, similarNote } from '../core/similar.js';
 import { keysBodyHtml, isHelpKey } from './keys.js';
 import { planBuild, runBuild, DENSITY, DENSITY_KEYS } from '../core/autobuild.js';
-import { runChecks, summarize, LEVELS } from '../core/checks.js';
+import { runChecks, summarize, LEVELS, crossesFold } from '../core/checks.js';
 import { createStore } from './store.js';
 import { morph } from './morph.js';
 import { drawSpread, sizeCanvas } from './render.js';
@@ -41,6 +43,7 @@ import { planPackage, packageFolderName, parseBookHash, mbText, MSG as PKG_MSG }
 import { canWriteDir, writePackage, openPackageDir, openPackageHttp, loadPackage } from './share.js';
 import { createReorder } from './reorder.js';
 import { createTour } from './tour.js';
+import * as pane from './panesize.js';
 import { shouldAsk, writeTour } from '../core/tour.js';
 import { newBookDefaults, checkNewBook, buildNewBook, layerFor } from '../core/newbook.js';
 import { SAMPLE_TITLE, SAMPLE_SPREADS, buildSample } from '../core/sample.js';
@@ -62,14 +65,55 @@ async function boot() {
   const lib = createLibrary();
   const ui = {
     first: false, photos: [], sort: 'date', free: false, guides: true, banner: null, narrowOk: false, drag: null, drawer: null, swapFrom: null, focusFid: null,
-    ltab: 'photo', crop: false, dialog: null, booted: false, tourAsked: false, fontsV: 0, snaps: { for: null, list: [], loaded: false, ask: null, edit: null, msg: null }, scope: 'all', gp: { rows: 2, cols: 2 }, cgp: { rows: 1, cols: 2 }, editText: null,
+    ltab: 'photo', crop: false, dialog: null, booted: false, tourAsked: false, fontsV: 0, snaps: { for: null, list: [], loaded: false, ask: null, edit: null, msg: null }, scope: 'all', reach: { layout: 'this', bg: 'this', spacing: 'this' }, gp: { rows: 2, cols: 2 }, cgp: { rows: 1, cols: 2 }, editText: null,
     open: { layout: true, spacing: true, bg: true, checksrp: false, 'cover-tpl': true, 'cover-bg': true, grid: true, cellgrid: true, pairs: true, fine: false, frame: true, snap: true },
   };
   const root = document.getElementById('app');
   const colors = () => ({ placeholder: getComputedStyle(document.documentElement).getPropertyValue('--surface-2').trim() || '#E0E0E0' });
   const isNarrow = () => window.innerWidth <= NARROW;
+
+  /* ---------- размеры блоков экрана (ЛОГИКА §38.1): тянем за край, размер в localStorage, на узком экране не применяется ---------- */
+  const ls = (() => { try { return window.localStorage; } catch { return null; } })();
+  let paneSaved = pane.load(ls);
+  const paneNow = () => pane.effective(paneSaved, window.innerWidth);
+  const PANE_VAR = { panel: '--panel-w', props: '--props-w', film: '--film-h' };
+  const PANE_LABEL = { panel: 'Ширина левой панели', props: 'Ширина правой панели', film: 'Высота ленты разворотов' };
+  const paneOn = () => !isNarrow() && !ui.first && !ui.preview;
+  function paneApply() {
+    const z = paneNow(), on = paneOn();
+    for (const k of pane.NAMES) { if (on && z[k] !== pane.DEFAULTS[k]) root.style.setProperty(PANE_VAR[k], `${z[k]}px`); else root.style.removeProperty(PANE_VAR[k]); }
+    if (on && z.film !== pane.FILM_BASE) root.style.setProperty('--film-k', String(z.film / pane.FILM_BASE)); else root.style.removeProperty('--film-k');
+  }
+  const paneEdgesHtml = () => {
+    const z = paneNow();
+    return pane.NAMES.map((k) => `<div class="sizer" role="separator" aria-orientation="${k === 'film' ? 'horizontal' : 'vertical'}" tabindex="0" data-edge="${k}" data-fid="edge-${k}" aria-label="${PANE_LABEL[k]}" aria-valuenow="${z[k]}" aria-valuemin="${pane.LIMITS[k][0]}" aria-valuemax="${pane.LIMITS[k][1]}"${tip('resize-edge')}></div>`).join('');
+  };
+  function panePlace() {
+    const r = root.getBoundingClientRect();
+    const rel = (el) => { const b = el.getBoundingClientRect(); return { l: b.left - r.left, t: b.top - r.top, r: b.right - r.left, b: b.bottom - r.top }; };
+    const q = (x) => root.querySelector(x);
+    const put = (k, css) => { const e = q(`.sizer[data-edge="${k}"]`); if (e) Object.assign(e.style, css); };
+    const rail = q('.rail'), main = q('.main'), panel = q('.panel'), film = q('.film');
+    if (rail && main) { const a = rel(rail), m = rel(main); put('panel', { left: `${(a.r + m.l) / 2 - 4}px`, top: `${a.t}px`, height: `${a.b - a.t}px` }); }
+    if (panel && main) { const m = rel(main), a = rel(panel); put('props', { left: `${(m.r + a.l) / 2 - 4}px`, top: `${a.t}px`, height: `${a.b - a.t}px` }); }
+    if (film && main) { const m = rel(main), f = rel(film); put('film', { top: `${(m.b + f.t) / 2 - 4}px`, left: `${f.l}px`, width: `${f.r - f.l}px` }); }
+  }
+  // Новый размер блока: в пределах, с записью; ничего не пишет в проект и не попадает в «Отменить».
+  function paneSet(k, wanted, save) {
+    const z = paneNow();
+    const { value } = pane.limitDrag(k, wanted, z, window.innerWidth);
+    paneSaved = { ...z, [k]: value };
+    paneApply();
+    panePlace();
+    const e = root.querySelector(`.sizer[data-edge="${k}"]`);
+    if (e) e.setAttribute('aria-valuenow', String(value));
+    if (save) pane.save(ls, paneSaved);
+  }
   // Обучение (ЛОГИКА §24): слой отдельно от #app; тур ничего не пишет в книгу, только в хранилище браузера пометку «прошёл/пропустил».
+  // Свои раскладки (§32): коллекция общая для книг, хранится в браузере; без записи живёт в памяти страницы.
   const tourStorage = (() => { try { return window.localStorage; } catch { return { getItem() { throw new Error('нет хранилища'); }, setItem() { throw new Error('нет хранилища'); }, removeItem() { throw new Error('нет хранилища'); } }; } })();
+  ui.my = readLayouts(tourStorage);
+  ui.myUndo = null;
   const tour = createTour({
     root, isNarrow, storage: tourStorage,
     prepare: () => { ui.drawer = null; render(); },
@@ -131,10 +175,11 @@ async function boot() {
   let memo = { key: '', items: [] };
   function checks() {
     const s = store.get();
-    const key = `${s.project.revision}|${ui.photos.length}|${ui.fontsV}`;
+    const key = `${s.project.revision}|${ui.photos.length}|${ui.fontsV}|${lib.dark.size}`;
     if (memo.key !== key) {
       const ctx = {
         photo: metaOf,
+        dark: (id) => lib.dark.get(id),
         photos: ui.photos,
         fontState: (f) => fonts.state(f),
         fit: (b, box) => (fonts.state(b.font) === 'ok' ? fitBlock(b, box) : { overflow: false }),
@@ -159,6 +204,7 @@ async function boot() {
     }
     const content = selCell?.state === 'photo'
       ? (isCover ? s.project.cover.slots?.[selCell.id] : findCell(sp.grid, selCell.id)?.content) : null;
+    const foldCell = !isCover && selCell?.state === 'photo' && crossesFold(selCell.rect, page.guides.fold) ? { aware: !!sp.awareFold?.includes(selCell.id) } : null;
     let merge = { right: null, down: null };
     if (selCell && sp) {
       const gc = findCell(sp.grid, selCell.id);
@@ -172,7 +218,7 @@ async function boot() {
     const formats = ui.ltab === 'book' && !narrow ? formatList(catalog).map((f) => { const av = formatAvailability(s.project, resolve(f.id)); return { ...f, current: f.id === s.project.format, na: f.id !== s.project.format && !av.ok ? av.short : null }; }) : null;
     const bk = persist.info();
     const snapsCx = { list: ui.snaps.list, ask: ui.snaps.ask, edit: ui.snaps.edit, msg: ui.snaps.msg, loaded: ui.snaps.loaded, idb: bk.idbOk, ro: bk.readOnly };
-    return { s, ui, profile, narrow, formats, snaps: snapsCx, project: s.project, isCover, page, sel: s.sel, selCell, selText, content, merge, meta: metaOf, loaded: (id) => lib.has(id), usage: usage(s.project), checks: chk, checkSum: summarize(chk), checksHtml: checksList(chk, 'rp') };
+    return { s, ui, profile, narrow, formats, my: ui.my, snaps: snapsCx, project: s.project, isCover, page, sel: s.sel, selCell, selText, content, foldCell, merge, meta: metaOf, loaded: (id) => lib.has(id), usage: usage(s.project), checks: chk, checkSum: summarize(chk), checksHtml: checksList(chk, 'rp') };
   }
 
   /* ---------- разметка ---------- */
@@ -522,6 +568,7 @@ async function boot() {
         <div class="db"><span style="font-size:var(--fs-sm)">Покажем за минуту, где что лежит. Книга при этом не меняется</span><div class="tour-ask-steps"><span>Фото</span><span>Разворот</span><span>Инструменты</span><span>Лента</span><span>Проверка и печать</span></div><span class="hint">Позже обучение можно запустить ${isNarrow() ? 'в «Книга» → «Показать обучение»' : 'кнопкой «?» в шапке'}</span></div>
         <div class="df"><button class="btn" data-act="tour-no" data-fid="dlg-cancel2">Не сейчас</button><button class="btn primary" data-act="tour-yes" data-fid="dlg-ok" data-primary>Пройти обучение</button></div></div></div>`;
     }
+    if (d.kind === 'confirm') return confirmHtml(d);
     if (d.kind === 'keys') return dlgShell('Клавиши', keysBodyHtml(), '<button class="btn primary" data-act="dlg-cancel" data-fid="dlg-ok" data-primary>Закрыть</button>', true);
     if (d.kind === 'format') return formatHtml(d);
     if (d.kind === 'autobuild') return autobuildHtml(d);
@@ -533,6 +580,7 @@ async function boot() {
     if (d.kind === 'version') return versionHtml(d);
     if (d.kind === 'recent') return recentHtml(d);
     if (d.kind === 'new') return newBookHtml(d);
+    if (d.kind === 'mylayout') return myLayoutHtml(d);
     if (d.kind === 'openerr') {
       return `<div class="scrim" data-act="dlg-cancel-bg"><div class="dialog" role="dialog" aria-modal="true" aria-label="Книга не открылась"><div class="dh"><h3>Книга не открылась</h3>${btn('close', 'close', { id: 'dlg-cancel' })}</div>
         <div class="db"><div class="banner bad">${ic('warn')}<span class="t">${esc(d.text)}</span></div>${d.name ? `<span class="hint">${esc(d.name)}</span>` : ''}</div>
@@ -602,6 +650,13 @@ async function boot() {
 
   const dlgShell = (title, body, foot, wide = false, close = true) => `<div class="scrim"${close ? ' data-act="dlg-cancel-bg"' : ''}><div class="dialog${wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="dh"><h3>${esc(title)}</h3>${close ? btn('close', 'close', { id: 'dlg-cancel' }) : ''}</div><div class="db">${body}</div><div class="df">${foot}</div></div></div>`;
 
+  // Общее окно «Да / Нет» (§36): title, text, hint (необязательно), yes, no; run — что сделать по «yes». Esc, ✕ и «no» ничего не меняют.
+  function confirmHtml(d) {
+    return dlgShell(d.title,
+      `<p style="margin:0">${esc(d.text)}</p>${d.hint ? `<p class="hint" style="margin:0">${esc(d.hint)}</p>` : ''}`,
+      `<button class="btn" data-act="dlg-cancel" data-fid="dlg-cancel2">${esc(d.no)}</button><button class="btn primary" data-act="dlg-ok" data-fid="dlg-ok" data-primary>${esc(d.yes)}</button>`);
+  }
+
   // Какую версию открыть (ЛОГИКА §11): автосохранение новее файла.
   function versionHtml(d) {
     const { file, browser, diverged } = d.offer;
@@ -632,6 +687,45 @@ async function boot() {
       ? '<button class="btn primary" data-act="nb-create" data-fid="nb-create">Создать</button>'
       : `<button class="btn primary disabled" aria-disabled="true" data-fid="nb-create"${tip('create-off', 'top')}>Создать</button>`;
     return dlgShell('Новая книга', body, `<button class="btn" data-act="dlg-cancel" data-fid="dlg-cancel2">Отмена</button>${create}`);
+  }
+
+  // Сохранить раскладку (§32.2): поле «Название», «Название занято» и прочие отказы показываются под полем, окно не закрывается.
+  function myLayoutHtml(d) {
+    const body = `<div class="field"><label for="my-name">Название</label><input class="inp${d.err ? ' err' : ''}" id="my-name" value="${esc(d.name)}" maxlength="${NAME_MAX}" autocomplete="off" data-myname data-fid="my-name" data-autofocus${d.err ? ' aria-invalid="true"' : ''} aria-describedby="my-hint"><span class="hint${d.err ? ' err' : ''}" id="my-hint" role="${d.err ? 'alert' : 'status'}">${esc(d.err ?? 'Сохранится форма сетки, без фото. До 24 знаков')}</span></div>`;
+    return dlgShell('Сохранить раскладку', body, '<button class="btn" data-act="dlg-cancel" data-fid="dlg-cancel2">Отмена</button><button class="btn primary" data-act="my-ok" data-fid="my-ok">Сохранить</button>');
+  }
+
+  // Запись коллекции: нет доступа к хранилищу — раскладки остаются в памяти страницы, человек об этом знает (§32.4).
+  function myCommit(list, okText, extra = {}) {
+    ui.my = list;
+    const wrote = writeLayouts(tourStorage, list);
+    ui.banner = wrote ? { kind: 'ok', text: okText, ...extra } : { kind: 'warn', text: 'Браузер не даёт сохранить раскладку. Она пока живёт только в этом окне', ...extra };
+  }
+  function mySave() {
+    const d = ui.dialog;
+    if (d?.kind !== 'mylayout') return;
+    const s = store.get();
+    const r = addLayout(ui.my, s.project.spreads[s.cur].grid, d.name, newLayoutId());
+    if (!r.ok) { d.err = r.message; ui.focusFid = 'my-name'; return render(); }
+    ui.dialog = null;
+    myCommit(r.list, `Раскладка «${r.item.name}» сохранена`);
+    render();
+  }
+  function myDelete(id) {
+    const r = removeLayout(ui.my, id);
+    if (!r.ok) return;
+    ui.myUndo = { item: r.item, index: r.index };
+    myCommit(r.list, `Раскладка «${r.item.name}» удалена`, { action: { act: 'my-restore', label: 'Вернуть' } });
+    render();
+  }
+  function myRestore() {
+    const u = ui.myUndo;
+    ui.myUndo = null;
+    if (!u) return;
+    const r = restoreLayout(ui.my, u.item, u.index);
+    if (!r.ok) return say('warn', r.message);
+    myCommit(r.list, `Раскладка «${u.item.name}» возвращена`);
+    render();
   }
 
   // Листалка (§19): снимок книги на момент открытия; книга закрыта, если на экране обложка, иначе раскрыта на текущем развороте.
@@ -685,11 +779,12 @@ async function boot() {
     const narrow = isNarrow();
     if (!narrow) ui.drawer = null;
     root.className = `app${narrow ? ' narrow' : ''}`;
+    paneApply();
     root.style.setProperty('--spread-ar', `${profile.spread.mm[0]}/${profile.spread.mm[1]}`);
     root.style.setProperty('--spread-k', String(spreadAspect(profile)));
     root.classList.toggle('first', ui.first);
     root.classList.toggle('previewing', !!ui.preview && !ui.first);
-    if (ui.preview && !ui.first) morph(root, previewHtml(cx) + dialogHtml(cx)); else morph(root, ui.first ? firstTopbar() + bannerHtml() + firstHtml() + dialogHtml(cx) : topbar(cx) + bannerHtml() + (narrow ? '' : railHtml(cx)) + mainHtml(cx) + filmHtml(cx) + (narrow ? miniTabsHtml(cx) + drawerHtml(cx) : rightPanelHtml(cx)) + dialogHtml(cx));
+    if (ui.preview && !ui.first) morph(root, previewHtml(cx) + dialogHtml(cx)); else morph(root, ui.first ? firstTopbar() + bannerHtml() + firstHtml() + dialogHtml(cx) : topbar(cx) + bannerHtml() + (narrow ? '' : railHtml(cx) + paneEdgesHtml()) + mainHtml(cx) + filmHtml(cx) + (narrow ? miniTabsHtml(cx) + drawerHtml(cx) : rightPanelHtml(cx)) + dialogHtml(cx));
     const q = (sel) => root.querySelector(sel);
     if (q('.photos')) q('.photos').scrollTop = keep.rail;
     if (q('.rail .pbody')) q('.rail .pbody').scrollTop = keep.lbody;
@@ -704,6 +799,7 @@ async function boot() {
     root.classList.toggle('has-dialog', !!ui.dialog);
     revealCurrent();
     paint();
+    panePlace();
     loadPreviews();
     tour.place();
   }
@@ -815,7 +911,21 @@ async function boot() {
     ui.banner = miss
       ? { kind: 'warn', text: `${note}. Не найдено ${miss} фото`, action: { act: 'add-photos', label: 'Указать папку' } }
       : { kind: r.readOnly ? 'info' : 'ok', text: note };
+    if (!r.readOnly && profileDrift(store.get().project, profile)) askProfile();
     render();
+  }
+
+  // Правила Фабрики обновились после создания книги (§36): «Оставить как было» ничего не меняет (спросим при следующем открытии).
+  function askProfile() {
+    ui.dialog = { kind: 'confirm', title: 'Размеры отличаются от правил Фабрики', yes: 'Пересчитать', no: 'Оставить как было',
+      text: 'Размеры в книге отличаются от текущих правил Фабрики. Оставить как было или пересчитать по новым правилам?',
+      hint: 'Пересчёт меняет корешок, обложку и зоны. Отменить его можно одним шагом.',
+      run: () => {
+        const r = applyProfileUpdate(store.get().project, profile);
+        if (!apply(r)) return;
+        ui.banner = { kind: 'info', text: r.spineFrom === r.spineTo ? 'Пересчитано по новым правилам' : `Пересчитано: корешок ${r.spineTo} мм (был ${r.spineFrom})`, undo: true };
+        render();
+      } };
   }
 
   function handleOpen(r) {
@@ -1003,7 +1113,8 @@ async function boot() {
     const step = key === 'marginMm' ? 1 : 0.5; // поля целые, зазоры с шагом 0,5 мм
     const sp = s.project.spreads[s.cur];
     const now = key === 'gutterMm' ? sp.gutterMm ?? sp.gapMm : sp[key];
-    apply(setSpacing(s.project, profile, s.cur, key, Math.round((now + d * step) * 2) / 2));
+    const to = Math.round((now + d * step) * 2) / 2;
+    apply(reachAll('spacing') ? setSpacingAll(s.project, profile, key, to) : setSpacing(s.project, profile, s.cur, key, to));
   }
 
   // Правка, меняющая число разворотов или прослойку: если корешок меняется — сначала диалог с цифрами (ЛОГИКА §4).
@@ -1205,10 +1316,67 @@ async function boot() {
     askSpine(r.plan, () => { store.commit(r.project); ui.banner = null; render(); });
   }
 
+  /* ---------- область «Все развороты» (§37) ---------- */
+  const reachAll = (key) => ui.reach[key] === 'all' && store.get().project.spreads.length > 0;
+  const photosBack = (k) => `${k} ${k % 10 === 1 && k % 100 !== 11 ? 'фото вернётся' : 'фото вернутся'} в ленту`;
+  // Правка сразу на всех разворотах: make(project) даёт результат. Если фото уходят в ленту, сначала окно; отказ — плашка с номерами.
+  function applyAllWith(make, title, what, lead, clearSel) {
+    const probe = make(store.get().project);
+    const go = (r) => { if (clearSel && r.ok) store.patch({ sel: null }); return apply(r, lead); };
+    if (!probe.ok || !probe.freed.length) return go(probe);
+    const n = store.get().project.spreads.length;
+    ui.dialog = { kind: 'confirm', title, yes: 'Применить ко всем', no: 'Отмена',
+      text: `${what} встанет на всех ${n} разворотах. ${photosBack(probe.freed.length)}. Отменить можно одним шагом.`,
+      run: () => { go(make(store.get().project)); } };
+    render();
+  }
+
+  // Режим сетки на всех разворотах: если ячейки лежат через сгиб, сначала окно с общим числом.
+  function changeGridModeAll(mode) {
+    const sps = store.get().project.spreads;
+    if (sps.every((x) => x.gridMode === mode)) return render();
+    let cells = 0, on = 0;
+    if (mode === 'pages') for (const x of sps) { const k = x.gridMode === 'pages' ? 0 : crossingCells(x.grid).length; cells += k; if (k) on++; }
+    const run = () => {
+      const r = setGridModeAll(store.get().project, profile, mode);
+      if (!apply(r)) return;
+      ui.banner = { kind: 'info', text: r.divided ? `Разделено по сгибу: ${r.divided}` : 'Режим сетки изменён на всех разворотах', undo: true };
+      render();
+    };
+    if (!cells) return run();
+    ui.dialog = { kind: 'confirm', title: 'Разделить ячейки по сгибу?', yes: 'Разделить', no: 'Отмена', run,
+      text: `${cells} ${plural(cells, 'ячейка', 'ячейки', 'ячеек')} на ${on} ${plural(on, 'развороте', 'разворотах', 'разворотах')} ${cells === 1 ? 'пересекает' : 'пересекают'} сгиб. Разделить ${cells === 1 ? 'её' : 'их'} по сгибу? Фото останется в левой половине, правая станет пустой.` };
+    render();
+  }
+
+  // Режим сетки разворота (§36): если на сгибе лежат фото, сначала спрашиваем.
+  function changeGridMode(mode) {
+    const s = store.get();
+    if (s.cur === COVER) return;
+    if (reachAll('layout')) return changeGridModeAll(mode);
+    const sp = s.project.spreads[s.cur];
+    if (!sp || sp.gridMode === mode) return render();
+    const at = s.cur;
+    const n = mode === 'pages' ? crossingCells(sp.grid).length : 0;
+    const run = () => {
+      const r = setGridMode(store.get().project, profile, at, mode);
+      if (!apply(r)) return;
+      ui.banner = { kind: 'info', text: r.divided ? `Разделено по сгибу: ${r.divided}` : 'Режим сетки изменён', undo: true };
+      render();
+    };
+    if (!n) return run();
+    ui.dialog = { kind: 'confirm', title: 'Разделить ячейки по сгибу?', yes: 'Разделить', no: 'Отмена', run,
+      text: `${n} ${plural(n, 'ячейка пересекает', 'ячейки пересекают', 'ячеек пересекают')} сгиб. Разделить ${n === 1 ? 'её' : 'их'} по сгибу? Фото останется в левой половине, правая станет пустой.` };
+    render();
+  }
+
   // Любое число строк и столбцов: на странице, на развороте или внутри выбранной ячейки.
   function applyGrid(target, rows, cols, key) {
     const s = store.get();
     if (key === 'cell') ui.cgp = { rows, cols }; else ui.gp = { rows, cols };
+    if (key !== 'cell' && reachAll('layout')) {
+      return void applyAllWith((p) => fillGridAll(p, profile, rows, cols), 'Сетка на всех разворотах', `Сетка ${rows} × ${cols}`, 'Сетка изменена, ', true);
+    }
     const r = fillGrid(s.project, profile, s.cur, target, rows, cols);
     if (!r.ok) return say('warn', r.message ?? 'Так сделать нельзя');
     store.patch({ sel: null });
@@ -1311,7 +1479,7 @@ async function boot() {
     const s = store.get();
     const k = el.dataset.color;
     if (k === 'text') return patchText({ color: el.value }, live);
-    const r = k === 'cover-bg' ? setCoverBg(s.project, el.value) : k === 'cover-plate' ? setCoverPlate(s.project, el.value) : setSpreadBg(s.project, s.cur, el.value);
+    const r = k === 'cover-bg' ? setCoverBg(s.project, el.value) : k === 'cover-plate' ? setCoverPlate(s.project, el.value) : reachAll('bg') ? setBookBg(s.project, el.value) : setSpreadBg(s.project, s.cur, el.value);
     if (r.ok) { if (live) store.preview(r.project); else store.commit(r.project); render(); }
   }
 
@@ -1327,10 +1495,10 @@ async function boot() {
   }
 
   /* ---------- автосборка книги (ЛОГИКА §28) ---------- */
-  const abPlan = (d) => planBuild(store.get().project, profile, feed().list, { way: d.way, density: d.density });
+  const abPlan = (d) => planBuild(store.get().project, profile, feed().list, { way: d.way, density: d.density, byDay: d.byDay });
   function openAutobuild() {
     if (isNarrow() || persist.info().readOnly || !ui.photos.length) return;
-    ui.dialog = { kind: 'autobuild', way: 'empty', density: 'roomy' };   // выбор спрашивается каждый раз, прошлый не помним
+    ui.dialog = { kind: 'autobuild', way: 'empty', density: 'roomy', byDay: false };   // выбор спрашивается каждый раз, прошлый не помним
     ui.focusFid = 'ab-way-empty';
     render();
   }
@@ -1353,6 +1521,7 @@ async function boot() {
     if (pl.skipped) warns.push(['info', `Пропущено: ${pl.skipped} фото без размера`]);
     const body = field('Куда', seg('ab-way', d.way, [['empty', 'В пустые развороты'], ['all', 'Заново во всю книгу']], 'Куда', { stretch: true }), wayHint)
       + field('Плотность', seg('ab-dens', d.density, DENSITY_KEYS.map((k) => [k, DENSITY[k].label]), 'Плотность', { stretch: true }), `${range[0]}–${range[1]} фото на страницу. Порядок фото как в ленте.`)
+      + `<div class="field"><label class="check"><input type="checkbox" data-act="ab-day" data-fid="ab-day"${d.byDay ? ' checked' : ''}>Каждый день с новой страницы</label><p class="hint" style="margin:0">Фото разных дней съёмки не окажутся на одной странице. Страниц может понадобиться больше.</p></div>`
       + `<p class="hint" style="margin:0">${esc(calc)}</p>`
       + warns.map(([k, t]) => `<div class="banner ${k}">${ic(k === 'warn' ? 'warn' : 'info')}<span class="t">${esc(t)}</span></div>`).join('');
     const foot = `<button class="btn" data-act="dlg-cancel" data-fid="dlg-cancel2">Отмена</button><button class="btn primary" data-act="ab-run" data-fid="dlg-ok" data-primary${pl.canRun ? '' : ' aria-disabled="true"'}>Собрать</button>`;
@@ -1384,13 +1553,21 @@ async function boot() {
 
   /* ---------- события ---------- */
   root.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-act],[data-go],[data-preset],[data-step],[data-acc],[data-cell],[data-photo],[data-text]');
+    const t = e.target.closest('[data-act],[data-go],[data-preset],[data-my],[data-step],[data-acc],[data-cell],[data-photo],[data-text]');
     if (!t || t.getAttribute('aria-disabled') === 'true') return;
     if (t.dataset.act === 'dlg-cancel-bg' && e.target !== t) return;
     const s = store.get();
     const d = t.dataset;
     if (d.go != null) return go(Number(d.go));
+    if (d.preset && reachAll('layout')) return void applyAllWith((p) => chooseLayoutAll(p, profile, d.preset), 'Раскладка на всех разворотах', 'Раскладка', 'Раскладка изменена, ');
     if (d.preset) return apply(chooseLayout(s.project, profile, s.cur, d.preset), 'Раскладка изменена, ');
+    if (d.my) {
+      const x = ui.my.find((m) => m.id === d.my);
+      if (!x) return;
+      const shape = { rows: x.rows, cols: x.cols, cells: x.cells, spreadOnly: shapeSpreadOnly(x) };
+      if (reachAll('layout')) return void applyAllWith((p) => chooseMyLayoutAll(p, profile, shape), 'Раскладка на всех разворотах', 'Раскладка', 'Раскладка изменена, ');
+      return apply(chooseMyLayout(s.project, profile, s.cur, shape), 'Раскладка изменена, ');
+    }
     if (d.step) {
       const [k, v] = d.step.split(':');
       if (k === 'count') return changeCount(Number(v), s.cur >= 0 ? s.project.spreads.length - 1 : s.project.spreads.length - 1);
@@ -1481,6 +1658,7 @@ async function boot() {
       case 'pt-dismiss': print.dismissInterrupted(); return render();
       case 'ab-open': return openAutobuild();
       case 'ab-way': if (ui.dialog?.kind === 'autobuild') { ui.dialog.way = d.v; ui.focusFid = `ab-way-${d.v}`; } return render();
+      case 'ab-day': if (ui.dialog?.kind === 'autobuild') { ui.dialog.byDay = e.target.checked; ui.focusFid = 'ab-day'; } return render();
       case 'ab-dens': if (ui.dialog?.kind === 'autobuild') { ui.dialog.density = d.v; ui.focusFid = `ab-dens-${d.v}`; } return render();
       case 'ab-run': return void runAutobuild();
       case 'format-pick': {
@@ -1493,6 +1671,10 @@ async function boot() {
         ui.dialog = { kind: 'format', plan, run: () => changeFormat(d.v) };
         return render();
       }
+      case 'my-save': ui.dialog = { kind: 'mylayout', name: nextName(ui.my), err: null }; return render();
+      case 'my-ok': return mySave();
+      case 'my-del': return myDelete(d.id);
+      case 'my-restore': return myRestore();
       case 'dlg-ok': { const run = ui.dialog?.run; ui.dialog = null; run?.(); return render(); }
       case 'goto': return gotoItem(d);
       case 'add-spread': return changeCount(1);
@@ -1510,7 +1692,7 @@ async function boot() {
       case 'cover-contain': return void apply(editContent(s.project, 'cover', 'full', (c) => fitContent(c, 'contain')));
       case 'cover-adjust': if (isNarrow()) return say('info', 'Подгонять обложку удобнее на компьютере'); store.patch({ sel: 'full' }); ui.crop = true; return render();
       case 'cover-frame': { const p = structuredClone(s.project); p.cover.frame = e.target.checked; p.revision += 1; store.commit(p); return render(); }
-      case 'bg-all': { const bg = s.project.spreads[s.cur].bg ?? s.project.book.bg; return apply(setBookBg(s.project, bg)); }
+      case 'reach-layout': case 'reach-bg': case 'reach-spacing': ui.reach[d.act.slice(6)] = d.v; return render();
       case 'bg-reset': return apply(setSpreadBg(s.project, s.cur, null));
       case 'fit': return void editSelected((c) => fitContent(c, d.v));
       case 'rotate': return void editSelected(rotateContent);
@@ -1523,6 +1705,7 @@ async function boot() {
       case 'caption-blank': return addCaption('blank');
       case 'caption-date': return addCaption('date');
       case 'scope': ui.scope = d.v; return render();
+      case 'gmode': return changeGridMode(d.v);
       case 'gp': return applyGrid(ui.scope, Number(d.r), Number(d.c), d.key);
       case 'gp-apply': return d.key === 'cell' ? applyGrid({ cell: s.sel }, ui.cgp.rows, ui.cgp.cols, 'cell') : applyGrid(ui.scope, ui.gp.rows, ui.gp.cols, 'grid');
       case 'split-v': return applyGrid({ cell: s.sel }, 1, 2, 'cell');
@@ -1543,6 +1726,7 @@ async function boot() {
       case 'pick-text': store.patch({ sel: d.v }); return render();
       case 'font': return patchText({ font: d.v });
       case 'align': return patchText({ align: d.v });
+      case 'aware-cell': { if (!s.sel) return; return void apply(setAwareFold(s.project, s.cur, s.sel, e.target.checked)); }
       case 'aware': { const cx = context(); if (!cx.selText) return; return void apply(setAwareFold(s.project, s.cur, cx.selText.id, e.target.checked)); }
       default:
         if (d.act?.startsWith('pt-')) return void print.act(d.act, d, e);
@@ -1556,6 +1740,7 @@ async function boot() {
     if (el.matches('[data-pt-name]')) return void print.act('pt-name', { v: el.value }, e);
     if (el.matches('[data-share]') && ui.dialog?.kind === 'share') { ui.dialog.name = el.value; return; }
     if (el.matches('[data-nb]') && ui.dialog?.kind === 'new') { ui.dialog[el.dataset.nb] = el.value; return render(); }
+    if (el.matches('[data-myname]') && ui.dialog?.kind === 'mylayout') { ui.dialog.name = el.value; ui.dialog.err = null; return; }
     if (el.matches('[data-field]') && el.dataset.field !== 'title') setField(el, true);
   });
   root.addEventListener('change', (e) => {
@@ -1598,6 +1783,49 @@ async function boot() {
     const book = list.find((x) => x.file.name.toLowerCase().endsWith(FILE_EXT));
     if (book) return handleOpen(await persist.openFile(book.file));
     importList(list);
+  });
+
+  /* края блоков (§38.1): тянуть мышью или пальцем; стрелки 8 px, с Shift 32 px; Home и двойной щелчок — по умолчанию */
+  let paneDrag = null;
+  root.addEventListener('pointerdown', (e) => {
+    const ed = e.target.closest?.('.sizer');
+    if (!ed || e.button !== 0) return;
+    e.preventDefault();
+    const k = ed.dataset.edge;
+    paneDrag = { k, x: e.clientX, y: e.clientY, start: paneNow()[k], el: ed };
+    ed.classList.add('drag');
+    document.body.classList.add('resizing');
+    try { ed.setPointerCapture(e.pointerId); } catch { /* указатель исчез */ }
+  });
+  root.addEventListener('pointermove', (e) => {
+    if (!paneDrag) return;
+    const { k, start } = paneDrag;
+    paneSet(k, start + (k === 'film' ? paneDrag.y - e.clientY : k === 'props' ? paneDrag.x - e.clientX : e.clientX - paneDrag.x), false);
+  });
+  const paneEnd = () => {
+    if (!paneDrag) return;
+    paneDrag.el.classList.remove('drag');
+    document.body.classList.remove('resizing');
+    paneDrag = null;
+    pane.save(ls, paneSaved);
+  };
+  root.addEventListener('pointerup', paneEnd);
+  root.addEventListener('pointercancel', paneEnd);
+  root.addEventListener('lostpointercapture', paneEnd);
+  root.addEventListener('dblclick', (e) => { const ed = e.target.closest?.('.sizer'); if (ed) paneSet(ed.dataset.edge, pane.DEFAULTS[ed.dataset.edge], true); });
+  root.addEventListener('keydown', (e) => {
+    const ed = e.target.closest?.('.sizer');
+    if (!ed) return;
+    const k = ed.dataset.edge, step = e.shiftKey ? 32 : 8;
+    const grow = k === 'panel' ? 'ArrowRight' : k === 'props' ? 'ArrowLeft' : 'ArrowUp';
+    const less = k === 'panel' ? 'ArrowLeft' : k === 'props' ? 'ArrowRight' : 'ArrowDown';
+    const now = paneNow()[k];
+    if (e.key === grow) paneSet(k, now + step, true);
+    else if (e.key === less) paneSet(k, now - step, true);
+    else if (e.key === 'Home') paneSet(k, pane.DEFAULTS[k], true);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
   });
 
   /* режим «Кадр»: перетаскивание сдвигает кадр, колесо меняет масштаб */
@@ -1777,6 +2005,7 @@ async function boot() {
       ui.dialog.format = to; ui.dialog.layer = layerFor(resolve(to), ui.dialog.layer); ui.focusFid = `nb-format-${to}`;
       return render();
     }
+    if (e.key === 'Enter' && ui.dialog?.kind === 'mylayout' && e.target.matches('[data-myname]')) { e.preventDefault(); return void mySave(); }
     if (e.key === 'Enter' && ui.dialog?.kind === 'new' && e.target.matches('[data-nb]')) { e.preventDefault(); return void createBook(); }
     if (e.key === 'Tab' && ui.dialog) {
       const f = [...root.querySelectorAll('.dialog button:not([aria-disabled="true"]), .dialog [tabindex="0"]')];
@@ -1825,7 +2054,7 @@ async function boot() {
   });
 
   let raf = 0;
-  const again = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { root.classList.toggle('narrow', isNarrow()); paint(); }); };
+  const again = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { root.classList.toggle('narrow', isNarrow()); paneApply(); panePlace(); paint(); }); };
   window.addEventListener('resize', () => { render(); });
   new ResizeObserver(again).observe(root);
 

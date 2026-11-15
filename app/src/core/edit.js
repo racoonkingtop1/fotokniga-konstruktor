@@ -2,7 +2,7 @@
 // вместе со списком освобождённых фото. Сетку и её правила ведёт grid.js; здесь только привязка к развороту.
 
 import { workArea } from './profile.js';
-import { cellRects, applyPreset, setContent, movePhoto, validateGrid, findCell, fillRegion, mergeCells, moveBorder, removeCell, compact, regionOfCell, PAGE_REGIONS, MIN_CELL_MM } from './grid.js';
+import { cellRects, applyPreset, applyShape, setContent, movePhoto, validateGrid, findCell, fillRegion, mergeCells, moveBorder, removeCell, compact, regionOfCell, splitAtFold, PAGE_REGIONS, MIN_CELL_MM } from './grid.js';
 import { LIMITS, isHalfStep } from './project.js';
 import { normalizeText, textId } from './text.js';
 
@@ -28,6 +28,31 @@ function onSpread(project, index, fn, now) {
   return { ok: true, project: touch(p, now), freed: r.freed ?? [] };
 }
 
+// На все развороты сразу (§37): fn(sp, index) как в onSpread. Всё или ничего: если хоть один отказал, проект не меняется,
+// в ответе номера отказавших (bad, с единицы) и текст. post(p) — доп. правка книги (book.*) в той же ревизии.
+const listNums = (a) => (a.length <= 5 ? a.join(', ') : `${a.slice(0, 5).join(', ')} и ещё ${a.length - 5}`).replace(/, (\d+)$/, ' и $1');
+function onAll(project, fn, now, post) {
+  if (!project.spreads.length) return fail('empty', 'Нет разворотов');
+  const p = structuredClone(project);
+  const bad = [];
+  let first = null;
+  const freed = [];
+  p.spreads.forEach((sp, i) => {
+    const r = fn(sp, i);
+    if (!r.ok) { bad.push(i + 1); first ??= r; return; }
+    if (r.grid) sp.grid = r.grid;
+    freed.push(...(r.freed ?? []));
+  });
+  if (bad.length) {
+    const where = bad.length === 1 ? 'развороте' : 'разворотах';
+    const why = first.code ?? first.reason;
+    const tail = why === 'min' ? `на ${where} ${listNums(bad)} ячейки станут меньше 20 мм` : `на ${where} ${listNums(bad)}: ${first.message ?? 'так сделать нельзя'}`;
+    return { ...fail(why ?? 'all', `Не получилось: ${tail}. Ничего не изменено`), bad };
+  }
+  post?.(p);
+  return { ok: true, project: touch(p, now), freed };
+}
+
 // Поставить фото в ячейку. Фото, которое там было, возвращается в ленту (freed).
 export function placePhoto(project, index, cellId, photoId, now) {
   return onSpread(project, index, (sp) => setContent(sp.grid, cellId, { photo: photoId, fit: 'cover', rot: 0 }), now);
@@ -41,13 +66,28 @@ export function chooseLayout(project, profile, index, presetId, now) {
   return onSpread(project, index, (sp) => applyPreset(sp.grid, presetId, gridCtx(profile, sp)), now);
 }
 
+// Та же раскладка на всех разворотах (§37).
+export function chooseLayoutAll(project, profile, presetId, now) {
+  return onAll(project, (sp) => applyPreset(sp.grid, presetId, gridCtx(profile, sp)), now);
+}
+
+// Своя раскладка на всех разворотах (§37).
+export function chooseMyLayoutAll(project, profile, shape, now) {
+  return onAll(project, (sp) => applyShape(sp.grid, shape, gridCtx(profile, sp), { check: true }), now);
+}
+
+// Своя раскладка (§32): shape = { rows, cols, cells, spreadOnly }. Размер ячеек проверяется по полям и зазору разворота.
+export function chooseMyLayout(project, profile, index, shape, now) {
+  return onSpread(project, index, (sp) => applyShape(sp.grid, shape, gridCtx(profile, sp), { check: true }), now);
+}
+
 const KEYS = { marginMm: LIMITS.marginMm, gapMm: LIMITS.gapMm, gutterMm: LIMITS.gutterMm };
 const HALF_KEYS = new Set(['gapMm', 'gutterMm']);
 const fmtMm = (x) => String(x).replace('.', ',');
 
 // Поля или зазор разворота (мм). Поля целые, зазоры кратны 0,5. Вне диапазона, не кратно шагу
 // или так, что ячейка станет меньше 20 мм, — отказ без изменений.
-export function setSpacing(project, profile, index, key, value, now) {
+function spacingFn(profile, key, value) {
   const range = KEYS[key];
   if (!range) return fail('key', 'Нечего менять');
   if (!Number.isFinite(value) || value < range[0] || value > range[1]) {
@@ -56,13 +96,64 @@ export function setSpacing(project, profile, index, key, value, now) {
   if (HALF_KEYS.has(key) ? !isHalfStep(value) : !Number.isInteger(value)) {
     return fail('step', HALF_KEYS.has(key) ? 'Шаг 0,5 мм' : 'Поля меняются целыми миллиметрами');
   }
-  return onSpread(project, index, (sp) => {
+  return { ok: true, fn: (sp) => {
     sp[key] = value;
     const problems = validateGrid(sp.grid, gridCtx(profile, sp));
     const rects = cellRects(sp.grid, workArea(profile, sp.marginMm), sp.gapMm, sp.gutterMm ?? sp.gapMm);
     const tooSmall = rects.some((r) => r.w < MIN_CELL_MM - 1e-6 || r.h < MIN_CELL_MM - 1e-6);
     return problems.length || tooSmall ? fail('min', 'Ячейки получатся меньше 20 мм') : { ok: true };
-  }, now);
+  } };
+}
+
+export function setSpacing(project, profile, index, key, value, now) {
+  const c = spacingFn(profile, key, value);
+  return c.ok ? onSpread(project, index, c.fn, now) : c;
+}
+
+// Поля или зазор на всех разворотах и у книги (новые развороты наследуют). Отказ на любом развороте — ничего не меняется.
+export function setSpacingAll(project, profile, key, value, now) {
+  const c = spacingFn(profile, key, value);
+  return c.ok ? onAll(project, c.fn, now, (p) => { p.book[key] = value; }) : c;
+}
+
+// Режим сетки разворота (§36). «На весь разворот» → «по страницам» делит ячейки, пересекающие сгиб: фото остаётся слева.
+// divided — сколько ячеек поделено. Не поместилось (ячейки меньше 20 мм) — отказ без изменений.
+function modeFn(profile, mode, count) {
+  return (sp) => {
+    if (sp.gridMode === mode) return { ok: true };
+    let grid = null;
+    if (mode === 'pages') {
+      const s = splitAtFold(sp.grid, gridCtx(profile, sp));
+      if (!s.ok) return s;
+      grid = s.grid; count.divided += s.divided;
+    }
+    sp.gridMode = mode;
+    const g = grid ?? sp.grid;
+    const rects = cellRects(g, workArea(profile, sp.marginMm), sp.gapMm, sp.gutterMm ?? sp.gapMm);
+    const small = rects.some((x) => x.w < MIN_CELL_MM - 1e-6 || x.h < MIN_CELL_MM - 1e-6);
+    if (validateGrid(g, gridCtx(profile, sp)).length || small) return fail('min', 'Ячейки получатся меньше 20 мм');
+    return { ok: true, grid };
+  };
+}
+
+export function setGridMode(project, profile, index, mode, now) {
+  if (mode !== 'pages' && mode !== 'spread') return fail('mode', 'Нет такого режима');
+  const sp0 = project.spreads[index];
+  if (!sp0) return fail('range', 'Нет такого разворота');
+  if (sp0.gridMode === mode) return { ok: true, project, freed: [], divided: 0, same: true };
+  const count = { divided: 0 };
+  const r = onSpread(project, index, modeFn(profile, mode, count), now);
+  return r.ok ? { ...r, divided: count.divided } : r;
+}
+
+// Режим сетки на всех разворотах (§37); divided — сколько ячеек поделено по сгибу всего.
+export function setGridModeAll(project, profile, mode, now) {
+  if (mode !== 'pages' && mode !== 'spread') return fail('mode', 'Нет такого режима');
+  if (!project.spreads.length) return fail('empty', 'Нет разворотов');
+  if (project.spreads.every((sp) => sp.gridMode === mode)) return { ok: true, project, freed: [], divided: 0, same: true };
+  const count = { divided: 0 };
+  const r = onAll(project, modeFn(profile, mode, count), now, (p) => { p.book.gridMode = mode; });
+  return r.ok ? { ...r, divided: count.divided } : r;
 }
 
 // Сколько раз каждое фото стоит в книге (развороты и обложка): Map(id → число).
@@ -215,8 +306,8 @@ export function movePhotoAt(project, index, fromId, toId, now) {
 
 // ---------- любая сетка ----------
 // target: 'all' | 'left' | 'right' | { cell: id }. В режиме «по страницам» 'all' означает «на каждой странице».
-export function fillGrid(project, profile, index, target, rows, cols, now) {
-  return onSpread(project, index, (sp) => {
+function fillFn(profile, target, rows, cols) {
+  return (sp) => {
     const ctx = gridCtx(profile, sp);
     let regions;
     if (target?.cell) {
@@ -236,7 +327,16 @@ export function fillGrid(project, profile, index, target, rows, cols, now) {
     }
     if (validateGrid(g, ctx).length) return fail('min', 'Ячейки получатся меньше 20 мм');
     return { ok: true, grid: g, freed };
-  }, now);
+  };
+}
+
+export function fillGrid(project, profile, index, target, rows, cols, now) {
+  return onSpread(project, index, fillFn(profile, target, rows, cols), now);
+}
+
+// Та же сетка на всех разворотах (§37): в режиме «по страницам» на каждой странице каждого разворота.
+export function fillGridAll(project, profile, rows, cols, now) {
+  return onAll(project, fillFn(profile, 'all', rows, cols), now);
 }
 
 // Объединить ячейки (соседние, вместе образуют прямоугольник).

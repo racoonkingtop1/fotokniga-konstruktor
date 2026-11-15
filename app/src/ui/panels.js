@@ -8,6 +8,7 @@ import { LIMITS as TXT } from '../core/text.js';
 import { FONT_PAIRS } from '../core/edit.js';
 import { formatShot } from '../core/exif.js';
 import { spreadRange } from '../core/profile.js';
+import { spreadOnly as shapeSpreadOnly, LAYOUTS_MAX } from '../core/layouts.js';
 import { coverZones, coverSize } from '../core/profile.js';
 import { esc, ic, tip, help, lblh, seg, stepper, numRu, acc, banner, plural } from './html.js';
 import { metaLine, LIMITS as SNAP } from '../core/snapshots.js';
@@ -21,15 +22,34 @@ export function presetOf(grid) {
     && p.cells.every(([r, c, rs, cs], i) => grid.cells[i].r === r && grid.cells[i].c === c && grid.cells[i].rs === rs && grid.cells[i].cs === cs))?.id;
 }
 
-export function layoutCards(sp) {
-  const L = sp.gridMode === 'pages' ? PRESETS.filter((p) => !p.spreadOnly) : PRESETS;
+const previewBoxes = (p) => {
+  const cs = cum(p.cols); const rs = cum(p.rows);
+  return p.cells.map(([r, c, rr, cc], i) => `<i style="left:${cs[c] * 100}%;top:${rs[r] * 100}%;width:${(cs[c + cc] - cs[c]) * 100}%;height:${(rs[r + rr] - rs[r]) * 100}%;background:var(--ph-${(i % 8) + 1})"></i>`).join('');
+};
+
+// Совпала ли сетка со своей раскладкой (по форме, как presetOf для готовых).
+export function myOf(grid, my) {
+  const same = (a, b) => a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) < 1e-9);
+  const cells = [...grid.cells].sort((a, b) => a.r - b.r || a.c - b.c);
+  return my.find((p) => same(p.rows, grid.rows) && same(p.cols, grid.cols) && p.cells.length === cells.length
+    && p.cells.every(([r, c, rs, cs], i) => cells[i].r === r && cells[i].c === c && cells[i].rs === rs && cells[i].cs === cs))?.id;
+}
+
+// my — свои раскладки (§32); ro — режим «только чтение»: свои видны, но отключены.
+export function layoutCards(sp, my = [], ro = false) {
+  const pages = sp.gridMode === 'pages';
+  const L = pages ? PRESETS.filter((p) => !p.spreadOnly) : PRESETS;
   const cur = presetOf(sp.grid);
-  const html = `<div class="cards">${L.map((p) => {
-    const cs = cum(p.cols); const rs = cum(p.rows);
-    const boxes = p.cells.map(([r, c, rr, cc], i) => `<i style="left:${cs[c] * 100}%;top:${rs[r] * 100}%;width:${(cs[c + cc] - cs[c]) * 100}%;height:${(rs[r + rr] - rs[r]) * 100}%;background:var(--ph-${(i % 8) + 1})"></i>`).join('');
-    return `<button class="card" data-preset="${p.id}" data-fid="pr-${p.id}" aria-pressed="${p.id === cur}"><span class="pv">${boxes}</span><span class="t">${p.title}</span></button>`;
-  }).join('')}</div>`;
-  return { html, cur };
+  const curMy = cur ? undefined : myOf(sp.grid, my);
+  const cards = `<div class="cards">${L.map((p) => `<button class="card" data-preset="${p.id}" data-fid="pr-${p.id}" aria-pressed="${p.id === cur}"><span class="pv">${previewBoxes(p)}</span><span class="t">${p.title}</span></button>`).join('')}</div>`;
+  const mine = my.length ? `<div class="cards">${my.map((p) => {
+    const wide = shapeSpreadOnly(p);
+    const off = ro || (pages && wide);
+    const why = ro ? 'Режим «только чтение»' : pages && wide ? 'Только в режиме «на весь разворот»' : '';
+    return `<span class="card-wrap"><button class="card" data-my="${esc(p.id)}" data-fid="my-${esc(p.id)}" aria-pressed="${p.id === curMy}"${off ? ' aria-disabled="true"' : ''}${why ? ` title="${esc(why)}"` : ''}><span class="pv">${previewBoxes(p)}</span><span class="t">${esc(p.name)}</span>${wide ? '<small class="hint">весь разворот</small>' : ''}</button><button class="card-x" data-act="my-del" data-id="${esc(p.id)}" data-fid="mydel-${esc(p.id)}" aria-label="Удалить раскладку «${esc(p.name)}»"${ro ? ' aria-disabled="true"' : ''}${tip('my-del')}>${ic('close')}</button></span>`;
+  }).join('')}</div>` : '';
+  const html = `${cards}${my.length ? `<span class="lbl">Мои раскладки · ${my.length} из ${LAYOUTS_MAX}</span>` : ''}${mine}`;
+  return { html, cur: cur ?? curMy, curMy, curName: cur ? PRESETS.find((p) => p.id === cur)?.title : my.find((p) => p.id === curMy)?.name };
 }
 
 const colorField = (key, label, value, { k = '' } = {}) =>
@@ -82,12 +102,26 @@ const picker = (key, rows, cols) =>
     return `<button class="gp" data-act="gp" data-key="${key}" data-r="${r}" data-c="${c}" data-fid="gp-${key}-${r}-${c}" tabindex="-1" aria-label="${r} ${plural(r, 'строка', 'строки', 'строк')}, ${c} ${plural(c, 'столбец', 'столбца', 'столбцов')}"></button>`;
   }).join('')}</div><div class="gp-label" data-def="${rows} × ${cols}">${rows} × ${cols}</div></div>`;
 
+// Область правки в меню (§37): «Все развороты / Этот разворот», одна строка на меню (key: layout | bg | spacing).
+// Неактивна в режиме «только чтение» и когда разворотов нет; на узком экране поля и зазоры не правятся, строки там нет.
+function reachRow(cx, key) {
+  if (key === 'spacing' && cx.narrow) return '';
+  const n = cx.project.spreads.length;
+  const off = !n || !!cx.snaps?.ro;
+  const sel = n && cx.ui.reach[key] === 'all' ? 'all' : 'this';
+  const hint = sel === 'all' ? `<span class="hint">${n === 1 ? 'Изменения коснутся 1 разворота' : `Изменения коснутся всех ${n} разворотов`}</span>` : '';
+  return `${seg(`reach-${key}`, sel, [['all', 'Все развороты', 'scope-all', off], ['this', 'Этот разворот', 'scope-this', off]], 'К чему применять изменения', { stretch: true })}${hint}`;
+}
+
 function gridBody(cx) {
   const { ui, project, s } = cx;
   const sp = project.spreads[s.cur];
   const pages = sp.gridMode === 'pages';
-  const scope = seg('scope', ui.scope, [['all', pages ? 'Обе страницы' : 'Весь разворот'], ['left', 'Левая'], ['right', 'Правая']], 'Где менять сетку', { stretch: true });
-  return `<div class="field"><span class="lblh"><span class="lbl">Где</span>${help('grid-scope')}</span>${scope}</div>
+  const wide = ui.reach.layout === 'all' && project.spreads.length > 0;
+  const scope = seg('scope', wide ? 'all' : ui.scope, [['all', pages ? 'Обе страницы' : 'Весь разворот'], ['left', 'Левая', null, wide], ['right', 'Правая', null, wide]], 'Где менять сетку', { stretch: true });
+  const mode = seg('gmode', sp.gridMode, [['pages', 'По страницам', 'grid'], ['spread', 'На весь разворот', 'grid']], 'Режим сетки', { stretch: true });
+  return `<div class="field"><span class="lbl">Режим</span>${mode}</div>
+    <div class="field"><span class="lblh"><span class="lbl">Где</span>${help('grid-scope')}</span>${scope}</div>
     ${picker('grid', ui.gp.rows, ui.gp.cols)}
     <div class="row sb"><span class="lbl">Строк</span>${stepper('gprows', ui.gp.rows, 'Строк', { min: 1, max: 10 })}</div>
     <div class="row sb"><span class="lbl">Столбцов</span>${stepper('gpcols', ui.gp.cols, 'Столбцов', { min: 1, max: 15 })}</div>
@@ -112,19 +146,22 @@ function layoutBody(cx) {
   const { s, ui, project, isCover } = cx;
   if (isCover) return noCover('layout', 'У обложки раскладки нет. Шаблон — во вкладке «Книга»');
   const sp = project.spreads[s.cur];
-  const { html: cards, cur } = layoutCards(sp);
-  return `${acc(ui.open, 'layout', 'Раскладка', PRESETS.find((p) => p.id === cur)?.title ?? 'Своя', cards)}${acc(ui.open, 'grid', 'Сетка', `${sp.grid.rows.length} × ${sp.grid.cols.length} дорожек`, gridBody(cx), 'grid')}`;
+  const ro = !!cx.snaps?.ro;
+  const { html: cards, curName } = layoutCards(sp, cx.my ?? [], ro);
+  const save = `<button class="btn" data-act="my-save" data-fid="my-save"${ro ? ' aria-disabled="true"' : ''}${tip('my-save')}>${ic('plus')}Сохранить эту раскладку</button>`;
+  return `${reachRow(cx, 'layout')}${acc(ui.open, 'layout', 'Раскладка', curName ?? 'Своя', cards + save)}${acc(ui.open, 'grid', 'Сетка', `${sp.grid.rows.length} × ${sp.grid.cols.length} дорожек`, gridBody(cx), 'grid')}`;
 }
 
-// Вкладка «Фон» (слева): цвет страницы разворота, «Применить ко всем», «Сбросить к общему».
+// Вкладка «Фон» (слева): область (§37), цвет страницы разворота, «Сбросить к общему».
 function bgBody(cx) {
   const { s, ui, project, isCover } = cx;
   if (isCover) return noCover('bg', 'Цвет обложки — во вкладке «Книга»');
   const sp = project.spreads[s.cur];
-  const own = sp.bg != null;
-  const color = sp.bg ?? project.book.bg;
-  const bg = `${colorField('spread-bg', 'Цвет', color)}<div class="row"><button class="btn sm" data-act="bg-all" data-fid="bg-all"${tip('bg-all')}>Применить ко всем</button>${own ? '<button class="btn sm" data-act="bg-reset" data-fid="bg-reset">Сбросить к общему</button>' : ''}</div>`;
-  return acc(ui.open, 'bg', 'Фон', own ? 'Свой фон' : 'Общий', bg);
+  const all = ui.reach.bg === 'all' && project.spreads.length > 0;
+  const own = sp.bg != null && !all;
+  const color = all ? project.book.bg : sp.bg ?? project.book.bg;
+  const bg = `${colorField('spread-bg', 'Цвет', color)}${own ? '<div class="row"><button class="btn sm" data-act="bg-reset" data-fid="bg-reset">Сбросить к общему</button></div>' : ''}`;
+  return `${reachRow(cx, 'bg')}${acc(ui.open, 'bg', 'Фон', own ? 'Свой фон' : 'Общий', bg)}`;
 }
 
 // Справа, когда ничего не выбрано: «Поля и зазор» разворота и «Проверка печати» (тот же список, что за значком ⚠ в шапке).
@@ -134,7 +171,7 @@ function spreadBody(cx) {
   const gutterOn = hasFoldEdge(sp.grid);
   const gutter = sp.gutterMm ?? sp.gapMm;
   const spacing = `<div class="row sb">${lblh('Внешние поля, мм', 'margin')}${stepper('marginMm', sp.marginMm, 'Внешние поля, мм', { max: LIMITS.marginMm[1] })}</div><div class="row sb">${lblh('Между фото, мм', 'gap')}${stepper('gapMm', sp.gapMm, 'Между фото, мм', { max: LIMITS.gapMm[1] })}</div><div class="row sb">${lblh('У сгиба, мм', gutterOn ? 'gutter' : 'gutter-off')}${stepper('gutterMm', gutter, 'У сгиба, мм', { max: LIMITS.gutterMm[1], off: !gutterOn })}</div>${gutterOn ? '' : '<span class="hint">Фото идёт через сгиб</span>'}`;
-  return `${acc(ui.open, 'spacing', 'Поля и зазор', `Поля ${numRu(sp.marginMm)} · зазор ${numRu(sp.gapMm)} · у сгиба ${numRu(gutter)} мм`, spacing)}${checksAcc(cx)}`;
+  return `${reachRow(cx, 'spacing')}${acc(ui.open, 'spacing', 'Поля и зазор', `Поля ${numRu(sp.marginMm)} · зазор ${numRu(sp.gapMm)} · у сгиба ${numRu(gutter)} мм`, spacing)}${checksAcc(cx)}`;
 }
 
 function checksAcc(cx) {
@@ -153,7 +190,7 @@ function captionAcc(cx, cell, m) {
   const loaded = cx.loaded(cell.photo);
   const ro = !!cx.snaps?.ro;
   const why = !loaded ? 'Фото ещё не загружено' : !date ? 'В снимке нет даты съёмки. Подпись с датой недоступна' : '';
-  const body = `<button class="btn" data-act="caption-date" data-fid="caption-date"${why || ro ? ' disabled' : ''}${tip('caption-date')}>${ic('text')}${date && loaded ? `С датой съёмки · ${date}` : 'С датой съёмки'}</button>${why ? `<span class="hint">${why}</span>` : ''}<button class="btn" data-act="caption-blank" data-fid="caption-blank"${ro ? ' disabled' : ''}${tip('caption-blank')}>${ic('text')}Пустая подпись</button>`;
+  const body = `<span class="hint">Выберите текст, который появится под фото. Потом его можно переписать.</span><button class="btn choice" data-act="caption-date" data-fid="caption-date"${why || ro ? ' disabled' : ''}${tip('caption-date')}><span class="t">${date && loaded ? date : 'Дата съёмки'}</span></button>${why ? `<span class="hint">${why}</span>` : ''}<button class="btn choice" data-act="caption-blank" data-fid="caption-blank"${ro ? ' disabled' : ''}${tip('caption-blank')}><span class="t">Подпись</span></button>`;
   return acc(cx.ui.open, 'caption', 'Подпись', why ? (loaded ? 'даты нет' : 'нет файла') : 'дата съёмки', body);
 }
 
@@ -175,6 +212,7 @@ function photoBody(cx) {
   return `<div class="field"><span class="lbl">Фото</span><b style="overflow-wrap:anywhere">${esc(m?.name ?? '')}</b><span class="hint">${m ? `${m.w}×${m.h} px · ` : ''}${where}</span></div>
     <div class="banner ${QCLS[cell.quality]}">${ic(cell.quality === 'good' ? 'check' : 'warn')}<span class="t">Качество: ${Math.round(cell.dpi)} dpi · ${QNAME[cell.quality]}</span>${help('quality')}</div>
     ${acc(ui.open, 'frame', 'Кадр', `Масштаб ${zoom}%`, kadr)}
+    ${cx.foldCell ? `<label class="check"${tip('photo-aware')}><input type="checkbox" data-act="aware-cell" data-fid="aware-cell"${cx.foldCell.aware ? ' checked' : ''}>Осознанно на сгибе</label>` : ''}
     <button class="btn" data-act="swap" data-fid="p-swap"${tip('swap')}>${ic('swap')}Заменить фото</button>
     <button class="btn danger" data-act="clear" data-fid="p-clear"${tip('clear')}>${ic('trash')}Убрать из ячейки</button>
     ${captionAcc(cx, cell, m)}
