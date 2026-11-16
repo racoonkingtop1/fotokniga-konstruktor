@@ -1,6 +1,6 @@
 // Общая тестовая страница редактора для трёх вариантов. Данные и разметка одни и те же, различается только оформление (a.css, b.css, c.css).
 const V = document.documentElement.dataset.v;
-const PH = (n) => `../app/demo/zarajsk/photos/${String(n).padStart(2, '0')}.jpg`;
+const PH = (n) => `../app/demo/zarajsk-hq/photos/${String(n).padStart(2, '0')}.jpg`;
 const P = {
   photo: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-9 9"/>',
   layout: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 10h18M10 10v11"/>',
@@ -49,7 +49,7 @@ let cur = 3;
 let selIdx = 1;
 
 const els = (s) => {
-  if (s.cover) return `<div class="el" style="inset:0;background-image:url(../app/demo/zarajsk/photos/cover.jpg)"></div>`;
+  if (s.cover) return `<div class="el" style="inset:0;background-image:url(../app/demo/zarajsk-hq/photos/cover.jpg)"></div>`;
   let pi = 0;
   return LAY[s.l].map((r) => {
     if (r === 'T') return `<div class="el txt" style="left:54%;top:53%;width:42%;height:14%"><b>${s.txt[0]}</b><span>${s.txt[1]}</span></div>`;

@@ -371,7 +371,7 @@ async function boot() {
     ${isNarrow() ? '' : `<span class="savestate" role="status" tabindex="0"${tip(SAVE_TIP[persist.status().id])}>${esc(persist.status().text)}</span>`}
     <span class="sp"></span>
     ${btn('undo', 'undo', { id: 'undo', off: !store.canUndo() })}${btn('redo', 'redo', { id: 'redo', off: !store.canRedo() })}${chk}
-    ${isNarrow() ? '' : `${btn('flip', 'flip', { id: 'flip' })}${btn('link', 'copy-link', { id: 'copy-link' })}${btn('share', 'share', { id: 'share' })}${btn('keys', 'keys', { id: 'keys-open' })}${btn('settings', 'settings', { id: 'settings-open', off: settingsBusy() })}<button class="btn icon ghost" data-act="tour-start" data-fid="tour-start" data-tour="help" aria-label="${esc(TP.tour[0])}"${tourBusy() || tour.active() ? ' aria-disabled="true"' : ''}${tip('tour')}>${ic('q')}</button>`}
+    ${isNarrow() ? '' : `${btn('flip', 'flip', { id: 'flip', tour: 'flip' })}${btn('link', 'copy-link', { id: 'copy-link' })}${btn('share', 'share', { id: 'share', tour: 'share' })}${btn('keys', 'keys', { id: 'keys-open', tour: 'keys' })}${btn('settings', 'settings', { id: 'settings-open', off: settingsBusy(), tour: 'settings' })}<button class="btn icon ghost" data-act="tour-start" data-fid="tour-start" data-tour="help" aria-label="${esc(TP.tour[0])}"${tourBusy() || tour.active() ? ' aria-disabled="true"' : ''}${tip('tour')}>${ic('q')}</button>`}
     ${isNarrow() ? btn('save', 'save-file', { id: 'save-file' }) : `<button class="btn" data-act="save-file" data-fid="save-file" data-tour="save"${tip('save-file')}>${ic('save')}Сохранить</button><button class="btn primary" data-act="print" data-fid="print" data-tour="print"${tip('save-print')}>${ic('download')}Для печати</button>`}</header>`;
   }
 
@@ -407,7 +407,7 @@ async function boot() {
     }
     const g = photoGrid(used);
     const ro = persist.info().readOnly;
-    const auto = isNarrow() ? '' : `<div style="padding:0 var(--s3) var(--s2)"><button class="btn" style="width:100%" data-act="ab-open" data-fid="ab-open"${ro ? ' aria-disabled="true" data-tip="Книга открыта только для чтения" data-tip-pos="top"' : tip('auto-build', 'top')}>${ic('layout')}Собрать автоматически</button></div>`;
+    const auto = isNarrow() ? '' : `<div style="padding:0 var(--s3) var(--s2)"><button class="btn" style="width:100%" data-act="ab-open" data-fid="ab-open" data-tour="auto"${ro ? ' aria-disabled="true" data-tip="Книга открыта только для чтения" data-tip-pos="top"' : tip('auto-build', 'top')}>${ic('layout')}Собрать автоматически</button></div>`;
     return `<aside class="rail" aria-label="Фото">${head}<div class="hint" style="padding:0 var(--s3) var(--s2)">${ui.photos.length - g.free} из ${ui.photos.length} использовано${g.note ? `<br>${g.note}` : ''}</div>${auto}
     ${g.chips}<div class="photos">${g.items}</div></aside>`;
   }
@@ -678,7 +678,7 @@ async function boot() {
     const cantDel = n - 1 < min;
     const label = cx.isCover ? 'Обложка' : `Разворот ${s.cur + 1} из ${n}`;
     const prog = cx.isCover ? 0 : ((s.cur + 1) / n) * 100;
-    const del = btn('eye', 'preview', { id: 'preview' }) + (cx.isCover ? '' : btn('copy', 'dup', { id: 'dup' }) + btn('trash', cantDel ? 'del-min' : 'del-spread', { cls: 'danger', id: 'del-spread', off: cantDel }));
+    const del = btn('eye', 'preview', { id: 'preview' }) + (cx.isCover ? '' : btn('copy', 'dup', { id: 'dup', tour: 'dup' }) + btn('trash', cantDel ? 'del-min' : 'del-spread', { cls: 'danger', id: 'del-spread', off: cantDel }));
     const c1 = s.cur + 1;
     const head = cx.isCover ? `<div class="sheadbar"><b>Обложка</b><small>корешок ${cx.project.cover.spineMm} мм</small></div>` : `<div class="sheadbar"><b>Разворот ${c1}</b><small>из ${n} · страницы ${c1 * 2 - 1}–${c1 * 2}</small></div>`;
     const arrows = `<button class="arrow l" data-act="prev" data-fid="prev" aria-label="${esc(TP.prev[0])}"${s.cur === COVER ? ' aria-disabled="true"' : ''}${tip('prev', 'right')}>${ic('back')}</button><button class="arrow r" data-act="next" data-fid="next" aria-label="${esc(TP.next[0])}"${s.cur === n - 1 ? ' aria-disabled="true"' : ''}${tip('next', 'left')}>${ic('forward')}</button>`;

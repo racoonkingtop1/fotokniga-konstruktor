@@ -13,8 +13,8 @@ export const tip = (k, pos = '') => {
 export const tipText = (k) => TP[k][0];
 
 // Кнопка-значок. id — и действие (data-act), и ключ узла; off — недоступна (aria-disabled).
-export const btn = (n, k, { cls = '', pos = '', id = '', off = false } = {}) =>
-  `<button class="btn icon ghost ${cls}" data-fid="${id || k}"${id ? ` data-act="${id}"` : ''} aria-label="${esc(TP[k][0])}"${off ? ' aria-disabled="true"' : ''}${tip(k, pos)}>${ic(n)}</button>`;
+export const btn = (n, k, { cls = '', pos = '', id = '', off = false, tour = '' } = {}) =>
+  `<button class="btn icon ghost ${cls}"${tour ? ` data-tour="${tour}"` : ''} data-fid="${id || k}"${id ? ` data-act="${id}"` : ''} aria-label="${esc(TP[k][0])}"${off ? ' aria-disabled="true"' : ''}${tip(k, pos)}>${ic(n)}</button>`;
 export const help = (k) => `<button class="tipicon" aria-label="${esc(TP[k][0])}"${tip(k)}>${ic('q')}</button>`;
 export const lblh = (text, k) => `<span class="lblh"><span class="lbl">${text}</span>${help(k)}</span>`;
 

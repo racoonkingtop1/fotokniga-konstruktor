@@ -1,5 +1,5 @@
-// Сборка пакета книги «Осенний Зарайск» из готовых картинок zarajsk/photos (cover.jpg, 01…34.jpg).
-// Запуск из папки app: node demo/build_zarajsk.mjs  → zarajsk/zarajsk.fotokniga.json и zarajsk/пакет.json (ЛОГИКА §20)
+// Сборка пакета видео-книги «Осенний Зарайск» из картинок zarajsk-video/photos и _dims.json.
+// Запуск из папки app: node demo/build_zarajsk_video.mjs (ЛОГИКА §20)
 import { readFileSync, writeFileSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +14,7 @@ import { buildManifest, MANIFEST } from '../src/core/package.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dir = join(here, 'zarajsk-video');
-const src = join(here, 'zarajsk');
+const src = dir;
 const pdir = join(src, 'photos');
 const FOLDER = 'zarajsk';   // как называется папка с фото: «Указать папку» даёт путь «zarajsk/NN.jpg»
 const NOW = '2026-11-12T12:00:00.000Z';

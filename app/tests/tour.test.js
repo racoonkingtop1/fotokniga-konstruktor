@@ -116,15 +116,15 @@ test('шаги: заголовки на компьютере совпадают 
 const R = (x, y, w, h) => ({ x, y, w, h });
 
 test('цели: несколько блоков — вырезы с номерами, номер = пункт в окошке', () => {
-  const rects = { '.rail .head .btn': R(10, 10, 30, 30), '.rail .ph .mark': R(10, 100, 20, 20) };
+  const rects = { '.rail .head .btn': R(10, 10, 30, 30), '.rail .ph .mark': R(10, 100, 20, 20), '[data-tour=auto]': R(10, 500, 200, 30) };
   const lay = layoutStep(STEPS_DESKTOP[0], (sel) => rects[sel] ?? null);
-  assert.equal(lay.boxes.length, 2);
-  assert.deepEqual(lay.marks.map((m) => m.n), [1, 2]);
-  assert.deepEqual(lay.listed.map((x) => x.n), [1, 2]);
+  assert.equal(lay.boxes.length, 3);
+  assert.deepEqual(lay.marks.map((m) => m.n), [1, 2, 3]);
+  assert.deepEqual(lay.listed.map((x) => x.n), [1, 2, 3]);
 });
 
 test('цели: один блок на шаге — без номера', () => {
-  const lay = layoutStep(STEPS_DESKTOP[5], () => R(900, 10, 32, 32));
+  const lay = layoutStep({ t: 'Один', items: [{ t: 'Только одна цель', target: '[data-tour=help]' }] }, () => R(900, 10, 32, 32));
   assert.equal(lay.boxes.length, 1);
   assert.deepEqual(lay.marks, []);
   assert.equal(lay.listed[0].n, null);
@@ -150,7 +150,7 @@ test('нет цели: подсказка остаётся без номера �
 test('нет ни одной цели: окошко по центру без выреза', () => {
   const lay = layoutStep(STEPS_DESKTOP[4], () => null);
   assert.equal(lay.boxes.length, 0);
-  assert.equal(lay.listed.length, 3);
+  assert.equal(lay.listed.length, 4);
   const p = placePop(lay.boxes, { w: 340, h: 200 }, { w: 1440, h: 900 });
   assert.deepEqual(p, { left: 550, top: 350, side: 'center' });
 });
@@ -224,4 +224,17 @@ test('окошко: есть угол экрана без вырезов — о�
   const p = placePop([a], P, V, 'bottom');
   assert.ok(!overlaps(p, { x: a.x - 4, y: a.y - 4, w: a.w + 8, h: a.h + 8 }) || p.side === 'inside');
   assert.ok(inside(p));
+});
+
+test('§49: в шагах названы новые возможности', () => {
+  const all = STEPS_DESKTOP.flatMap((s) => s.items.map((x) => x.t)).join(' | ');
+  for (const w of ['Собрать автоматически', 'Одна на разворот', 'потяните, чтобы переставить', 'дублирует', 'Листать книгу', 'Поделиться', 'Настройки', 'Клавиши', 'RAW', 'Края панелей']) assert.ok(all.includes(w), w);
+});
+
+test('§49: у каждой цели с data-tour есть метка в разметке приложения', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = ['../src/ui/main.js', '../src/ui/html.js'].map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')).join(' | ');
+  const names = new Set(STEPS_DESKTOP.flatMap((s) => s.items.map((x) => x.target?.match(/data-tour=(\w+)/)?.[1]).filter(Boolean)));
+  assert.ok(names.size >= 9);
+  for (const n of names) assert.ok(src.includes(`data-tour="${n}"`) || src.includes(`tour: '${n}'`), `нет метки ${n}`);
 });

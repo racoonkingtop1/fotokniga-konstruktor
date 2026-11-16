@@ -9,7 +9,7 @@ const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg
 /* подсказки: тексты только из tips.js, показывает tooltip.js */
 const TP=window.TIPS;
 const tip=(k,pos='')=>{const t=TP[k];if(!t)throw new Error('нет подсказки: '+k);return ` data-tip="${t[0]}"${t[1]?` data-key="${t[1]}"`:''}${pos?` data-tip-pos="${pos}"`:''}`};
-const btn=(n,k,cls='',pos='')=>`<button class="btn icon ghost ${cls}" aria-label="${TP[k][0]}"${tip(k,pos)}>${ic(n)}</button>`;
+const btn=(n,k,cls='',pos='',tour='')=>`<button class="btn icon ghost ${cls}"${tour?` data-tour="${tour}"`:''} aria-label="${TP[k][0]}"${tip(k,pos)}>${ic(n)}</button>`;
 const help=(k,pos='')=>`<button class="tipicon" aria-label="${TP[k][0]}"${tip(k,pos)}>${ic('q')}</button>`;
 const lblh=(text,k,tag='span class="lbl"')=>`<span class="lblh"><${tag}>${text}</${tag.split(' ')[0]}>${help(k)}</span>`;
 
@@ -134,8 +134,8 @@ function topbar({title='Осенний Зарайск 2026',fmt='30×20 · ко�
  <span class="fmt" tabindex="0"${tip('spine')}>${fmt}</span><span class="savestate" role="status" tabindex="0"${tip(st)}>${save}</span><span class="sp"></span>
  ${btn('undo','undo')}${btn('redo','redo')}
  <button class="btn" data-tour="checks" aria-label="${TP.checks[0]}"${tip('checks')}>${ic(checks?'warn':'check')}${checks?`<span class="badge${bad?' bad':''}">${checks}</span>`:''}</button>
- <button class="btn" aria-label="${TP.flip[0]}"${tip('flip')}>${ic('flip')}</button>
- ${btn('link','copy-link')}${btn('share','share')}${btn('keys','keys')}${btn('settings','settings')}<button class="btn icon ghost" data-tour="help" aria-label="${TP.tour[0]}"${tip('tour')}>${ic('q')}</button>
+ <button class="btn" data-tour="flip" aria-label="${TP.flip[0]}"${tip('flip')}>${ic('flip')}</button>
+ ${btn('link','copy-link')}${btn('share','share','','','share')}${btn('keys','keys','','','keys')}${btn('settings','settings','','','settings')}<button class="btn icon ghost" data-tour="help" aria-label="${TP.tour[0]}"${tip('tour')}>${ic('q')}</button>
  <button class="btn" data-tour="save"${tip('save-file')}>${ic('save')}Сохранить</button><button class="btn primary" data-tour="print"${tip('save-print')}>${ic('download')}Для печати</button></header>`;
 }
 function photoItems({n=12,used=[0,1,2,4,5,7,8],bad=[],miss=[],long=false,ser=[]}){
@@ -153,7 +153,7 @@ function rail({summary='41 из 58 использовано',filter='all',empty=
  const head=`<div class="head"><h2>Фото</h2><button class="btn icon ghost" aria-label="${TP['add-photos'][0]}"${tip('add-photos')}>${ic('folder')}</button></div>`;
  if(empty)return `<aside class="rail" aria-label="Фото">${ltabs('ph')}${head}<div class="empty-state" style="flex:1">${ic('image')}<b>Здесь будут ваши фото</b><span>Перетащите их или выберите папку</span><button class="btn primary">${ic('folder')}Выбрать папку</button><span class="hint">JPG, PNG, WebP, NEF. HEIC в этом браузере не открывается</span></div></aside>`;
  return `<aside class="rail" aria-label="Фото">${ltabs('ph')}${head}<div class="hint" style="padding:0 var(--s3) var(--s2)">${summary}${note?'<br>'+note:''}</div>
- <div style="padding:0 var(--s3) var(--s2)"><button class="btn" style="width:100%"${tip('auto-build','top')}>${ic('layout')}Собрать автоматически</button></div>
+ <div style="padding:0 var(--s3) var(--s2)"><button class="btn" style="width:100%" data-tour="auto"${tip('auto-build','top')}>${ic('layout')}Собрать автоматически</button></div>
  <div class="chips"><button class="chip" aria-pressed="${filter==='all'}">Все</button><button class="chip" aria-pressed="${filter==='free'}"${tip('chip-free')}>Не использованы 17</button><button class="chip" aria-pressed="false"${tip('chip-sort')}>${ic('sort').replace('class="ic"','class="ic" style="width:16px;height:16px;margin-right:4px"')}${sort}</button></div>
  <div class="photos">${items??photoItems({})}</div></aside>`;
 }
@@ -167,12 +167,12 @@ function film({count=16,cur=3,marks={},cap=8,layouts,empty=false}={}){
  }
  if(count>shown)h+=`<span class="hint" style="flex:none;padding:0 var(--s2)">… ещё ${count-shown} до ${count}</span>`;
  h+=`<button class="btn add" aria-label="${TP['add-spread'][0]}"${tip('add-spread','top')}>${ic('plus')}Разворот</button>`;
- return `<nav class="film" aria-label="Развороты">${h}<span class="fstat">Книга<b>${count} ${count===1?'разворот':count<5?'разворота':'разворотов'} · ${count*2} стр.</b></span></nav>`;
+ return `<nav class="film" aria-label="Развороты" style="position:relative"><div class="sizer" data-edge="film" role="separator" aria-orientation="horizontal" style="position:absolute;left:0;right:0;top:-3px;height:6px;cursor:row-resize"></div>${h}<span class="fstat">Книга<b>${count} ${count===1?'разворот':count<5?'разворота':'разворотов'} · ${count*2} стр.</b></span></nav>`;
 }
 function floatTop(cur=3,n=16){
  return `<div class="sheadbar"><b>Разворот ${cur}</b><small>из ${n} · страницы ${cur*2-1}–${cur*2}</small></div>
  <button class="arrow l" aria-label="${TP.prev[0]}"${tip('prev','right')}>${ic('back')}</button><button class="arrow r" aria-label="${TP.next[0]}"${tip('next','left')}>${ic('forward')}</button>
- <div class="float top" role="toolbar" aria-label="Разворот">${btn('copy','dup')}${btn('eye','preview')}${btn('trash','del-spread','danger')}</div>`;
+ <div class="float top" role="toolbar" aria-label="Разворот">${btn('copy','dup','','','dup')}${btn('eye','preview')}${btn('trash','del-spread','danger')}</div>`;
 }
 function floatBottom(){
  return `<div class="float bl"><div class="seg" role="group" aria-label="${TP.guides[0]}"${tip('guides','top')}><button aria-pressed="true"${tip('guides-on','top')}>Линии</button><button aria-pressed="false"${tip('guides-off','top')}>Скрыть</button></div><span class="hintbar-in" tabindex="0"${tip('spread-move','top')}><kbd>Alt</kbd><kbd>←</kbd><kbd>→</kbd></span></div>
@@ -924,12 +924,12 @@ board('N1','Смена формата готовой книги','Логика �
 /* O1: обучение при первом входе (ЛОГИКА §24). Вырезы и положение окошка считает placeTour() по живой вёрстке рамки */
 const TOURS=[];
 const TD=[
- {t:'Начните с фото',side:'right',items:[{t:'Добавьте фото: значок папки или перетащите файлы в окно',target:'.rail .head .btn'},{t:'Галочка на снимке значит: он уже стоит в книге',target:'.rail .ph .mark'}]},
- {t:'Соберите разворот',side:'bottom',items:[{t:'Выберите раскладку (есть «Одна на разворот») и перетащите фото в ячейку',target:'.main .spread'},{t:'Нажмите ячейку: справа её свойства — масштаб, поворот, замена',target:'.panel'}]},
- {t:'Инструменты слева',side:'right',items:[{t:'Макеты: раскладка, сетка и поля — для разворота или для всех',icon:'layout'},{t:'Текст: надписи и шрифты',icon:'text'},{t:'Фон: цвет и картинка',icon:'bg'},{t:'Книга: формат, прослойка, обложка',icon:'book'}],targets:['.ltabs']},
- {t:'Развороты книги',side:'top',items:[{t:'Нажмите разворот в ленте, чтобы перейти к нему',target:'.film .thumb:nth-child(4)'},{t:'«+ Разворот» добавляет новый после текущего',target:'.film .add'},{t:'Края панелей и ленты можно тянуть: двойной щелчок вернёт размер',target:'.sizer[data-edge=film]'}]},
- {t:'Проверка и печать',side:'bottom',items:[{t:'Проверка: ошибки и советы до печати, например фото через сгиб',target:'[data-tour=checks]'},{t:'Сохранить: файл проекта, его можно открыть позже',target:'[data-tour=save]'},{t:'Для печати: файлы для Фабрики',target:'[data-tour=print]'}]},
- {t:'Готово',side:'bottom',last:true,items:[{t:'Обучение всегда под рукой: нажмите «?» в шапке, чтобы пройти его снова',target:'[data-tour=help]'}]}
+ {t:'Начните с фото',side:'right',items:[{t:'Добавьте фото, в том числе RAW (NEF): значок папки или перетащите файлы в окно',target:'.rail .head .btn'},{t:'Галочка на снимке значит: он уже стоит в книге',target:'.rail .ph .mark'},{t:'«Собрать автоматически» разложит фото по разворотам, по дням съёмки',target:'[data-tour=auto]'}]},
+ {t:'Соберите разворот',side:'bottom',items:[{t:'Выберите раскладку (есть «Одна на разворот») и перетащите фото в ячейку',target:'.main .spread'},{t:'Нажмите ячейку: справа её свойства — масштаб, поворот, цвет, замена',target:'.panel'}]},
+ {t:'Инструменты слева',side:'right',items:[{t:'Макеты: раскладка, сетка и поля — для разворота или для всех',icon:'layout'},{t:'Текст: надписи и шрифты',icon:'text'},{t:'Фон: цвет и картинка',icon:'bg'},{t:'Книга: формат, прослойка, обложка, снимки',icon:'book'}],targets:['.ltabs']},
+ {t:'Развороты книги',side:'top',items:[{t:'Нажмите разворот в ленте, чтобы перейти к нему; потяните, чтобы переставить',target:'.film .thumb:nth-child(4)'},{t:'«+ Разворот» добавляет новый после текущего',target:'.film .add'},{t:'Значок копии (Ctrl+D) дублирует текущий разворот',target:'[data-tour=dup]'},{t:'Края панелей и ленты можно тянуть: двойной щелчок вернёт размер',target:'.sizer[data-edge=film]'}]},
+ {t:'Проверка и печать',side:'bottom',items:[{t:'Проверка: ошибки и советы до печати, например фото через сгиб',target:'[data-tour=checks]'},{t:'Листать книгу: объёмный просмотр, можно записать видео',target:'[data-tour=flip]'},{t:'Сохранить: файл проекта, его можно открыть позже',target:'[data-tour=save]'},{t:'Для печати: файлы для Фабрики',target:'[data-tour=print]'}]},
+ {t:'Готово',side:'bottom',last:true,items:[{t:'Поделиться: папка с фото и макетом, которую можно передать',target:'[data-tour=share]'},{t:'Настройки: свои пресеты цвета и пороги проверки',target:'[data-tour=settings]'},{t:'Клавиши: все сочетания в одном окне',target:'[data-tour=keys]'},{t:'Обучение всегда под рукой: нажмите «?» в шапке, чтобы пройти его снова',target:'[data-tour=help]'}]}
 ];
 const TDM=[
  {t:'Фото',items:[{t:'Здесь ваши фото. Нажмите на снимок, чтобы поставить его в ячейку',target:'.mini-tabs .tab:nth-child(1)'}]},

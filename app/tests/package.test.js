@@ -13,7 +13,7 @@ import { openText } from '../src/core/savefile.js';
 import { profileFor } from '../src/core/profile.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const demo = join(here, '../demo/zarajsk');
+const demo = join(here, '../demo/zarajsk-hq');
 
 const proj = (spreadPhotos, cover = {}) => ({
   name: 'Книга', title: 'Книга',
@@ -109,19 +109,19 @@ test('сборка манифеста и ключ → путь', () => {
   const m = buildManifest('k.fotokniga.json', [{ id: 'a|1|x', file: 'photos/001.jpg' }]);
   assert.equal(readManifest(JSON.stringify(m)).ok, true);
   assert.equal(pathOfKey('dir/a|b.jpg|10|abcd'), 'dir/a|b.jpg');
-  assert.equal(pathOfKey('zarajsk/01.jpg|128938|ac0e'), 'zarajsk/01.jpg');
+  assert.equal(pathOfKey('zarajsk-hq/01.jpg|128938|ac0e'), 'zarajsk-hq/01.jpg');
 });
 
 test('#book=: допустимые имена, чужие значения отклоняются без сети', () => {
   assert.equal(parseBookHash(''), null);
   assert.equal(parseBookHash('#j=abc'), null);
-  assert.deepEqual(parseBookHash('#book=zarajsk'), { name: 'zarajsk' });
+  assert.deepEqual(parseBookHash('#book=zarajsk-hq'), { name: 'zarajsk-hq' });
   assert.deepEqual(parseBookHash('book=a-1'), { name: 'a-1' });
   for (const bad of ['#book=', '#book=../x', '#book=Zarajsk', '#book=a/b', '#book=a.b', `#book=${'a'.repeat(41)}`, '#book=http://evil/x', '#book=%2e%2e', '#book=a b']) {
     assert.deepEqual(parseBookHash(bad), { bad: true }, bad);
   }
   assert.deepEqual(parseBookHash(`#book=${'a'.repeat(40)}`), { name: 'a'.repeat(40) });
-  assert.equal(bookDirUrl('zarajsk', 'http://h/app/index.html#x'), 'http://h/app/demo/zarajsk/');
+  assert.equal(bookDirUrl('zarajsk-hq', 'http://h/app/index.html#x'), 'http://h/app/demo/zarajsk-hq/');
 });
 
 test('вес: МБ с запятой', () => {
@@ -252,15 +252,15 @@ test('ссылка: нет пакета → «Такой готовой книг
 test('ссылка: адреса собираются только в demo/<имя>/', async () => {
   const urls = [];
   const f = async (u) => { urls.push(u); return u.endsWith(encodeURIComponent(MANIFEST)) ? resp(200, JSON.stringify(good())) : resp(404); };
-  const s = await openPackageHttp('zarajsk', 'http://h/app/index.html', f);
+  const s = await openPackageHttp('zarajsk-hq', 'http://h/app/index.html', f);
   assert.equal(s.ok, true);
   await s.readPhoto('photos/001.jpg');
-  assert.ok(urls.every((u) => u.startsWith('http://h/app/demo/zarajsk/')));
+  assert.ok(urls.every((u) => u.startsWith('http://h/app/demo/zarajsk-hq/')));
   assert.ok(urls.at(-1).endsWith('/photos/001.jpg'));
 });
 
 /* ---------- готовый пакет «Осенний Зарайск» ---------- */
-test('demo/zarajsk: манифест согласован с книгой и файлами', async () => {
+test('demo/zarajsk-hq: манифест согласован с книгой и файлами', async () => {
   const text = readFileSync(join(demo, MANIFEST), 'utf8');
   const m = readManifest(text);
   assert.equal(m.ok, true, m.message);
@@ -299,8 +299,8 @@ test('loadPackage: книга и фото читаются целиком, им�
   const r = await loadPackage(src, { lib, known: new Set(), profile });
   assert.equal(r.ok, true);
   assert.equal(seen.length, 35);
-  assert.ok(seen.every((x) => x.path.startsWith('zarajsk/')), 'путь берётся из книги');
-  assert.equal(r.project.title, 'Осенний Зарайск');
+  assert.ok(seen.every((x) => x.path.startsWith('zarajsk-hq/')), 'путь берётся из книги');
+  assert.equal(r.project.title, 'Осенний Зарайск (улучшенные фото)');
   const broken = await loadPackage({ ...src, net: true, readPhoto: async () => { throw new Error('net'); } }, { lib, known: new Set(), profile });
   assert.equal(broken.ok, false);
   assert.equal(broken.message, MSG.network);
