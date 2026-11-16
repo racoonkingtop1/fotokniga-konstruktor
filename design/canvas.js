@@ -135,7 +135,7 @@ function topbar({title='Осенний Зарайск 2026',fmt='30×20 · ко�
  ${btn('undo','undo')}${btn('redo','redo')}
  <button class="btn" data-tour="checks" aria-label="${TP.checks[0]}"${tip('checks')}>${ic(checks?'warn':'check')}${checks?`<span class="badge${bad?' bad':''}">${checks}</span>`:''}</button>
  <button class="btn" aria-label="${TP.flip[0]}"${tip('flip')}>${ic('flip')}</button>
- ${btn('link','copy-link')}${btn('share','share')}${btn('keys','keys')}<button class="btn icon ghost" data-tour="help" aria-label="${TP.tour[0]}"${tip('tour')}>${ic('q')}</button>
+ ${btn('link','copy-link')}${btn('share','share')}${btn('keys','keys')}${btn('settings','settings')}<button class="btn icon ghost" data-tour="help" aria-label="${TP.tour[0]}"${tip('tour')}>${ic('q')}</button>
  <button class="btn" data-tour="save"${tip('save-file')}>${ic('save')}Сохранить</button><button class="btn primary" data-tour="print"${tip('save-print')}>${ic('download')}Для печати</button></header>`;
 }
 function photoItems({n=12,used=[0,1,2,4,5,7,8],bad=[],miss=[],long=false,ser=[]}){
@@ -151,7 +151,7 @@ function photoItems({n=12,used=[0,1,2,4,5,7,8],bad=[],miss=[],long=false,ser=[]}
 }
 function rail({summary='41 из 58 использовано',filter='all',empty=false,missing=false,items,sort='По дате съёмки',note=''}={}){
  const head=`<div class="head"><h2>Фото</h2><button class="btn icon ghost" aria-label="${TP['add-photos'][0]}"${tip('add-photos')}>${ic('folder')}</button></div>`;
- if(empty)return `<aside class="rail" aria-label="Фото">${ltabs('ph')}${head}<div class="empty-state" style="flex:1">${ic('image')}<b>Здесь будут ваши фото</b><span>Перетащите их или выберите папку</span><button class="btn primary">${ic('folder')}Выбрать папку</button><span class="hint">JPG, PNG, WebP. HEIC в этом браузере не открывается</span></div></aside>`;
+ if(empty)return `<aside class="rail" aria-label="Фото">${ltabs('ph')}${head}<div class="empty-state" style="flex:1">${ic('image')}<b>Здесь будут ваши фото</b><span>Перетащите их или выберите папку</span><button class="btn primary">${ic('folder')}Выбрать папку</button><span class="hint">JPG, PNG, WebP, NEF. HEIC в этом браузере не открывается</span></div></aside>`;
  return `<aside class="rail" aria-label="Фото">${ltabs('ph')}${head}<div class="hint" style="padding:0 var(--s3) var(--s2)">${summary}${note?'<br>'+note:''}</div>
  <div style="padding:0 var(--s3) var(--s2)"><button class="btn" style="width:100%"${tip('auto-build','top')}>${ic('layout')}Собрать автоматически</button></div>
  <div class="chips"><button class="chip" aria-pressed="${filter==='all'}">Все</button><button class="chip" aria-pressed="${filter==='free'}"${tip('chip-free')}>Не использованы 17</button><button class="chip" aria-pressed="false"${tip('chip-sort')}>${ic('sort').replace('class="ic"','class="ic" style="width:16px;height:16px;margin-right:4px"')}${sort}</button></div>
@@ -225,9 +225,10 @@ const capSec=(date)=>acc('Подпись',date?'дата съёмки':'даты
 /* Наклон фото (Логика §41) */
 function tfmt(v){return (v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(1).replace('.',',')+'°'}
 function tiltRow(v=0,{na=false}={}){
- return `<div class="tone"><div class="th"><label for="c-tilt"${tip(na?'tilt-na':'tilt','top')}>Наклон</label><output class="tv${v?' ch':''}">${tfmt(v)}</output><button class="rs" aria-label="Сбросить «Наклон»"${v&&!na?'':' aria-disabled="true"'}${tip('tilt-reset','top')}>${ic('undo')}</button></div><input id="c-tilt" class="range zero" type="range" min="-150" max="150" value="${Math.round(v*10)}" aria-label="Наклон: влево против часовой стрелки, вправо по часовой"${na?' disabled':''}></div>`;
+ return `<div class="tone"><div class="th"><label for="c-tilt"${tip(na?'tilt-na':'tilt','top')}>Поворот</label><output class="tv${v?' ch':''}">${tfmt(v)}</output><button class="rs" aria-label="Сбросить «Поворот»"${v&&!na?'':' aria-disabled="true"'}${tip('tilt-reset','top')}>${ic('undo')}</button></div><input id="c-tilt" class="range zero" type="range" min="-1800" max="1800" value="${Math.round(v*10)}" aria-label="Поворот: влево против часовой стрелки, вправо по часовой"${na?' disabled':''}></div>`;
 }
 const gridLn=(d)=>`linear-gradient(to ${d},transparent calc(33.33% - .5px),rgba(255,255,255,.6) calc(33.33% - .5px),rgba(255,255,255,.6) calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),rgba(255,255,255,.6) calc(66.66% - .5px),rgba(255,255,255,.6) calc(66.66% + .5px),transparent calc(66.66% + .5px))`;
+const tiltHandle=`<button style="position:absolute;left:calc(50% - 8px - var(--hit));bottom:8px;width:var(--hit);height:var(--hit);padding:0;border:0;border-radius:50%;display:grid;place-items:center;background:var(--float-bg);color:var(--text);box-shadow:var(--shadow-float);z-index:4" aria-label="${TP['tilt-handle'][0]}"${tip('tilt-handle','top')}>${ic('rotate')}</button>`;
 const tiltGrid=`<div aria-hidden="true" style="position:absolute;left:0;top:0;width:50%;height:100%;pointer-events:none;background:${gridLn('right')},${gridLn('bottom')}"></div>`;
 /* Цветокоррекция фото (Логика §40, расширение §40.9) */
 const COLOR_TABS=[
@@ -250,24 +251,50 @@ function colorHist(){
 function toneRow([k,label,hint,tk],v){
  return `<div class="tone"><div class="th"><label for="c-${k}"${tip(tk,'top')}>${label}</label><output class="tv${v?' ch':''}">${cfmt(k,v)}</output><button class="rs" aria-label="Сбросить «${label}»"${v?'':' aria-disabled="true"'}${tip('color-reset-one','top')}>${ic('undo')}</button></div><input id="c-${k}" class="range zero ${k==='temp'||k==='tint'?'t-'+k:''}" type="range" min="-100" max="100" value="${v}" aria-label="${label}: ${hint}"></div>`;
 }
+/* Логика §47: выпадающий список «Стиль» (готовые стили и свои пресеты, §46) */
+const ddOpt=(t,{on=false,x=false,tk='color-style'}={})=>`<div class="dd-o" role="option" aria-selected="${on}"${tip(tk,'top')}><span class="v">${t}</span>${on?ic('check'):''}${x?`<button class="dd-x" aria-label="Удалить пресет «${t}»"${tip('preset-del','top')}>${ic('close')}</button>`:''}</div>`;
+function ddown({label,val,open=false,list='',aria=''}){
+ return `<div class="dd"><button class="dd-t" aria-haspopup="listbox" aria-expanded="${open}" aria-label="${aria||label}"${tip('color-style','top')}><span class="v">${val}</span>${open?ic('up'):ic('chev')}</button>${open?`<div class="dd-l" role="listbox" aria-label="${label}">${list}</div>`:''}</div>`;
+}
+function styleDd({sty='',presets=[],pon='',full=false,n=0,open=false}){
+ const val=sty?sty:pon?`<i>Мой</i>${pon}`:n?'Свои значения':'Без стиля';
+ const mine=presets.length?presets.map(t=>ddOpt(t,{on:t===pon,x:true,tk:'preset-apply'})).join(''):'<div class="dd-e">Пока нет своих. Настройте цвет и сохраните</div>';
+ const off=!n||full;
+ const list=`<div class="dd-s"><div class="dd-g">Мои пресеты · ${presets.length} из 20</div>${mine}<div class="dd-g">Готовые</div>${COLOR_STYLES.map(s=>ddOpt(s,{on:s===sty})).join('')}</div><div class="dd-sep"></div><div class="dd-o"${off?' aria-disabled="true"':''} role="option"${tip('preset-save','top')}><span class="v">${ic('plus')} Сохранить как пресет…</span></div>${!n&&!full?'<div class="dd-e">Сначала настройте цвет</div>':''}${full?'<div class="dd-e">Не больше 20 своих пресетов. Удалите ненужный</div>':''}`;
+ return `<div class="field"><span class="lbl">Стиль</span></div><div class="row" style="align-items:flex-start;position:relative">${ddown({label:'Стиль',val,open,list})}<button class="btn"${tip('color-auto','top')}>Авто</button></div>`;
+}
+const savePresetDlg=(err='',name='Мой пресет 3')=>dlg('Сохранить пресет цвета',`<label class="lbl" for="pn">Название</label><input class="inp" id="pn" value="${name}" maxlength="24" style="width:100%">${err?`<span class="hint" style="color:var(--bad)">${err}</span>`:'<span class="hint">До 24 символов. Сохранятся только значения цвета, не фото и не кадр</span>'}<div class="banner info">${ic('info')}<span class="t">Сохранится: 8 из 15 значений. Экспозиция +0,28, Контраст +20, Света −35, Тени +30, …</span></div><span class="hint">Пресеты живут в этом браузере. Если очистить данные браузера, они пропадут; в готовых книгах цвет остаётся</span>`,'<button class="btn">Отмена</button><button class="btn primary">Сохранить</button>');
 function colorAcc(all={},{open=true}={}){
- const {_note:note='',_orig:orig=false,_err:err='',_tab:tab='light',_style:sty='',...vals}=all;
+ const {_note:note='',_orig:orig=false,_err:err='',_tab:tab='light',_style:sty='',_presets:presets,_pon:pon='',_pfull:pfull=false,_dd:dd=false,...vals}=all;
  const v={...NO_COLOR,...vals},n=Object.values(v).filter(Boolean).length;
  const cnt=(g)=>g.flatMap(([,rows])=>rows).filter(r=>v[r[0]]).length+(g===COLOR_TABS[1][2]&&v.bw?1:0);
  const cur=COLOR_TABS.find(t=>t[0]===tab)||COLOR_TABS[0];
  const bwBtn=cur[0]==='color'?`<button class="btn" aria-pressed="${!!v.bw}"${tip('color-bw','top')}>${ic('contrast')}Чёрно-белое</button>`:'';
  const body=`${colorHist()}<div class="row"><button class="btn" style="flex:1" aria-pressed="${orig}"${tip('color-before','top')}>${ic(orig?'eye':'eyeoff')}${orig?'Показать':'Скрыть'}</button><button class="btn" style="flex:1"${n?'':' aria-disabled="true"'}${tip('color-reset-all','top')}>${ic('undo')}Сбросить</button></div>
  ${err?`<div class="banner bad">${ic('warn')}<span class="t">${err}</span></div>`:''}
- <div class="field"><span class="lbl">Стили</span></div><div class="chips" style="padding:0"><button class="chip" aria-pressed="false"${tip('color-auto','top')}>Авто</button>${COLOR_STYLES.map(s=>`<button class="chip" aria-pressed="${s===sty}"${tip('color-style','top')}>${s}</button>`).join('')}</div>
+ ${styleDd({sty,presets:presets||[],pon,full:pfull,n,open:dd})}
  <div class="seg" role="group" aria-label="Группа ползунков" style="align-self:stretch">${COLOR_TABS.map(([id,t,g])=>{const c=cnt(g);return `<button style="flex:1" aria-pressed="${id===cur[0]}"${tip('color-tab','top')}>${t}${c?` · ${c}`:''}</button>`}).join('')}</div>
  ${cur[2].map(([g,rows])=>`<div class="tgroup"><span class="lbl">${g}</span>${rows.map(r=>toneRow(r,v[r[0]])).join('')}</div>`).join('')}${bwBtn}
  ${note?`<div class="banner info">${ic('info')}<span class="t">${note}</span></div>`:''}`;
  return acc('Цвет',n?`изменено: ${n}`:'без правок',open,body);
 }
-function bodyFoto({dpi='187 dpi · среднее',cls='mid',zoom=130,used='Это фото уже есть в книге: разворот 4',date='14 октября 2026',color,kadr=true,tilt=0,fit='cover',zoomNote='',file='IMG_4026.jpg',fileHint='6000×4000 px · разворот 3, ячейка 3'}={}){
+/* Логика §45: источник снимка у NEF */
+function srcBlock(m){
+ const raw=m==='raw'||m==='busy';
+ const seg=`<div class="seg" role="group" aria-label="Источник снимка" style="align-self:stretch"><button style="flex:1" aria-pressed="${!raw}">Снимок камеры</button><button style="flex:1" aria-pressed="${raw}">Проявка RAW</button></div>`;
+ const note=m==='busy'?`<div class="banner info">${ic('info')}<span class="t">Проявляется… 2 из 12</span><button class="btn">Отмена</button></div><div class="bar"><i style="width:17%"></i></div>`
+  :m==='fail'?`<div class="banner warn">${ic('warn')}<span class="t">DSC_7461.NEF: проявка не получилась (камера или сжатие не поддерживаются). Взят снимок камеры</span></div>`
+  :m==='nomod'?`<div class="banner warn">${ic('warn')}<span class="t">Проявка недоступна: не загрузился модуль. Используется снимок камеры</span></div>`
+  :m==='mem'?`<div class="banner warn">${ic('warn')}<span class="t">DSC_7461.NEF: не хватило памяти, взят снимок камеры</span></div>`
+  :m==='raw'?`<span class="hint">Проявка RAW: 6032×4032 px, баланс белого камеры, sRGB. Светлее и контрастнее делает «Цвет» (кнопка «Авто»)</span>`
+  :`<span class="hint">Взят встроенный снимок камеры (6016×4016 px)</span>`;
+ return `<div class="field"><span class="lbl">Источник снимка</span></div>${seg}${note}<button class="btn"${m==='busy'?' aria-disabled="true"':''}>Для всех NEF книги</button>`;
+}
+function bodyFoto({dpi='187 dpi · среднее',cls='mid',zoom=130,used='Это фото уже есть в книге: разворот 4',date='14 октября 2026',color,kadr=true,tilt=0,fit='cover',zoomNote='',file='IMG_4026.jpg',fileHint='6000×4000 px · разворот 3, ячейка 3',src}={}){
  return `<div class="field"><span class="lbl">Фото</span><b>${file}</b><span class="hint">${fileHint}</span></div>
+ ${src?srcBlock(src):''}
  <div class="banner ${cls==='low'?'bad':cls==='mid'?'warn':'ok'}">${ic(cls==='good'?'check':'warn')}<span class="t">Качество: ${dpi}</span>${help('quality')}</div>
- ${acc('Кадр','Масштаб '+zoom+'%'+(tilt?' · наклон '+tfmt(tilt):''),kadr,`<input class="range" type="range" min="100" max="400" value="${zoom}" aria-label="${TP.range[0]}"${tip('range')}>${zoomNote?`<span class="hint">${zoomNote}</span>`:''}${tiltRow(tilt,{na:fit==='contain'})}<div class="row"><button class="btn"${tip('rotate')}>${ic('rotate')}Повернуть</button><button class="btn"${tip('crop')}>${ic('crop')}Кадр</button></div><div class="seg" role="group" aria-label="Подгонка фото" style="align-self:stretch"><button style="flex:1" aria-pressed="${fit==='cover'}"${tip('fit-cover','top')}>На всю ячейку</button><button style="flex:1" aria-pressed="${fit==='contain'}"${tip('fit-contain','top')}>Целиком</button></div>`)}
+ ${acc('Кадр','Масштаб '+zoom+'%'+(tilt?' · поворот '+tfmt(tilt):''),kadr,`<input class="range" type="range" min="100" max="400" value="${zoom}" aria-label="${TP.range[0]}"${tip('range')}>${zoomNote?`<span class="hint">${zoomNote}</span>`:''}${tiltRow(tilt,{na:fit==='contain'})}<div class="row"><button class="btn"${tip('rotate')}>${ic('rotate')}На 90°</button><button class="btn"${tip('crop')}>${ic('crop')}Кадр</button></div><div class="seg" role="group" aria-label="Подгонка фото" style="align-self:stretch"><button style="flex:1" aria-pressed="${fit==='cover'}"${tip('fit-cover','top')}>На всю ячейку</button><button style="flex:1" aria-pressed="${fit==='contain'}"${tip('fit-contain','top')}>Целиком</button></div>`)}
  <button class="btn">${ic('swap')}Заменить фото</button><button class="btn danger"${tip('clear')}>${ic('trash')}Убрать из ячейки</button>
  ${color?colorAcc(color):''}
  ${capSec(date)}
@@ -1230,37 +1257,117 @@ board('Q1','Цветокоррекция фото','Логика §40','В па�
   ['Чёрно-белое','кнопка, 0 или 1','Убирает цвет; тон теней и светов после этого даёт сепию и другие оттенки'],
   ['Чёткость','−100…+100, шаг 1','Рельеф средних деталей: вправо резче, влево мягче'],
   ['Виньетка','−100…+100, шаг 1','Края кадра: влево темнее, вправо светлее. Считается по кадру ячейки'],
-  ['Стили (8) и «Авто»','плитки','Стиль заменяет все значения (один шаг «Отменить»). «Авто» задаёт только экспозицию, белые и чёрные']]))),
+  ['Стиль (8 готовых + свои пресеты) и «Авто»','выпадающий список и кнопка','Стиль или пресет заменяет все значения (один шаг «Отменить»). «Авто» задаёт только экспозицию, белые и чёрные']]))),
+]);
+
+/* Q2 */
+const PRS=['Золотой час','Мягкая кожа','Холодный север'];
+const PRS20=[...PRS,'Пляж','Лес','Вечер','Ч/Б зерно','Свадьба','Зима','Лето','Портрет 1','Портрет 2','Улица','Кафе','Горы','Море','Тёплый свет','Сумерки','Осень','Тёплый вечер на даче у б'];
+const scr=(h,n=300)=>`<div style="margin-top:-${n}px">${h}</div>`;   /* панель прокручена до блока «Цвет» */
+const q2b=(color,o={})=>desktop({sel:2,tab:'f',body:scr(bodyFoto({color,kadr:false,zoom:100})),q:{2:['mid','187 dpi']},extra:tintMark,...o});
+const q2=(extra={},o={})=>q2b({...clrA,...extra},o);
+const dlgBoard=(html,h=520)=>blank(html,900,h).replace('width:1440px;height:900px',`width:900px;height:${h}px`);
+const sortDd=(open)=>plain(340,open?250:120,`<div class="field" style="margin-bottom:8px"><span class="lbl">Сортировка</span></div><div style="position:relative">${ddown({label:'Сортировка фото',val:'По дате съёмки',open,list:['По дате съёмки','По имени','Похожие рядом'].map((t,i)=>ddOpt(t,{on:i===0,tk:'chip-sort'})).join('')})}</div>`);
+const setPresets=(list)=>dlgBoard(dlg('Настройки',`<div class="field"><span class="lbl">Пресеты цвета · ${list.length} из 20</span></div><span class="hint">Здесь пресеты переименовывают, заменяют текущими значениями фото, удаляют и расставляют по порядку. Применяют их в панели «Фото», блок «Цвет»</span><ul class="list">${list.map(([t,k])=>`<li><span class="tx"><b>${t}</b><br><span class="hint">${k} значений</span></span><button class="btn">Переименовать</button><button class="btn">Заменить значениями фото</button><button class="btn danger" aria-label="Удалить пресет «${t}»">${ic('trash')}</button></li>`).join('')}</ul>`,'<button class="btn primary">Готово</button>',{wide:true}),520);
+board('Q2','Стиль и свои пресеты цвета','Логика §46, §47','Готовые стили и свои пресеты собраны в один выпадающий список «Стиль» в блоке «Цвет»: вместо девяти плиток, которые занимали три строки и росли с каждым пресетом, одна строка с названием выбранного. В списке: «Готовые» (8), «Мои пресеты · N из 20» (у каждого крестик «удалить») и пункт «Сохранить как пресет…». «Авто» остаётся кнопкой рядом. Выбор заменяет все значения цвета (один шаг «Отменить»). Пресет хранит только числа цвета, живёт в браузере (до 20), в файл книги не попадает. Переименование, замена значений и порядок: в меню «Настройки» (следующая задача), показано набросками.',[
+ frame('Список закрыт: правки не совпадают ни с чем',1440,900,q2({_presets:[]})),
+ frame('Список открыт: готовые и три пресета, один выбран',1440,900,q2({_presets:PRS,_pon:'Золотой час',_dd:true})),
+ frame('Список закрыт: выбран готовый стиль',1440,900,q2({_presets:PRS,_style:'Тёплый'})),
+ frame('У фото нет правок: «Сохранить» неактивно',1440,900,q2b({_presets:PRS,_dd:true},{})),
+ frame('Лимит 20: список прокручивается, длинное название обрезано',1440,900,q2({_presets:PRS20,_pfull:true,_pon:'Тёплый вечер на даче у б',_dd:true})),
+ frame('Окно «Сохранить как пресет»',900,520,dlgBoard(savePresetDlg())),
+ frame('Название занято',900,520,dlgBoard(savePresetDlg('Такое название уже есть','Золотой час'))),
+ frame('Такой набор уже есть',900,520,dlgBoard(savePresetDlg('Такой набор уже есть: «Мягкая кожа»'))),
+ frame('Сообщение после удаления',1440,900,q2({_presets:PRS.slice(0,2)},{banner:bn('info','Пресет «Холодный север» удалён · Вернуть')})),
+ frame('Браузер не даёт сохранить',1440,900,q2({_presets:PRS,_err:'Браузер не даёт сохранить пресет. Он пока живёт только в этом окне'})),
+ frame('Светлая тема, список открыт',1440,900,q2({_presets:PRS,_pon:'Мягкая кожа',_dd:true},{theme:'light'})),
+ frame('Телефон 390: шторка «Фото», список открыт',390,844,app({w:390,h:844,narrow:true,tabAt:0,mainH:`<section class="main" style="padding:var(--s3)"><div style="width:100%">${spread({layout:'three',items:[1,2,3],sel:2,extra:tintMark})}</div></section>`,filmH:film({count:16,cur:3,cap:2}),overlay:drawer('Фото',scr(bodyFoto({color:{...clrA,_presets:PRS,_pon:'Золотой час',_dd:true},kadr:false,zoom:100}),400))})),
+ frame('Куда ещё: «Сортировка фото» вместо кнопки, что листает по кругу',340,250,sortDd(true)),
+ frame('Набросок для «Настроек»: раздел «Пресеты цвета»',900,520,setPresets([['Золотой час',8],['Мягкая кожа',6],['Холодный север',7]])),
+]);
+
+/* Q3: меню «Настройки» (ЛОГИКА §48) */
+const SET_PR=[['Золотой час',8,'Экспозиция +0,28, Контраст +20, Света −35'],['Мягкая кожа',6,'Контраст −10, Ясность −15, Тени +20'],['Холодный север',7,'Температура −25, Оттенок +5, Насыщ. −10']];
+const setSeg=(a)=>`<div class="seg" role="group" aria-label="Раздел настроек"><button aria-pressed="${a===0}">Пресеты цвета</button><button aria-pressed="${a===1}">Проверка книги</button></div>`;
+const setBn=(kind,t,act)=>`<div class="banner ${kind}" role="status">${ic(kind==='ok'?'check':kind==='bad'?'warn':'info')}<span class="t">${t}</span>${act?`<button class="btn">${act}</button>`:''}</div>`;
+const setRow=(r,{i,n,ro=false,src=true,edit=false,err='',phone=false})=>{
+ const off=(c)=>c?' aria-disabled="true"':'';
+ if(edit)return `<li style="flex-wrap:wrap"><span class="tx"><input class="inp${err?' err':''}" value="${r[0]}" maxlength="24" aria-label="Название пресета" style="width:100%"${err?' aria-invalid="true"':''}><span class="hint${err?' err':''}">${err||'До 24 знаков. Enter сохраняет, Esc отменяет'}</span></span><button class="btn primary">Сохранить</button><button class="btn">Отмена</button></li>`;
+ const acts=`<button class="btn icon ghost" aria-label="Выше"${tip('set-up')}${off(ro||i===0)}>${ic('up')}</button><button class="btn icon ghost" aria-label="Ниже"${tip('set-down')}${off(ro||i===n-1)}>${ic('chev')}</button><button class="btn"${tip('set-rename')}${off(ro)}>Переименовать</button><button class="btn"${tip('set-replace')}${off(ro||!src)}>Заменить значениями фото</button><button class="btn danger icon" aria-label="Удалить пресет «${r[0]}»"${tip('preset-del')}${off(ro)}>${ic('trash')}</button>`;
+ return `<li${phone?' style="flex-wrap:wrap"':''}><span class="tx"><b>${r[0]}</b><br><span class="hint" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r[1]} значений · ${r[2]}</span></span>${phone?`<div class="row" style="flex-basis:100%;flex-wrap:wrap">${acts}</div>`:acts}</li>`;
+};
+const setPr=({list=SET_PR,src='IMG_2041 · разворот 3, ячейка 2',ro=false,edit=-1,err='',keep=false,top='',res='',phone=false}={})=>{
+ const srcLine=ro?'Книга только для чтения: пресеты не меняются':src?`Источник для «Заменить значениями фото»: ${src}`:'Выберите в книге фото с правками цвета, чтобы заменить им пресет';
+ const rows=list.length?`<ul class="list">${list.map((r,i)=>setRow(r,{i,n:list.length,ro,src:!!src,edit:i===edit,err,phone})).join('')}</ul>`:`<div class="banner info">${ic('info')}<span class="t">Своих пресетов пока нет. Настройте цвет у фото и сохраните его в блоке «Цвет»: «Стиль» → «Сохранить как пресет…»</span></div>`;
+ return `${setSeg(0)}${top}<span class="hint">${srcLine}</span><div class="field"><span class="lbl">Мои пресеты · ${list.length} из 20</span></div>${rows}<div class="row" style="flex-wrap:wrap"><button class="btn"${tip('set-export')}${list.length?'':' aria-disabled="true"'}>${ic('download')}Сохранить в файл</button><button class="btn"${tip('set-import')}${ro?' aria-disabled="true"':''}>${ic('folder')}Загрузить из файла</button></div>${res?`<span class="hint" role="status">${res}</span>`:''}<label class="check"${tip('set-keep')}><input type="checkbox"${keep?' checked':''}>При применении пресета не менять экспозицию и баланс белого</label><span class="hint">Экспозиция, температура и оттенок остаются как были: они зависят от конкретного кадра. Готовых стилей это не касается</span>`;
+};
+const setNum=(label,v,hint,err='')=>`<div class="field"><label>${label}</label><div class="row"><input class="inp${err?' err':''}" inputmode="numeric" value="${v}" style="width:88px"${err?' aria-invalid="true"':''} aria-label="${label}"><span class="hint">${hint}</span></div>${err?`<span class="hint err" role="alert">${err}</span>`:''}</div>`;
+const setCk=({dark=20,share=50,good=200,med=150,blur=100,e={}}={})=>`${setSeg(1)}<div class="field"><span class="lbl" style="font-size:var(--fs-sm);color:var(--text)"${tip('set-dark')}>Темно для печати</span></div>${setNum('Почти чёрным считается пиксель с яркостью не больше',dark,'из 255 · по умолчанию 20 · допустимо 5…60',e.dark)}${setNum('Предупреждать, если таких пикселей не меньше, %',share,'по умолчанию 50 · допустимо 10…90, шаг 5',e.share)}<div class="field"><span class="lbl" style="font-size:var(--fs-sm);color:var(--text)"${tip('set-dpi')}>Качество фото, dpi</span></div>${setNum('«Хорошо» от',good,'по умолчанию 200 · допустимо 150…300, шаг 10',e.good)}${setNum('«Среднее» от',med,'по умолчанию 150 · от 100, меньше «Хорошо» минимум на 10',e.med)}${setNum('Ниже — заметно размыто',blur,'по умолчанию 100 · от 50, меньше «Среднее» минимум на 10',e.blur)}<span class="hint">Стандартные значения подобраны для печати Фабрики. Меняйте после пробной печати: проверка книги будет считаться по вашим числам. В файл книги числа не пишутся: на другом компьютере предупреждения могут отличаться</span><div class="row"><button class="btn"${tip('set-reset')}>Вернуть по умолчанию</button></div>`;
+const setDlg=(body,{h=700,theme='dark',foot='<button class="btn primary">Готово</button>'}={})=>dlgBoard(dlg('Настройки',body,foot,{wide:true}),h).replace(/data-theme="dark"/g,`data-theme="${theme}"`);
+const setPhone=(body,tab=3)=>app({w:390,h:844,narrow:true,tabAt:tab,mainH:`<section class="main" style="padding:var(--s3)"><div style="width:100%">${spread({layout:'three',items:[1,2,3],sel:2})}</div></section>`,filmH:film({count:16,cur:3,cap:2}),overlay:drawer('Настройки',`<div style="display:flex;flex-direction:column;gap:var(--s3);padding:0 var(--s4) var(--s3)">${body}</div>`)});
+board('Q3','Меню «Настройки»','Логика §48','Окно для того, что относится к человеку и компьютеру, а не к книге: в файл книги не попадает, хранится в браузере. Вход: значок «Настройки» в шапке слева от «?» (на телефоне кнопка в «Книга»). Изменения действуют сразу, кнопки «Сохранить» нет, есть «Готово». Два раздела. «Пресеты цвета»: переименовать, заменить значениями выбранного фото, порядок кнопками ↑ ↓, удалить (с «Вернуть»), перенос файлом (загрузка только добавляет), флажок «не менять экспозицию и баланс белого». «Проверка книги»: порог «Темно для печати» (яркость пикселя и доля) и границы качества фото в dpi, с проверкой порядка. Пороги в книгу не записываются.',[
+ frame('Вход: значок «Настройки» в шапке',1440,900,desktop({sel:1,tab:'f',body:bodyFoto({kadr:false,zoom:100}),q:{1:['good','280 dpi']}})),
+ frame('Пресеты цвета: три пресета, фото выбрано',900,700,setDlg(setPr())),
+ frame('Переименование: название занято',900,700,setDlg(setPr({edit:1,err:'Такое название уже есть'}))),
+ frame('Фото в книге не выбрано: «Заменить» неактивна',900,700,setDlg(setPr({src:''}))),
+ frame('После замены: «Вернуть»',900,700,setDlg(setPr({top:setBn('ok','Пресет «Мягкая кожа» заменён значениями фото · Вернуть','Вернуть')}))),
+ frame('Загрузка файла: добавлено 3, пропущено 2',900,700,setDlg(setPr({list:[...SET_PR,['Вечер',5,'Экспозиция −0,20, Тёплые тона +12'],['Лес',6,'Насыщ. +8, Зелёные +10'],['Зима',4,'Температура −12, Контраст +10']],res:'Добавлено 3, пропущено 2: название занято 1, такой набор уже есть 1'}))),
+ frame('Файл не годится',900,700,setDlg(setPr({top:setBn('bad','Это не файл пресетов. Ничего не добавлено')}))),
+ frame('Своих пресетов пока нет',900,700,setDlg(setPr({list:[],src:''}))),
+ frame('Книга только для чтения: правки пресетов недоступны',900,700,setDlg(setPr({ro:true}))),
+ frame('Флажок включён',900,700,setDlg(setPr({keep:true}))),
+ frame('Проверка книги: значения по умолчанию',900,820,setDlg(setCk(),{h:820})),
+ frame('Проверка книги: ошибки ввода',900,820,setDlg(setCk({dark:80,share:57,good:200,med:195,blur:100,e:{dark:'Введите целое число от 5 до 60',share:'Доля кратна 5: 50, 55, 60…',med:'«Среднее» должно быть меньше «Хорошо» минимум на 10'}}),{h:820})),
+ frame('Браузер не даёт сохранить настройки',900,700,setDlg(setPr({top:setBn('bad','Браузер не даёт сохранить настройки. Они действуют только в этом окне')}))),
+ frame('Светлая тема: пресеты',900,700,setDlg(setPr(),{theme:'light'})),
+ frame('Телефон 390: кнопка «Настройки» в «Книга»',390,844,tourPhone(drawer('Книга',nKniga()+`<div style="display:flex;flex-direction:column;gap:var(--s3);padding:0 var(--s4) var(--s3)"><button class="btn">${ic('settings')}Настройки</button><button class="btn">${ic('q')}Показать обучение</button></div>`),3)),
+ frame('Телефон 390: «Настройки», пресеты',390,844,setPhone(setPr({phone:true}))),
+ frame('Телефон 390: «Настройки», проверка книги',390,844,setPhone(setCk())),
 ]);
 
 /* ---------- вывод ---------- */
 
-/* R1: наклон фото */
-board('R1','Наклон фото','Логика §41','В блоке «Кадр» под «Масштабом» ползунок «Наклон» −15,0…+15,0° с шагом 0,1° и кнопкой ↶. Пока ползунок двигают, на ячейке видна сетка 3×3 (в печать не идёт). Пустых углов нет: масштаб поднимается сам. В режиме «Целиком» наклон недоступен. Наклон хранится в ячейке вместе с кадром, исходный файл не меняется.',[
- frame('Без наклона',1440,900,desktop({sel:1,tab:'f',body:bodyFoto({kadr:true,zoom:100,tilt:0}),q:{1:['good','280 dpi']}})),
- frame('Наклон +2,3°: сетка на ячейке, масштаб поднят',1440,900,desktop({sel:1,tab:'f',body:bodyFoto({kadr:true,zoom:104,tilt:2.3,zoomNote:'Масштаб 104 % (поднят из-за наклона)'}),q:{1:['good','270 dpi']},extra:tiltGrid})),
- frame('Крайнее значение −15,0°: дальше нельзя',1440,900,desktop({sel:1,tab:'f',body:bodyFoto({kadr:true,zoom:148,tilt:-15,zoomNote:'Масштаб 148 % (поднят из-за наклона). Дальше нельзя: кадр выйдет за фото'}),q:{1:['mid','190 dpi']},extra:tiltGrid})),
- frame('Режим «Целиком»: наклон недоступен',1440,900,desktop({sel:1,tab:'f',body:bodyFoto({kadr:true,zoom:100,fit:'contain'}),q:{1:['good','280 dpi']}})),
- frame('Светлая тема',1440,900,desktop({theme:'light',sel:1,tab:'f',body:bodyFoto({kadr:true,zoom:104,tilt:2.3,zoomNote:'Масштаб 104 % (поднят из-за наклона)'}),q:{1:['good','270 dpi']},extra:tiltGrid})),
+/* R1: поворот фото на любой угол */
+board('R1','Поворот фото','Логика §41, §44','В блоке «Кадр» ползунок «Поворот» −180,0…+180,0° с шагом 0,1° и кнопкой ↶; кнопка «На 90°» остаётся. Второй способ: потянуть по кругу уголок в правом нижнем углу выбранной ячейки (Shift: шаг 5°). Пока двигают, на ячейке видна сетка 3×3 (в печать не идёт). Пустых углов нет: масштаб поднимается сам. В режиме «Целиком» поворот недоступен. Угол хранится в ячейке вместе с кадром, исходный файл не меняется.',[
+ frame('Без поворота: уголок у ячейки',1440,900,desktop({sel:1,tab:'f',body:bodyFoto({kadr:true,zoom:100,tilt:0}),q:{1:['good','280 dpi']},extra:tiltHandle})),
+ frame('Поворот +2,3°: сетка, масштаб поднят',1440,900,desktop({sel:1,tab:'f',body:bodyFoto({kadr:true,zoom:104,tilt:2.3,zoomNote:'Масштаб 104 % (поднят из-за поворота)'}),q:{1:['good','270 dpi']},extra:tiltGrid+tiltHandle})),
+ frame('Любой угол −135,0°: масштаб заметно выше, качество ниже',1440,900,desktop({sel:1,tab:'f',body:bodyFoto({kadr:true,zoom:177,tilt:-135,zoomNote:'Масштаб 177 % (поднят из-за поворота)'}),q:{1:['mid','160 dpi']},extra:tiltGrid+tiltHandle})),
+ frame('Режим «Целиком»: поворот недоступен, уголка нет',1440,900,desktop({sel:1,tab:'f',body:bodyFoto({kadr:true,zoom:100,fit:'contain'}),q:{1:['good','280 dpi']}})),
+ frame('Светлая тема',1440,900,desktop({theme:'light',sel:1,tab:'f',body:bodyFoto({kadr:true,zoom:104,tilt:2.3,zoomNote:'Масштаб 104 % (поднят из-за поворота)'}),q:{1:['good','270 dpi']},extra:tiltGrid+tiltHandle})),
 ]);
 /* R2: файлы .NEF */
 const nefSum=(kind,t)=>plain(900,150,bn(kind,t));
-board('R2','Файлы .NEF (RAW Nikon)','Логика §42','Сейчас .nef молча пропускается как «не фото». Уровень 1: берём встроенный полноразмерный снимок камеры, без новых библиотек. Это не проявка RAW: свет в небе может быть уже обрезан. Уровень 2 (настоящая проявка) ждёт решения Павла о декодере LibRaw. Экспорта в NEF нет: из готовой вёрстки сырые данные не собрать.',[
- frame('Панель «Фото»: ячейка с NEF',1440,900,desktop({sel:1,tab:'f',body:bodyFoto({kadr:false,zoom:100,file:'DSC_7461.NEF',fileHint:'6016×4016 px · встроен снимок камеры · разворот 3, ячейка 1',used:'Взят встроенный снимок камеры, это не проявка RAW. Света в небе могут быть уже обрезаны'}),q:{1:['good','290 dpi']}})),
+const nefP=(src,extra={})=>desktop({sel:1,tab:'f',body:bodyFoto({kadr:false,zoom:100,file:'DSC_7461.NEF',fileHint:'6016×4016 px · разворот 3, ячейка 1',used:'Это фото уже есть в книге: разворот 3',src,...extra}),q:{1:['good','290 dpi']}});
+const rawRun=(cur,total)=>blank(dlg('Экспорт…',`<div class="bar"><i style="width:${Math.round(cur/total*100)}%"></i></div><p style="margin:0">Лист ${cur} из ${total}</p><span class="hint">Фото из NEF проявляются в полном размере: около 6 секунд на кадр</span>`,`<button class="btn">Остановить</button>`,{close:false}),1440,720);
+board('R2','Файлы .NEF (RAW Nikon): снимок камеры и проявка RAW','Логика §42, §45','Уровень 1 (сделан): берём встроенный снимок камеры. Уровень 2: проявка RAW через LibRaw в WebAssembly (пакет libraw-wasm, 1,56 МБ, лежит в проекте, без CDN, грузится при первом включении). В панели фото у NEF блок «Источник снимка»: «Снимок камеры» по умолчанию, «Проявка RAW» и кнопка «Для всех NEF книги». На экране проявка в половинном размере (1,4 с на кадр), для печати и экспорта в полном (5,5 с). Проявка темнее камерного JPEG: свет подтягивает цветокоррекция. Файл с именем .nef, внутри которого JPEG, читается как JPG. Экспорта в NEF нет.',[
+ frame('Панель «Фото»: NEF, снимок камеры (по умолчанию)',1440,900,nefP('cam')),
+ frame('Проявка включена',1440,900,nefP('raw')),
+ frame('Проявляется… 2 из 12',1440,900,nefP('busy')),
+ frame('Ошибка: камера или сжатие не поддерживаются',1440,900,nefP('fail')),
+ frame('Ошибка: не загрузился модуль проявки',1440,900,nefP('nomod')),
+ frame('Ошибка: не хватило памяти',1440,900,nefP('mem')),
+ frame('Экспорт: лист 3 из 12, есть проявка',1440,720,rawRun(3,12)),
+ frame('Телефон 390: панель «Фото», проявка включена',390,844,app({w:390,h:844,narrow:true,tabAt:-1,mainH:`<section class="main" style="padding:var(--s3)"><div style="width:100%">${spread({layout:'three',items:[1,2,3],sel:1})}</div></section>`,overlay:drawer('Фото',`<div style="padding:0 var(--s4) var(--s3);display:flex;flex-direction:column;gap:var(--s3)">${srcBlock('raw')}</div>`)})),
+ frame('Светлая тема',1440,900,desktop({theme:'light',sel:1,tab:'f',body:bodyFoto({kadr:false,zoom:100,file:'DSC_7461.NEF',fileHint:'6016×4016 px · разворот 3, ячейка 1',used:'Это фото уже есть в книге: разворот 3',src:'raw'}),q:{1:['good','290 dpi']}})),
+ frame('Экспорт готов: часть NEF без проявки',1440,720,blank(dlg('Экспорт книги',`<div class="banner ok">${ic('check')}<span class="t">Сохранено 12 файлов в папку «Зарайск_печать»</span></div><div class="banner warn">${ic('warn')}<span class="t">2 фото из NEF проявлено не полностью: взят снимок камеры</span></div>`,`<button class="btn primary">Готово</button>`),1440,720)),
  frame('Итог импорта: добавлены NEF',900,150,nefSum('info','Добавлено 12 (NEF: 12). Из NEF взят встроенный снимок камеры, это не проявка RAW')),
+ frame('Итог импорта: JPG под именем NEF',900,150,nefSum('info','Добавлено 12. DSC_7389.NEF: это JPG под именем NEF, прочитан как JPG')),
  frame('Итог импорта: у одного NEF нет полного снимка',900,150,nefSum('warn','Добавлено 11. DSC_7432.NEF: внутри нет полного снимка, сохраните как JPG')),
  frame('Совет W: снимок из NEF уменьшенный',900,150,nefSum('warn','Из NEF взят уменьшенный снимок: качество ниже обычного: разворот 4')),
- frame('Что с .NEF сейчас и после',1100,420,plain(1100,420,clrT([
-  ['Сейчас','.nef не входит в список форматов','Файл молча пропускается как «не фото»'],
-  ['Уровень 1 (после согласования)','встроенный JPEG из NEF','Полный размер, цвет камеры; кадрирование, наклон, цвет работают как у JPG'],
-  ['Уровень 2 (нужно слово Павла)','декодер LibRaw в виде файла WebAssembly (≈2 МБ, в проекте, без сети)','Настоящая проявка: запас в светах и тенях, баланс белого. Без согласия не добавляю'],
-  ['Экспорт в NEF','не делается','NEF — сырые данные матрицы, из вёрстки их не собрать']],['Этап','Что берём','Что получается']))),
+ frame('Замеры на ваших NEF (Nikon D750, 24 Мп)',1100,520,plain(1100,520,clrT([
+  ['DSC_7432, 7461, 7471','настоящие NEF 6032×4032','Встроенный снимок 6016×4016 читается; проявка проходит'],
+  ['DSC_7389 (1,9 МБ)','JPEG с расширением .NEF','Раньше «нет полного снимка», теперь читается как JPG'],
+  ['Проявка, половинный размер','3016×2016, 18 МБ','1,4 с на кадр, для экрана'],
+  ['Проявка, полный размер','6032×4032, 73 МБ','5,5 с на кадр, для печати и экспорта'],
+  ['Цвет проявки','баланс белого камеры, sRGB','Темнее камерного JPEG (115 против 146): свет в «Цвете»'],
+  ['Экспорт в NEF','не делается','Сырые данные матрицы из вёрстки не собрать']],['Что','Что внутри','Итог']))),
 ]);
 /* R3: экспорт книги */
 const expTile=(k,t,sub,tk,sel,na)=>`<button class="btn choice" aria-pressed="${sel}"${na?' aria-disabled="true"'+tip('export-webp-na'):tip(tk)} style="flex-direction:column;align-items:flex-start;height:auto;min-width:0;padding:var(--s3)"><span class="t"><b>${t}</b></span><span class="hint" style="white-space:normal;text-align:left">${sub}</span></button>`;
 const expSeg=(lab,tk,opts,cur)=>`<div class="field"><span class="lbl">${lab}</span></div><div class="seg" role="group" aria-label="${lab}" style="align-self:stretch">${opts.map(([k,l])=>`<button style="flex:1" aria-pressed="${k===cur}"${tip(tk,'top')}>${l}</button>`).join('')}</div>`;
 function expDlg({scope='all',fmt='jpg',size='full',webpNA=false,state='form',cur=3,total=18,err=''}={}){
  if(state==='run')return dlg('Экспорт…',`<div class="bar"><i style="width:${Math.round(cur/total*100)}%"></i></div><p style="margin:0">Лист ${cur} из ${total}</p>`,`<button class="btn">Остановить</button>`,{close:false});
+ if(state==='conflict')return dlg('Экспорт книги',`<div class="banner warn">${ic('warn')}<span class="t">В папке уже есть такие файлы (18). Заменить их или пропустить?</span></div>`,`<button class="btn">Отмена</button><button class="btn">Пропустить</button><button class="btn primary">Заменить</button>`,{wide:true});
  if(state==='done')return dlg('Экспорт книги',`<div class="banner ok">${ic('check')}<span class="t">Сохранено ${fmt==='pdf'?'Осенний Зарайск.pdf':total+' файлов в папку «Зарайск_экран»'}</span></div>`,`<button class="btn primary">Готово</button>`);
  const heavy=!(fmt==='jpg'&&size==='full');
  const warn=heavy?`<div class="banner warn">${ic('warn')}<span class="t">Фабрика принимает только JPG 300 dpi. Для заказа печати используйте «Для печати»</span></div>`:'';
@@ -1277,11 +1384,12 @@ board('R3','Экспорт книги: JPG, PNG, PDF, WebP','Логика §43',
  frame('Ход: лист 7 из 18',1440,720,blank(expDlg({state:'run',cur:7}),1440,720)),
  frame('Готово: файлы в папке',1440,720,blank(expDlg({state:'done',fmt:'webp',size:'screen'}),1440,720)),
  frame('Готово: PDF',1440,720,blank(expDlg({state:'done',fmt:'pdf'}),1440,720)),
+ frame('В папке уже есть такие файлы',1440,720,blank(expDlg({state:'conflict'}),1440,720)),
  frame('Ошибка: не хватило памяти',1440,720,blank(expDlg({fmt:'png',err:'Лист 5 не удалось собрать: не хватило памяти. Выберите «Для экрана»'}),1440,720)),
  frame('Телефон 390: окно',390,844,blank(expDlg({fmt:'pdf',size:'screen'}),390,844)),
  frame('Светлая тема',1440,720,blank(expDlg({fmt:'webp',size:'screen'}),1440,720).replace('data-theme="dark"','data-theme="light"')),
 ]);
-const GROUPS=[['Рабочий экран',['A1','A2','A3','A4','A5','A7','A6','A8','O1']],['Обложка',['B1','B2','J2']],['Книга и файлы',['C1','C2','N1','S1','P1','P2','P3','P4','C3','C4','C5','C6','K1']],['Панели и холст',['H1','H2','J1','L1','M1','K2','T1','T2','T3','Q1']],['Фото и экспорт',['R1','R2','R3']],['Листалка и форматы',['I2','I1']],['Система',['D2','D1','E1','F1','G1']]];
+const GROUPS=[['Рабочий экран',['A1','A2','A3','A4','A5','A7','A6','A8','O1']],['Обложка',['B1','B2','J2']],['Книга и файлы',['C1','C2','N1','S1','P1','P2','P3','P4','C3','C4','C5','C6','K1']],['Панели и холст',['H1','H2','J1','L1','M1','K2','T1','T2','T3','Q1','Q2','Q3']],['Фото и экспорт',['R1','R2','R3']],['Листалка и форматы',['I2','I1']],['Система',['D2','D1','E1','F1','G1']]];
 function render(){
  const nav=document.getElementById('nav'),root=document.getElementById('boards');
  const byId=Object.fromEntries(BOARDS.map(b=>[b.id,b]));

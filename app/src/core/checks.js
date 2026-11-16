@@ -7,6 +7,9 @@ import { spreadLayout } from './layout.js';
 import { coverLayout, templateOf, readyMatch } from './cover.js';
 import { usage } from './edit.js';
 import { isDark } from './darkness.js';
+import { qualityLevel } from './quality.js';
+import { isNefName } from './photos.js';
+import { isSmallPreview } from './nef.js';
 
 export const LEVELS = { error: 'Ошибка', warn: 'Внимание', tip: 'Совет' };
 const FOLD_BAND_MM = 10;
@@ -18,7 +21,7 @@ const hit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a
 const inside = (r, s) => r.x >= s.x - 1e-9 && r.y >= s.y - 1e-9 && r.x + r.w <= s.x + s.w + 1e-9 && r.y + r.h <= s.y + s.h + 1e-9;
 const dpiText = (d) => Math.round(d);
 
-// ctx: { photo(id) → { w, h, cmyk?, name? } | undefined, dark?(id) → доля почти чёрных, % | undefined, photos: [{ id }], fontState(font) → 'ok' | 'loading' | 'failed', fit(block, box, vertical) → { overflow } }
+// ctx: { photo(id) → { w, h, cmyk?, name? } | undefined, dark?(id) → доля почти чёрных, % | undefined, darkShare?: порог доли, % (§48), dpi?: { good, medium, blurry } (§48), photos: [{ id }], fontState(font) → 'ok' | 'loading' | 'failed', fit(block, box, vertical) → { overflow } }
 export function runChecks(project, profile, ctx) {
   const out = [];
   const add = (code, level, text, where) => out.push({ code, level, text, where });
@@ -64,13 +67,16 @@ export function runChecks(project, profile, ctx) {
     const loc = at === 'cover' ? 'обложка' : `${place(at)}, ячейка ${cellNo(layout, cell.id)}`;
     if (cell.state === 'empty') return add('W01', 'warn', `Пустая ячейка: ${loc}`, where);
     if (cell.state === 'missing') return add('P04', 'error', `Фото не найдено: ${loc}`, where);
-    if (cell.quality === 'blurry') add('W02', 'warn', `Фото заметно размыто (${dpiText(cell.dpi)} dpi): ${loc}`, where);
-    else if (cell.quality === 'poor') add('W02', 'warn', `Фото мелкое для такого размера (${dpiText(cell.dpi)} dpi): ${loc}`, where);
-    else if (cell.quality === 'medium') add('I01', 'tip', `Среднее качество (${dpiText(cell.dpi)} dpi): ${loc}`, where);
+    const quality = qualityLevel(cell.dpi, ctx.dpi);   // границы из «Настроек» (§48.3); без них — 200 / 150 / 100
+    if (quality === 'blurry') add('W02', 'warn', `Фото заметно размыто (${dpiText(cell.dpi)} dpi): ${loc}`, where);
+    else if (quality === 'poor') add('W02', 'warn', `Фото мелкое для такого размера (${dpiText(cell.dpi)} dpi): ${loc}`, where);
+    else if (quality === 'medium') add('I01', 'tip', `Среднее качество (${dpiText(cell.dpi)} dpi): ${loc}`, where);
     const content = at === 'cover' ? project.cover.slots?.[cell.id] : project.spreads[at].grid.cells.find((c) => c.id === cell.id)?.content;
     if ((content?.crop?.zoom ?? 1) > ZOOM_WARN) add('W03', 'warn', `Фото сильно увеличено: ${loc}`, where);
     if (ctx.photo(cell.photo)?.cmyk) add('W09', 'warn', `Фото в CMYK: цвета могут отличаться: ${loc}`, where);
-    if (isDark(ctx.dark?.(cell.photo))) add('W12', 'warn', `Очень тёмное фото: на бумаге тени могут слиться: ${loc}`, where);
+    const ph = ctx.photo(cell.photo);
+    if (ph && isNefName(ph.name ?? '') && isSmallPreview(ph.w, ph.h) && project.devs?.[cell.photo] !== 'raw') add('W14', 'warn', `Из NEF взят уменьшенный снимок: качество ниже обычного: ${loc}`, where);
+    if (isDark(ctx.dark?.(cell.photo), ctx.darkShare)) add('W12', 'warn', `Очень тёмное фото: на бумаге тени могут слиться: ${loc}`, where);
   };
 
   /* обложка */

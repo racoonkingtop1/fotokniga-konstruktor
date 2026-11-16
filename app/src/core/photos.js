@@ -3,7 +3,8 @@
 
 export const MAX_FILE_BYTES = 80 * 1024 * 1024;
 export const MAX_MEGAPIXELS = 100;
-const OK_EXT = ['jpg', 'jpeg', 'png', 'webp'];
+const OK_EXT = ['jpg', 'jpeg', 'png', 'webp', 'nef'];
+export const isNefName = (name) => ext(name) === 'nef';
 const HEIC_EXT = ['heic', 'heif'];
 
 const ext = (name) => (name.includes('.') ? name.split('.').pop().toLowerCase() : '');
@@ -35,7 +36,7 @@ const plural = (n, one, few, many) => {
 
 // Итог импорта одной строкой. counts: { added, dupes, skipped, heic, big, huge, broken }.
 export function importSummary(c) {
-  const parts = [`Добавлено ${c.added}`];
+  const parts = [`Добавлено ${c.added}${c.nef ? ` (NEF: ${c.nef})` : ''}`];
   const skipped = [];
   if (c.dupes) skipped.push(`${c.dupes} ${plural(c.dupes, 'дубль', 'дубля', 'дублей')}`);
   if (c.skipped) skipped.push(`${c.skipped} не ${plural(c.skipped, 'фото', 'фото', 'фото')}`);
@@ -45,6 +46,11 @@ export function importSummary(c) {
   let text = parts[0];
   if (skipped.length) text += `, пропущено: ${skipped.join(', ')}`;
   if (c.heic) text += `. HEIC в этом браузере не открывается — сохраните как JPG (${c.heic} ${plural(c.heic, 'файл', 'файла', 'файлов')})`;
+  const np = c.noPreview ?? [];
+  if (np.length) text += `. ${np.slice(0, 3).join(', ')}${np.length > 3 ? ` и ещё ${np.length - 3}` : ''}: внутри нет полного снимка, сохраните как JPG`;
+  const jn = c.jpgAsNef ?? [];
+  if (jn.length) text += `. ${jn.slice(0, 3).join(', ')}${jn.length > 3 ? ` и ещё ${jn.length - 3}` : ''}: это JPG под именем NEF, прочитан как JPG`;
+  if (c.nef) text += '. Из NEF взят встроенный снимок камеры, это не проявка RAW';
   return text;
 }
 

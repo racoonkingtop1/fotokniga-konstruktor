@@ -3,6 +3,8 @@
 
 import { esc, ic, tip, banner, acc } from './html.js';
 import { KEYS, changedCount, STYLES } from '../core/color.js';
+import { PRESETS_MAX } from '../core/presets.js';
+import { ddown, ddOpt, ddGroup, ddNote } from './dropdown.js';
 
 // Вкладки: [id, подпись, группы[[название, ползунки[[ключ, подпись, подсказка-направление, ключ подсказки]]]]]
 export const COLOR_TABS = [
@@ -46,9 +48,25 @@ function row([k, label, hint, tk], v, off) {
   return `<div class="tone"><div class="th"><label for="c-${k}"${tip(tk, 'top')}>${label}</label><output class="tv${v ? ' ch' : ''}">${fmt(k, v) || '0'}</output><button class="rs" data-act="color-reset-one" data-v="${k}" data-fid="col-rs-${k}" aria-label="Сбросить «${label}»"${v && !off ? '' : ' aria-disabled="true"'}${tip('color-reset-one', 'top')}>${ic('undo')}</button></div><input id="c-${k}" class="range zero ${k === 'temp' || k === 'tint' ? `t-${k}` : ''}" type="range" min="-100" max="100" step="1" value="${s}" data-field="col:${k}" data-fid="col-${k}" aria-label="${label}: ${hint}" aria-valuetext="${valueText(k, v)}"${off ? ' disabled' : ''}></div>`;
 }
 
-// cx.color: { values, hidden, err, hist, tab, style, ro }; open — состояние раскрытия блоков панели.
+// Строка «Стиль» (§46.3, §47): список из своих пресетов и готовых стилей + кнопка «Авто». Низ списка — «Сохранить как пресет…».
+function styleRow({ style, presets, preset, dd, ro, n, perr }) {
+  const mine = presets.find((p) => p.id === preset);
+  const st = STYLES.find((x) => x.id === style);
+  const value = st ? esc(st.label) : mine ? `<i>Мой</i>${esc(mine.name)}` : n ? 'Свои значения' : 'Без стиля';
+  const full = presets.length >= PRESETS_MAX;
+  const first = presets.length ? 'p' : 's';
+  const mineHtml = presets.length
+    ? presets.map((p, i) => ddOpt(p.name, { act: 'preset-apply', v: p.id, cur: p.id === preset, off: ro, tk: 'preset-apply', first: i === 0, x: { act: 'preset-del', label: `Удалить пресет «${p.name}»`, tk: 'preset-del' } })).join('')
+    : ddNote('Пока нет своих. Настройте цвет и сохраните');
+  const scroll = `${ddGroup(`Мои пресеты · ${presets.length} из ${PRESETS_MAX}`)}${mineHtml}${ddGroup('Готовые')}${STYLES.map((x, i) => ddOpt(x.label, { act: 'color-style', v: x.id, cur: x.id === style, off: ro, tk: 'color-style', first: first === 's' && i === 0 })).join('')}`;
+  const off = ro || !n || full;
+  const foot = `<div class="dd-o" role="option" tabindex="-1" data-act="preset-save" data-fid="dd-save"${off ? ' aria-disabled="true"' : ''}${tip('preset-save', 'top')}><span class="v">${ic('plus')} Сохранить как пресет…</span></div>${!n && !full ? ddNote('Сначала настройте цвет') : ''}${full ? ddNote(`Не больше ${PRESETS_MAX} своих пресетов. Удалите ненужный`) : ''}`;
+  return `${perr ? banner('bad', esc(perr)) : ''}<div class="field"><span class="lbl">Стиль</span></div><div class="row" style="align-items:flex-start;position:relative">${ddown({ id: 'style', label: 'Стиль', value, open: dd, scroll, foot, tk: 'color-style' })}<button class="btn" data-act="color-auto" data-fid="col-auto"${ro ? ' aria-disabled="true"' : ''}${tip('color-auto', 'top')}>Авто</button></div>`;
+}
+
+// cx.color: { values, hidden, err, hist, tab, style, presets, preset, dd, perr, ro }; open — состояние раскрытия блоков панели.
 export function colorAcc(cx) {
-  const { values, hidden, err, hist: h, ro, tab, style } = cx.color;
+  const { values, hidden, err, hist: h, ro, tab, style, presets = [], preset = null, dd = false, perr = null } = cx.color;
   const v = Object.fromEntries(KEYS.map((k) => [k, values?.[k] ?? 0]));
   const n = changedCount(v);
   const cur = COLOR_TABS.find((t) => t[0] === tab) ?? COLOR_TABS[0];
@@ -56,7 +74,7 @@ export function colorAcc(cx) {
   const bwBtn = cur[0] === 'color' ? `<button class="btn" data-act="color-bw" data-fid="col-bw" aria-pressed="${!!v.bw}"${ro ? ' aria-disabled="true"' : ''}${tip('color-bw', 'top')}>${ic('contrast')}Чёрно-белое</button>` : '';
   const body = `${hist(h)}<div class="row"><button class="btn" style="flex:1" data-act="color-hide" data-fid="col-hide" aria-pressed="${hidden}"${n || hidden ? '' : ' aria-disabled="true"'}${tip('color-before', 'top')}>${ic(hidden ? 'eye' : 'eyeoff')}${hidden ? 'Показать' : 'Скрыть'}</button><button class="btn" style="flex:1" data-act="color-reset-all" data-fid="col-reset"${n && !ro ? '' : ' aria-disabled="true"'}${tip('color-reset-all', 'top')}>${ic('undo')}Сбросить</button></div>
     ${err ? banner('bad', esc(err)) : ''}
-    <div class="field"><span class="lbl">Стили</span></div><div class="chips" style="padding:0"><button class="chip" data-act="color-auto" data-fid="col-auto" aria-pressed="false"${ro ? ' aria-disabled="true"' : ''}${tip('color-auto', 'top')}>Авто</button>${STYLES.map((s) => `<button class="chip" data-act="color-style" data-v="${s.id}" data-fid="col-st-${s.id}" aria-pressed="${s.id === style}"${ro ? ' aria-disabled="true"' : ''}${tip('color-style', 'top')}>${s.label}</button>`).join('')}</div>
+    ${styleRow({ style, presets, preset, dd, ro, n, perr })}
     <div class="seg" role="group" aria-label="Группа ползунков" style="align-self:stretch">${COLOR_TABS.map(([id, t, g]) => { const c = count(g); return `<button style="flex:1" data-act="color-tab" data-v="${id}" data-fid="col-tab-${id}" aria-pressed="${id === cur[0]}"${tip('color-tab', 'top')}>${t}${c ? ` · ${c}` : ''}</button>`; }).join('')}</div>
     ${cur[2].map(([g, rows]) => `<div class="tgroup"><span class="lbl">${g}</span>${rows.map((r) => row(r, v[r[0]], ro)).join('')}</div>`).join('')}${bwBtn}
     ${cx.color.shared > 1 ? banner('info', `Это фото в книге ${cx.color.shared} ${cx.color.sharedWord}. Правка цвета действует везде`) : ''}`;

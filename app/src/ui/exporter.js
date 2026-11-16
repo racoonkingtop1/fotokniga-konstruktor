@@ -3,6 +3,12 @@
 
 import { drawSpread } from './render.js';
 import { finishJpeg, verifyJpeg } from '../core/jpeg.js';
+import { finishPng } from '../core/png.js';
+
+// Умеет ли браузер кодировать формат (WebP: Chrome и Edge да, Safari нет). PNG и JPEG умеют все.
+export function canEncode(mime) {
+  try { const c = document.createElement('canvas'); c.width = 1; c.height = 1; return c.toDataURL(mime).startsWith(`data:${mime}`); } catch { return false; }
+}
 
 export const fail = (code, extra = {}) => Object.assign(new Error(code), { code, ...extra });
 
@@ -36,8 +42,10 @@ export async function selfCheck(bytes, job) {
 export function createExporter({ profile, lib, fonts, metaOf }) {
   let canvas = null;
 
-  // job: { kind, index, name, width, height }; layout — раскладка листа. Возвращает { bytes, info }.
-  async function render(job, layout) {
+  // job: { kind, index, name, width, height, dpi? }; layout — раскладка листа. Возвращает { bytes, info }.
+  // opts (экспорт, §43): { mime: 'image/jpeg' | 'image/png' | 'image/webp', quality }. Без opts — JPG 100 % для печати, как раньше.
+  async function render(job, layout, opts = {}) {
+    const mime = opts.mime ?? 'image/jpeg';
     for (const c of layout.cells) {
       if (c.state === 'missing' || (c.state === 'photo' && !lib.has(c.photo))) throw fail('photo', { photo: nameOf(c.photo, metaOf), job });
     }
@@ -58,20 +66,27 @@ export function createExporter({ profile, lib, fonts, metaOf }) {
       const ctx = canvas.getContext('2d');
       if (!ctx || canvas.width !== job.width) throw fail('memory', { job });
       drawSpread(ctx, layout, (id) => bitmaps.get(id), metaOf, { fonts, onColorFail: () => { throw fail('memory', { job }); } });
-      const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 1));
+      const blob = await new Promise((res) => canvas.toBlob(res, mime, opts.quality ?? 1));
       if (!blob) throw fail('memory', { job });
-      const done = finishJpeg(new Uint8Array(await blob.arrayBuffer()), { dpi: profile.dpi, width: job.width, height: job.height });
-      if (!done.ok) throw fail('size', { job, detail: done.message });
-      out = { bytes: done.bytes, info: done.info };
+      if (blob.type !== mime) throw fail('format', { job, mime });
+      const raw = new Uint8Array(await blob.arrayBuffer());
+      if (mime === 'image/webp') out = { bytes: raw, info: { width: job.width, height: job.height } };
+      else {
+        const done = mime === 'image/png' ? finishPng(raw, { dpi: job.dpi ?? profile.dpi }) : finishJpeg(raw, { dpi: job.dpi ?? profile.dpi, width: job.width, height: job.height });
+        if (!done.ok) throw fail('size', { job, detail: done.message });
+        out = { bytes: done.bytes, info: done.info };
+      }
     } finally {
       for (const bm of bitmaps.values()) bm.close();
     }
-    out.check = await selfCheck(out.bytes, job);   // после закрытия фото: лишней памяти не держим
+    if (mime === 'image/jpeg' && !opts.noCheck) out.check = await selfCheck(out.bytes, job);   // после закрытия фото: лишней памяти не держим
     return out;
   }
 
   return {
     render,
+    // Фото из NEF, проявка которых не вышла (взят снимок камеры): число; список очищается.
+    takeDevFails: () => lib.takeDevFails().length,
     release() { if (canvas) { canvas.width = 1; canvas.height = 1; canvas = null; } },
   };
 }

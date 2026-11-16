@@ -112,7 +112,7 @@ test('W12: пустая ячейка и ненайденное фото свое
 test('приложение подключает подсчёт: photos.js считает по миниатюре, main.js отдаёт в проверки', () => {
   const ph = fs.readFileSync(new URL('../src/ui/photos.js', import.meta.url), 'utf8');
   const mn = fs.readFileSync(new URL('../src/ui/main.js', import.meta.url), 'utf8');
-  assert.match(ph, /darkShare\(/);
+  assert.match(ph, /darkHist\(/);
   assert.match(ph, /dark,/);
   assert.match(mn, /dark: \(id\) => \{[^}]*lib\.dark\.get\(id\)/);   // для фото с правкой цвета — по миниатюре с правками (§40.8)
   assert.match(mn, /darkOf\(bm, v\)/);

@@ -2,6 +2,7 @@
 // Пороги по ЛОГИКА_этап1.md §9: ≥200 хорошее, 150–200 среднее, <150 мелкое (<100 — заметно размыто).
 
 import { MM_PER_INCH } from './profile.js';
+import { tiltMinZoom } from './tilt.js';
 
 export const DPI_GOOD = 200;
 export const DPI_MEDIUM = 150;
@@ -17,8 +18,8 @@ export function effectiveDpi(photo, cell, content = {}) {
     const shown = Math.min(cell.w / pw, cell.h / ph); // мм на px
     return MM_PER_INCH / shown;
   }
-  const zoom = content.crop?.zoom ?? 1;
   const aspect = cell.w / cell.h;
+  const zoom = Math.max(content.crop?.zoom ?? 1, tiltMinZoom(pw, ph, aspect, content.tilt ?? 0));   // наклон сам поднимает масштаб
   let visW;
   let visH;
   if (pw / ph > aspect) { visH = ph / zoom; visW = visH * aspect; }
@@ -26,8 +27,10 @@ export function effectiveDpi(photo, cell, content = {}) {
   return Math.min((visW / cell.w) * MM_PER_INCH, (visH / cell.h) * MM_PER_INCH);
 }
 
-export function qualityLevel(dpi) {
-  if (dpi >= DPI_GOOD) return 'good';
-  if (dpi >= DPI_MEDIUM) return 'medium';
-  return dpi < DPI_BLURRY ? 'blurry' : 'poor';
+// Границы можно менять в «Настройках» (ЛОГИКА §48.3): th = { good, medium, blurry }, по умолчанию 200 / 150 / 100.
+export const DPI_DEFAULT = Object.freeze({ good: DPI_GOOD, medium: DPI_MEDIUM, blurry: DPI_BLURRY });
+export function qualityLevel(dpi, th = DPI_DEFAULT) {
+  if (dpi >= th.good) return 'good';
+  if (dpi >= th.medium) return 'medium';
+  return dpi < th.blurry ? 'blurry' : 'poor';
 }

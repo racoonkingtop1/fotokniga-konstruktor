@@ -18,7 +18,7 @@ const two = (p) => chooseLayout(p, profile, 0, 'two-pages', NOW).project;
 
 test('схема 2: у книги и разворотов есть gutterMm, по умолчанию 1 мм', () => {
   const p = make();
-  assert.equal(SCHEMA, 4);   // 3: поле colors (§40), 4: новые ключи цвета (§40.9)
+  assert.equal(SCHEMA, 6);   // 6: devs (§45); 3: поле colors (§40), 4: новые ключи цвета (§40.9), 5: content.tilt (§44)
   assert.equal(p.book.gutterMm, 1);
   assert.ok(p.spreads.every((s) => s.gutterMm === 1));
   assert.equal(validateProject(p, profile).ok, true);

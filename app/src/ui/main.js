@@ -2,6 +2,8 @@
 // Разметка и классы — из design/components.css; тексты подсказок — design/tips.js; значки — design/icons.js.
 
 import { focusFrame } from '../core/focus.js';
+import { canDevelop, devOf, setPhotoDev, devMessage } from '../core/rawdev.js';
+import { cancelDevelop } from './rawdev.js';
 import { setPhotoColor, colorOf, addSpread, removeSpread, duplicateSpread, planSpreadCount, changeLayer, moveSpread, profileDrift, applyProfileUpdate } from '../core/project.js';
 import { planFormatChange, applyFormatChange, formatAvailability } from '../core/reformat.js';
 import { spreadRange, workArea, profileFor, retarget, formatList, spreadAspect, coverSize, DEFAULT_FORMAT } from '../core/profile.js';
@@ -16,15 +18,22 @@ import {
 import { readLayouts, writeLayouts, addLayout, removeLayout, restoreLayout, nextName, newLayoutId, spreadOnly as shapeSpreadOnly, NAME_MAX } from '../core/layouts.js';
 import { FONTS, PT_MM } from '../core/text.js';
 import { formatShot, captionColor } from '../core/exif.js';
-import { rotateContent, cropContent, fitContent } from '../core/content.js';
+import { rotateContent, cropContent, fitContent, tiltContent } from '../core/content.js';
+import { normTilt } from '../core/tilt.js';
 import { findCell, crossingCells } from '../core/grid.js';
 import { sortPhotos } from '../core/photos.js';
 import { seriesOf, similarOrder, similarNote } from '../core/similar.js';
 import { keysBodyHtml, isHelpKey } from './keys.js';
 import { planBuild, runBuild, DENSITY, DENSITY_KEYS } from '../core/autobuild.js';
 import { runChecks, summarize, LEVELS, crossesFold } from '../core/checks.js';
-import { applyColor, histogram, autoValues, STYLES, matchStyle } from '../core/color.js';
-import { fromSlider } from './colorpanel.js';
+import { applyColor, histogram, autoValues, STYLES, matchStyle, isNeutral } from '../core/color.js';
+import { fromSlider, COLOR_TOOLS, fmt as colorFmt } from './colorpanel.js';
+import { readPresets, writePresets, addPreset, removePreset, restorePreset, matchPreset, nextPresetName, newPresetId, presetSummary, presetValues, KEEP_KEYS } from '../core/presets.js';
+import { readSettings, dpiThresholds } from '../core/settings.js';
+import { qualityLevel } from '../core/quality.js';
+import { shareFromHist } from '../core/darkness.js';
+import { createSettings } from './settings.js';
+import { moveIndex } from '../core/listnav.js';
 import { createStore } from './store.js';
 import { morph } from './morph.js';
 import { drawSpread, sizeCanvas } from './render.js';
@@ -35,6 +44,7 @@ import { esc, ic, tip, btn, pct, plural, lblh, seg } from './html.js';
 import { createIdb } from './idb.js';
 import { createPersist, fsSupported, FILE_TYPES } from './persist.js';
 import { createExporter } from './exporter.js';
+import { createExport } from './exportdlg.js';
 import { createPrint } from './printdlg.js';
 import { createTrial } from './trialprint.js';
 import { openViewer } from './viewer.js';
@@ -67,7 +77,7 @@ async function boot() {
   const lib = createLibrary();
   const ui = {
     first: false, photos: [], sort: 'date', free: false, guides: true, banner: null, narrowOk: false, drag: null, drawer: null, swapFrom: null, focusFid: null,
-    ltab: 'photo', crop: false, dialog: null, booted: false, tourAsked: false, fontsV: 0, snaps: { for: null, list: [], loaded: false, ask: null, edit: null, msg: null }, scope: 'all', reach: { layout: 'this', bg: 'this', spacing: 'this' }, gp: { rows: 2, cols: 2 }, cgp: { rows: 1, cols: 2 }, editText: null,
+    ltab: 'photo', dev: { busy: null, msg: null }, crop: false, dialog: null, booted: false, tourAsked: false, fontsV: 0, snaps: { for: null, list: [], loaded: false, ask: null, edit: null, msg: null }, scope: 'all', reach: { layout: 'this', bg: 'this', spacing: 'this' }, gp: { rows: 2, cols: 2 }, cgp: { rows: 1, cols: 2 }, editText: null,
     open: { layout: true, spacing: true, bg: true, checksrp: false, 'cover-tpl': true, 'cover-bg': true, grid: true, cellgrid: true, pairs: true, fine: false, frame: true, color: true, snap: true },
     colorHide: null, colorHideAt: '', colorErr: null, colorHist: null, colorTab: 'light',
   };
@@ -117,6 +127,11 @@ async function boot() {
   const tourStorage = (() => { try { return window.localStorage; } catch { return { getItem() { throw new Error('нет хранилища'); }, setItem() { throw new Error('нет хранилища'); }, removeItem() { throw new Error('нет хранилища'); } }; } })();
   ui.my = readLayouts(tourStorage);
   ui.myUndo = null;
+  // Свои пресеты цвета (§46): та же схема хранения, что у раскладок.
+  ui.presets = readPresets(tourStorage);
+  ui.presetUndo = null; ui.presetErr = null; ui.dd = false; ui.ddPhoto = null;
+  // Настройки (§48): значения человека и компьютера, в книгу не пишутся.
+  ui.settings = readSettings(tourStorage); ui.setTab = 'presets'; ui.setStoreFail = false;
   const tour = createTour({
     root, isNarrow, storage: tourStorage,
     prepare: () => { ui.drawer = null; render(); },
@@ -126,7 +141,13 @@ async function boot() {
   const fonts = createFonts(() => { ui.fontsV += 1; render(); });
 
   const metaOf = (id) => ui.photos.find((p) => p.id === id);
-  const layoutOf = (i, project = store.get().project) => (i === COVER ? coverLayout(project, profile, metaOf) : spreadLayout(project, profile, i, metaOf));
+  // Уровень качества ячейки (цвет метки, плашка «Качество») считается по границам dpi из «Настроек» (§48.3).
+  const layoutOf = (i, project = store.get().project) => {
+    const L = i === COVER ? coverLayout(project, profile, metaOf) : spreadLayout(project, profile, i, metaOf);
+    const th = dpiThresholds(ui.settings);
+    for (const c of L.cells) if (c.state === 'photo') c.quality = qualityLevel(c.dpi, th);
+    return L;
+  };
   const bitmapOf = (id) => lib.previewOf(id) ?? lib.thumbOf(id);
 
   /* ---------- сохранение: браузер, файл, печать ---------- */
@@ -161,6 +182,28 @@ async function boot() {
     openChecks: () => { ui.dialog = { kind: 'checks' }; render(); },
   });
 
+  const exp = createExport({
+    profile, store, exporter, layoutOf,
+    refresh: () => { if (ui.dialog) ui.dialog.focused = false; render(); },
+    closeDialog: () => { exp.close(); ui.dialog = null; render(); },
+    shell: (...a) => dlgShell(...a),
+  });
+
+  // Окно «Настройки» (§48). Источник для «Заменить значениями фото» берётся при открытии из выбранной ячейки.
+  const settingsSource = () => {
+    const c = selectedCell(); const st = store.get();
+    if (!c || isNeutral(colorOf(st.project, c.photo) ?? {})) return null;
+    const n = layoutOf(st.cur).cells.findIndex((x) => x.id === c.id) + 1;
+    return { photo: c.photo, label: `${metaOf(c.photo)?.name ?? 'фото'} · ${st.cur === COVER ? 'обложка' : `разворот ${st.cur + 1}, ячейка ${n}`}` };
+  };
+  const settings = createSettings({
+    ui, storage: tourStorage, render: () => render(), shell: (...a) => dlgShell(...a), readOnly: () => persist.info().readOnly,
+    source: settingsSource,
+    valuesOf: (photo) => { const v = colorOf(store.get().project, photo); return metaOf(photo) && v && !isNeutral(v) ? v : null; },
+    summary: (values) => presetSummary(values, COLOR_LABEL, colorFmt, 3),
+  });
+  const settingsBusy = () => !!ui.dialog || tour.active() || !!ui.viewer?.open || ui.first || !!ui.preview || print.busy();
+
   const trial = createTrial({ store, layoutOf, bitmapOf, metaOf, fonts, refresh: () => render() });
 
   const say = (kind, text) => { ui.banner = text ? { kind, text } : null; render(); };
@@ -179,17 +222,20 @@ async function boot() {
   const darkMemo = new Map();   // «фото|значения цвета» → доля тёмных, %
   function checks() {
     const s = store.get();
-    const key = `${s.project.revision}|${ui.photos.length}|${ui.fontsV}|${lib.dark.size}|${JSON.stringify(s.project.colors ?? '')}`;
+    const st = ui.settings;
+    const key = `${s.project.revision}|${ui.photos.length}|${ui.fontsV}|${lib.dark.size}|${JSON.stringify(s.project.colors ?? '')}|${st.darkY}|${st.darkShare}|${st.dpiGood}|${st.dpiMedium}|${st.dpiBlurry}`;
     if (memo.key !== key) {
       const ctx = {
         photo: metaOf,
-        dark: (id) => {
+        dark: (id) => {   // кэш хранит гистограмму яркости, доля считается по порогу из «Настроек» (§48.6)
           const v = colorOf(s.project, id);
-          if (!v) return lib.dark.get(id);
+          if (!v) return shareFromHist(lib.dark.get(id), st.darkY) ?? undefined;
           const k = `${id}|${JSON.stringify(v)}`;
           if (!darkMemo.has(k)) { const bm = lib.thumbOf(id); darkMemo.set(k, bm ? darkOf(bm, v) : undefined); }
-          return darkMemo.get(k);
+          return shareFromHist(darkMemo.get(k), st.darkY) ?? undefined;
         },
+        darkShare: st.darkShare,
+        dpi: dpiThresholds(st),
         photos: ui.photos,
         fontState: (f) => fonts.state(f),
         fit: (b, box) => (fonts.state(b.font) === 'ok' ? fitBlock(b, box) : { overflow: false }),
@@ -219,13 +265,60 @@ async function boot() {
     ui.colorHist = { key, h };
     return h;
   }
+  /* ---------- проявка RAW (§45) ---------- */
+  function devContext(s, selCell) {
+    if (!selCell || selCell.state !== 'photo') return null;
+    const m = metaOf(selCell.photo);
+    if (!canDevelop(m)) return null;
+    const failKind = lib.devFailOf(selCell.photo);
+    const msg = ui.dev.msg && ui.dev.msg.photo === selCell.photo ? ui.dev.msg.text : failKind ? devMessage(failKind, m.name) : '';
+    return { on: devOf(s.project, selCell.photo) === 'raw', busy: ui.dev.busy, msg };
+  }
+  // Включить/выключить проявку у одного фото: сначала проверка, потом запись в проект (один шаг «Отменить»).
+  async function setDevOne(photo, on) {
+    if (ui.dev.busy || persist.info().readOnly) return;
+    ui.dev.msg = null;
+    if (on) {
+      ui.dev.busy = { done: 0, total: 1 };
+      render();
+      const r = await lib.tryDevelop(photo);
+      ui.dev.busy = null;
+      if (!r.ok) {
+        if (r.kind !== 'cancel') ui.dev.msg = { photo, text: devMessage(r.kind, metaOf(photo)?.name) };
+        return render();
+      }
+    } else await lib.useCamera(photo);
+    lib.setDev(photo, on);
+    store.commit(setPhotoDev(store.get().project, [photo], on), { keepSel: true });
+    render();
+  }
+  async function setDevAll() {
+    if (ui.dev.busy || persist.info().readOnly) return;
+    const ids = ui.photos.filter((p) => canDevelop(p) && lib.has(p.id) && devOf(store.get().project, p.id) !== 'raw').map((p) => p.id);
+    if (!ids.length) return say('info', 'Все NEF книги уже проявляются');
+    ui.dev.msg = null;
+    const ok = [], failed = [];
+    let stopped = false;
+    for (let i = 0; i < ids.length; i++) {
+      ui.dev.busy = { done: i, total: ids.length };
+      render();
+      const r = await lib.tryDevelop(ids[i]);
+      if (r.ok) ok.push(ids[i]); else if (r.kind === 'cancel') { stopped = true; break; } else failed.push({ id: ids[i], kind: r.kind });
+    }
+    ui.dev.busy = null;
+    if (stopped) { for (const id of ok) await lib.useCamera(id); return render(); }
+    if (ok.length) { for (const id of ok) lib.setDev(id, true); store.commit(setPhotoDev(store.get().project, ok, true), { keepSel: true }); }
+    if (failed.length) say('warn', `Проявлено ${ok.length}, не вышло ${failed.length}: ${devMessage(failed[0].kind, metaOf(failed[0].id)?.name)}`);
+    else say('ok', `Проявка включена у ${ok.length} ${plural(ok.length, 'фото', 'фото', 'фото')} из NEF`);
+  }
   function colorContext(s, isCover, selCell, content) {
-    if (!selCell || selCell.state !== 'photo' || !content || (isCover && s.project.cover.template === 'ready')) return null;
+    if (!selCell || selCell.state !== 'photo' || !content || (isCover && s.project.cover.template === 'ready')) { ui.dd = false; return null; }
     const photo = selCell.photo;
+    if (ui.dd && ui.ddPhoto !== photo) ui.dd = false;
     const values = colorOf(s.project, photo) ?? {};
     const hidden = ui.colorHide === photo;
     const shared = usage(s.project).get(photo) ?? 1;
-    return { photo, values, hidden, err: ui.colorErr, hist: histFor(photo, values, hidden), tab: ui.colorTab, style: matchStyle(values), ro: persist.info().readOnly, shared, sharedWord: plural(shared, 'раз', 'раза', 'раз') };
+    return { photo, values, hidden, err: ui.colorErr, hist: histFor(photo, values, hidden), tab: ui.colorTab, style: matchStyle(values), presets: ui.presets, preset: matchPreset(values, ui.presets, ui.settings.keepExpWb ? KEEP_KEYS : []), dd: ui.dd, perr: ui.presetErr, ro: persist.info().readOnly, shared, sharedWord: plural(shared, 'раз', 'раза', 'раз') };
   }
   // Меняет значения цвета фото. live — движение ползунка (в историю не идёт), иначе один шаг «Отменить».
   function setPhotoValues(photo, values, live) {
@@ -259,12 +352,13 @@ async function boot() {
       };
     }
     const color = colorContext(s, isCover, selCell, content);
+    const dev = devContext(s, selCell);
     const chk = checks();
     const narrow = isNarrow();
     const formats = ui.ltab === 'book' && !narrow ? formatList(catalog).map((f) => { const av = formatAvailability(s.project, resolve(f.id)); return { ...f, current: f.id === s.project.format, na: f.id !== s.project.format && !av.ok ? av.short : null }; }) : null;
     const bk = persist.info();
     const snapsCx = { list: ui.snaps.list, ask: ui.snaps.ask, edit: ui.snaps.edit, msg: ui.snaps.msg, loaded: ui.snaps.loaded, idb: bk.idbOk, ro: bk.readOnly };
-    return { s, ui, profile, narrow, formats, my: ui.my, snaps: snapsCx, project: s.project, isCover, page, sel: s.sel, selCell, selText, content, color, foldCell, merge, meta: metaOf, loaded: (id) => lib.has(id), usage: usage(s.project), checks: chk, checkSum: summarize(chk), checksHtml: checksList(chk, 'rp') };
+    return { s, ui, profile, narrow, formats, my: ui.my, snaps: snapsCx, project: s.project, isCover, page, sel: s.sel, selCell, selText, content, color, dev, foldCell, merge, meta: metaOf, loaded: (id) => lib.has(id), usage: usage(s.project), checks: chk, checkSum: summarize(chk), checksHtml: checksList(chk, 'rp') };
   }
 
   /* ---------- разметка ---------- */
@@ -277,7 +371,7 @@ async function boot() {
     ${isNarrow() ? '' : `<span class="savestate" role="status" tabindex="0"${tip(SAVE_TIP[persist.status().id])}>${esc(persist.status().text)}</span>`}
     <span class="sp"></span>
     ${btn('undo', 'undo', { id: 'undo', off: !store.canUndo() })}${btn('redo', 'redo', { id: 'redo', off: !store.canRedo() })}${chk}
-    ${isNarrow() ? '' : `${btn('flip', 'flip', { id: 'flip' })}${btn('link', 'copy-link', { id: 'copy-link' })}${btn('share', 'share', { id: 'share' })}${btn('keys', 'keys', { id: 'keys-open' })}<button class="btn icon ghost" data-act="tour-start" data-fid="tour-start" data-tour="help" aria-label="${esc(TP.tour[0])}"${tourBusy() || tour.active() ? ' aria-disabled="true"' : ''}${tip('tour')}>${ic('q')}</button>`}
+    ${isNarrow() ? '' : `${btn('flip', 'flip', { id: 'flip' })}${btn('link', 'copy-link', { id: 'copy-link' })}${btn('share', 'share', { id: 'share' })}${btn('keys', 'keys', { id: 'keys-open' })}${btn('settings', 'settings', { id: 'settings-open', off: settingsBusy() })}<button class="btn icon ghost" data-act="tour-start" data-fid="tour-start" data-tour="help" aria-label="${esc(TP.tour[0])}"${tourBusy() || tour.active() ? ' aria-disabled="true"' : ''}${tip('tour')}>${ic('q')}</button>`}
     ${isNarrow() ? btn('save', 'save-file', { id: 'save-file' }) : `<button class="btn" data-act="save-file" data-fid="save-file" data-tour="save"${tip('save-file')}>${ic('save')}Сохранить</button><button class="btn primary" data-act="print" data-fid="print" data-tour="print"${tip('save-print')}>${ic('download')}Для печати</button>`}</header>`;
   }
 
@@ -309,7 +403,7 @@ async function boot() {
     if (ui.ltab !== 'photo') return leftPanelHtml(cx);
     const head = `${ltabsHtml('photo')}<div class="head"><h2>Фото</h2>${btn('folder', 'add-photos', { id: 'add-photos' })}</div>`;
     if (!ui.photos.length) {
-      return `<aside class="rail" aria-label="Фото">${head}<div class="empty-state" style="flex:1">${ic('image')}<b>Здесь будут ваши фото</b><span>Перетащите их или выберите папку</span><button class="btn primary" data-act="add-photos" data-fid="empty-add">${ic('folder')}Выбрать папку</button><span class="hint">JPG, PNG, WebP. HEIC в этом браузере не открывается</span></div></aside>`;
+      return `<aside class="rail" aria-label="Фото">${head}<div class="empty-state" style="flex:1">${ic('image')}<b>Здесь будут ваши фото</b><span>Перетащите их или выберите папку</span><button class="btn primary" data-act="add-photos" data-fid="empty-add">${ic('folder')}Выбрать папку</button><span class="hint">JPG, PNG, WebP, NEF. HEIC в этом браузере не открывается</span></div></aside>`;
     }
     const g = photoGrid(used);
     const ro = persist.info().readOnly;
@@ -362,7 +456,7 @@ async function boot() {
     const hasSel = !!cx.selCell;
     const hint = `<div class="banner info" style="margin:0 var(--s4) var(--s2)">${ic('info')}<span class="t">${hasSel ? 'Нажмите фото: оно встанет в выбранную ячейку' : 'Сначала нажмите ячейку на развороте'}</span></div>`;
     const add = `<div style="padding:0 var(--s4) var(--s3)"><button class="btn" style="width:100%" data-act="add-photos" data-fid="drawer-add">${ic('folder')}Выбрать файлы</button></div>`;
-    if (!ui.photos.length) return `${hint}<div class="empty-state">${ic('image')}<b>Здесь будут ваши фото</b><span class="hint">JPG, PNG, WebP. HEIC в этом браузере не открывается</span></div>${add}`;
+    if (!ui.photos.length) return `${hint}<div class="empty-state">${ic('image')}<b>Здесь будут ваши фото</b><span class="hint">JPG, PNG, WebP, NEF. HEIC в этом браузере не открывается</span></div>${add}`;
     const g = photoGrid(cx.usage);
     return `${hint}${g.chips}${g.note ? `<div class="hint" style="padding:0 var(--s4) var(--s2)">${g.note}</div>` : ''}<div class="photos">${g.items}</div>${add}`;
   }
@@ -394,6 +488,7 @@ async function boot() {
       <span class="hint">Прослойку и число разворотов меняют корешок и обложку: это на компьютере</span>
       ${snapsAcc(cx)}
       <button class="btn" data-act="flip" data-fid="flip-book"${tip('flip')}>${ic('flip')}Листать книгу</button>
+      <button class="btn" data-act="settings-open" data-fid="settings-m"${settingsBusy() ? ' aria-disabled="true"' : ''}>${ic('settings')}Настройки</button>
       <button class="btn" data-act="tour-start" data-fid="tour-start-m"${tourBusy() ? ' aria-disabled="true"' : ''}>${ic('q')}Показать обучение</button>`);
   }
 
@@ -441,8 +536,31 @@ async function boot() {
     const left = ((r.x + r.w / 2) / W) * 100;
     const below = r.y / H < 0.2;
     const top = (below ? (r.y + r.h) / H : r.y / H) * 100;
-    return `<div class="pillbar" data-fid="pill" style="left:${left}%;top:${top}%;transform:translate(-50%,${below ? '12px' : 'calc(-100% - 8px)'})" role="toolbar" aria-label="${label}">${inner}</div>`;
+    // Начальное положение в процентах (до первого замера); точное, с удержанием в границах, ставит placePill().
+    return `<div class="pillbar" data-fid="pill" data-ax="${left / 100}" data-ay0="${r.y / H}" data-ay1="${(r.y + r.h) / H}" style="left:${left}%;top:${top}%;transform:translate(-50%,${below ? '12px' : 'calc(-100% - 8px)'})" role="toolbar" aria-label="${label}">${inner}</div>`;
   };
+
+  // Окошко быстрых действий всегда целиком внутри разворота, с отступом PILL_GAP от краёв (ЛОГИКА §44).
+  const PILL_GAP = 6;
+  function placePill() {
+    const el = root.querySelector('.pillbar');
+    const box = el?.offsetParent;
+    if (!el || !box || el.dataset.ax === undefined) return;
+    const W = box.clientWidth; const H = box.clientHeight;
+    const w = el.offsetWidth; const h = el.offsetHeight;
+    if (!W || !H) return;
+    const ay0 = parseFloat(el.dataset.ay0) * H; const ay1 = parseFloat(el.dataset.ay1) * H;
+    const up = ay0 - h - 8; const down = ay1 + 12;
+    let top;
+    if (up >= PILL_GAP) top = up;                       // над ячейкой
+    else if (down + h <= H - PILL_GAP) top = down;      // не поместилось сверху — под ячейкой
+    else top = Math.min(Math.max(PILL_GAP, up), H - h - PILL_GAP);   // ни там ни там — поверх ячейки, но внутри разворота
+    top = Math.max(PILL_GAP, Math.min(top, H - h - PILL_GAP));
+    const left = Math.max(PILL_GAP, Math.min(parseFloat(el.dataset.ax) * W - w / 2, W - w - PILL_GAP));
+    el.style.transform = 'none';
+    el.style.left = `${Math.round(left)}px`;
+    el.style.top = `${Math.round(top)}px`;
+  }
 
   function pillHtml(cx, W, H) {
     const c = cx.selCell;
@@ -534,7 +652,9 @@ async function boot() {
       if (c.state === 'empty') return `<div class="cell empty${sel}" ${common}><span>${ic('plus')}Перетащите фото или нажмите</span></div>`;
       if (c.state === 'missing') return `<div class="cell missing${sel}" ${common}><div>${ic('q')}<br>Фото не найдено<br>${esc(metaOf(c.photo)?.name ?? '')}</div></div>`;
       const q = c.quality !== 'good' ? `<span class="q ${QCLS[c.quality]}"${tip(QTIP[c.quality], 'top')}>${Math.round(c.dpi)} dpi${c.quality === 'blurry' ? ' · размыто' : ''}</span>` : '';
-      return `<div class="cell${sel}${crop}" draggable="${crop ? 'false' : 'true'}" ${common}>${q}</div>`;
+      const rotH = sel && !isNarrow() && !persist.info().readOnly && cx.content?.fit !== 'contain' ? `<button class="rothandle" data-rot-handle data-fid="rot-handle" draggable="false" aria-label="${esc(TP['tilt-handle'][0])}"${tip('tilt-handle', 'top')}>${ic('rotate')}</button>` : '';
+      const grid3 = sel && ui.tilting ? '<i class="tgrid" aria-hidden="true"></i>' : '';
+      return `<div class="cell${sel}${crop}" draggable="${crop ? 'false' : 'true'}" ${common}>${q}${grid3}${rotH}</div>`;
     }).join('');
     const texts = (L.texts ?? []).filter((t) => !t.disabled).map((t) => `<div class="tbox${s.sel === t.id ? ' sel' : ''}${t.vertical ? ' vertical' : ''}" data-text="${esc(t.id)}" role="button" tabindex="0" aria-label="${t.role === 'text' ? 'Текст' : esc(t.role)}" style="${pct(W, H, t.rect)}"></div>`).join('');
     let g = '';
@@ -622,11 +742,14 @@ async function boot() {
     if (d.kind === 'restore') return restoreHtml(d);
     if (d.kind === 'share') return shareHtml(d);
     if (d.kind === 'print') return print.html();
+    if (d.kind === 'export') return exp.html();
     if (d.kind === 'trial') return trial.active() ? trial.html(dlgShell) : '';
     if (d.kind === 'version') return versionHtml(d);
     if (d.kind === 'recent') return recentHtml(d);
     if (d.kind === 'new') return newBookHtml(d);
     if (d.kind === 'mylayout') return myLayoutHtml(d);
+    if (d.kind === 'preset') return presetHtml(d);
+    if (d.kind === 'settings') return settings.html();
     if (d.kind === 'openerr') {
       return `<div class="scrim" data-act="dlg-cancel-bg"><div class="dialog" role="dialog" aria-modal="true" aria-label="Книга не открылась"><div class="dh"><h3>Книга не открылась</h3>${btn('close', 'close', { id: 'dlg-cancel' })}</div>
         <div class="db"><div class="banner bad">${ic('warn')}<span class="t">${esc(d.text)}</span></div>${d.name ? `<span class="hint">${esc(d.name)}</span>` : ''}</div>
@@ -774,6 +897,76 @@ async function boot() {
     render();
   }
 
+  /* ---------- свои пресеты цвета (§46) ---------- */
+  const COLOR_LABEL = { ...Object.fromEntries(COLOR_TOOLS.flatMap(([, rows]) => rows.map(([k, l]) => [k, l]))), bw: 'Чёрно-белое' };
+  function presetHtml(d) {
+    const sm = presetSummary(d.values, COLOR_LABEL, colorFmt);
+    const body = `<div class="field"><label for="pr-name">Название</label><input class="inp${d.err ? ' err' : ''}" id="pr-name" value="${esc(d.name)}" maxlength="${NAME_MAX}" autocomplete="off" data-prname data-fid="pr-name" data-autofocus${d.err ? ' aria-invalid="true"' : ''} aria-describedby="pr-hint"><span class="hint${d.err ? ' err' : ''}" id="pr-hint" role="${d.err ? 'alert' : 'status'}">${esc(d.err ?? 'До 24 знаков. Сохранятся только значения цвета, не фото и не кадр')}</span></div><div class="banner info">${ic('info')}<span class="t">Сохранится: ${sm.count} из ${sm.total} значений. ${esc(sm.text)}</span></div><span class="hint">Пресеты живут в этом браузере. Если очистить данные браузера, они пропадут; в готовых книгах цвет остаётся</span>`;
+    return dlgShell('Сохранить пресет цвета', body, '<button class="btn" data-act="dlg-cancel" data-fid="dlg-cancel2">Отмена</button><button class="btn primary" data-act="preset-ok" data-fid="preset-ok">Сохранить</button>');
+  }
+  // Запись коллекции: нет доступа к хранилищу — пресеты остаются в памяти страницы, человек об этом знает (§46.5).
+  function presetCommit(list, okText, extra = {}) {
+    ui.presets = list;
+    const wrote = writePresets(tourStorage, list);
+    ui.presetErr = wrote ? null : 'Браузер не даёт сохранить пресет. Он пока живёт только в этом окне';
+    ui.banner = { kind: 'ok', text: okText, ...extra };
+  }
+  function presetOpen() {
+    const c = selectedCell();
+    if (!c || c.state !== 'photo' || persist.info().readOnly) return;
+    const values = colorOf(store.get().project, c.photo) ?? {};
+    ui.dd = false;
+    ui.dialog = { kind: 'preset', name: nextPresetName(ui.presets), err: null, values: { ...values } };
+    ui.focusFid = 'pr-name';
+    render();
+  }
+  function presetSave() {
+    const d = ui.dialog;
+    if (d?.kind !== 'preset') return;
+    const r = addPreset(ui.presets, d.values, d.name, newPresetId());
+    if (!r.ok) { d.err = r.message; ui.focusFid = 'pr-name'; return render(); }
+    ui.dialog = null;
+    presetCommit(r.list, `Пресет «${r.item.name}» сохранён`);
+    ui.focusFid = 'dd-t-style';
+    render();
+  }
+  function presetApply(id) {
+    const c = selectedCell(); const p = ui.presets.find((x) => x.id === id);
+    if (!c || c.state !== 'photo' || !p || persist.info().readOnly) return;
+    ui.dd = false; ui.focusFid = 'dd-t-style';
+    const cur = colorOf(store.get().project, c.photo) ?? {};
+    const keep = ui.settings.keepExpWb;   // §48.2: экспозиция и баланс белого остаются у фото
+    if (matchPreset(cur, [p], keep ? KEEP_KEYS : [])) return render();   // уже равно пресету: шага истории нет (§46.4)
+    return setPhotoValues(c.photo, presetValues(p.v, cur, keep), false);
+  }
+  function presetDelete(id) {
+    if (persist.info().readOnly) return;
+    const r = removePreset(ui.presets, id);
+    if (!r.ok) return;
+    ui.presetUndo = { item: r.item, index: r.index };
+    presetCommit(r.list, `Пресет «${r.item.name}» удалён`, { action: { act: 'preset-restore', label: 'Вернуть' } });
+    ui.focusFid = ui.presets.length ? 'dd-first' : 'dd-t-style';
+    render();
+  }
+  function presetRestore() {
+    const u = ui.presetUndo;
+    ui.presetUndo = null;
+    if (!u) return;
+    const r = restorePreset(ui.presets, u.item, u.index);
+    if (!r.ok) return say('warn', r.message);
+    presetCommit(r.list, `Пресет «${u.item.name}» возвращён`);
+    render();
+  }
+  // Выпадающий список «Стиль» (§47): открыть/закрыть; при открытии фокус на выбранную строку, иначе на первую.
+  function ddToggle() {
+    const c = selectedCell();
+    if (!c || c.state !== 'photo') return;
+    ui.dd = !ui.dd; ui.ddPhoto = c.photo;
+    ui.focusFid = ui.dd ? 'dd-cur' : 'dd-t-style';
+    render();
+    if (ui.dd && !root.querySelector('[data-fid="dd-cur"]')) root.querySelector('[data-fid="dd-first"]')?.focus();
+  }
+
   // Листалка (§19): снимок книги на момент открытия; книга закрыта, если на экране обложка, иначе раскрыта на текущем развороте.
   function openFlip() {
     if (ui.viewer?.open || ui.first) return;
@@ -821,6 +1014,7 @@ async function boot() {
     if (ui.colorHideAt !== hideAt) { ui.colorHideAt = hideAt; ui.colorHide = null; }   // «Скрыть» действует, пока выбрано то же фото на том же развороте
     const bk = persist.info();
     if (!ui.first && bk.idbOk && ui.snaps.for !== bk.id) { Object.assign(ui.snaps, { for: bk.id, list: [], loaded: false, ask: null, edit: null, msg: null }); refreshSnaps(); }
+    lib.syncDevs(Object.keys(store.get().project.devs ?? {}));
     const cx = context();
     const keep = { rail: root.querySelector('.photos')?.scrollTop ?? 0, lbody: root.querySelector('.rail .pbody')?.scrollTop ?? 0, panel: root.querySelector('.panel .pbody')?.scrollTop ?? 0, film: root.querySelector('.film')?.scrollLeft ?? 0 };
     const focus = document.activeElement?.dataset?.fid;
@@ -847,6 +1041,7 @@ async function boot() {
     root.classList.toggle('has-dialog', !!ui.dialog);
     revealCurrent();
     paint();
+    placePill();
     panePlace();
     loadPreviews();
     tour.place();
@@ -895,7 +1090,7 @@ async function boot() {
     if (!todo.length) return;
     const at = s.cur;
     await Promise.all(todo.map((id) => lib.ensurePreview(id, ids)));
-    if (store.get().cur === at) paint();
+    if (store.get().cur === at) { paint(); if (todo.some((id) => lib.devFailOf(id))) render(); }
   }
 
   /* ---------- действия ---------- */
@@ -929,7 +1124,7 @@ async function boot() {
       say('bad', 'Не удалось открыть папку. Перетащите фото на экран');
       return;
     }
-    const inp = Object.assign(document.createElement('input'), { type: 'file', multiple: true, accept: 'image/jpeg,image/png,image/webp,.heic,.heif' });
+    const inp = Object.assign(document.createElement('input'), { type: 'file', multiple: true, accept: 'image/jpeg,image/png,image/webp,.nef,.heic,.heif' });
     inp.onchange = () => importList([...inp.files].map((file) => ({ file, path: file.name })));
     inp.click();
   }
@@ -1141,7 +1336,9 @@ async function boot() {
 
   const closeDialog = () => {
     if (ui.dialog?.kind === 'tour-ask') return tourNo();   // Esc и ✕ = «Не сейчас» (§24.2)
-    if (print.busy() || ui.dialog?.phase === 'run') return; print.close(); trial.close(); ui.dialog = null; render();
+    if (print.busy() || exp.busy() || ui.dialog?.phase === 'run') return;
+    if (ui.dialog?.kind === 'settings') ui.focusFid = isNarrow() ? 'settings-m' : 'settings-open';
+    print.close(); exp.close(); trial.close(); ui.dialog = null; render();
   };
   function tourNo() { writeTour(tourStorage, 'skipped'); ui.dialog = null; say('info', isNarrow() ? 'Обучение закрыто. Его можно запустить в «Книга» → «Показать обучение»' : 'Обучение закрыто. Вернуться к нему можно кнопкой «?» в шапке'); }
   function tourYes() { ui.dialog = null; render(); tour.start({ record: true }); }
@@ -1519,6 +1716,16 @@ async function boot() {
       if (r.ok) { if (live) store.preview(r.project); else store.commit(r.project); render(); }
       return;
     }
+    if (f === 'tilt') {
+      const c = selectedCell();
+      if (!c || persist.info().readOnly) return;
+      const s = store.get();
+      const r = editContent(s.project, context().isCover ? 'cover' : s.cur, c.id, (ct) => tiltContent(ct, Number(el.value) / 10));
+      ui.tilting = !!live;   // сетка 3×3 видна, пока ползунок в движении
+      if (r.ok) { if (live) store.preview(r.project); else store.commit(r.project); }
+      render();
+      return;
+    }
     if (f.startsWith('col:')) {
       const c = selectedCell();
       if (!c || persist.info().readOnly) return;
@@ -1612,6 +1819,8 @@ async function boot() {
 
   /* ---------- события ---------- */
   root.addEventListener('click', (e) => {
+    if (e.target.closest?.('[data-rot-handle]')) return;   // уголок поворота не снимает выбор ячейки
+    if (ui.dd && !e.target.closest?.('.dd')) { ui.dd = false; render(); }   // нажатие вне списка «Стиль» закрывает его (§47.2)
     const t = e.target.closest('[data-act],[data-go],[data-preset],[data-my],[data-step],[data-acc],[data-cell],[data-photo],[data-text]');
     if (!t || t.getAttribute('aria-disabled') === 'true') return;
     if (t.dataset.act === 'dlg-cancel-bg' && e.target !== t) return;
@@ -1669,7 +1878,7 @@ async function boot() {
       case 'sort': ui.sort = SORT_NEXT[ui.sort] ?? 'date'; return render();
       case 'guides-on': ui.guides = true; return render();
       case 'color-tab': { ui.colorTab = d.v; return render(); }
-      case 'color-style': { const c = selectedCell(); const st = STYLES.find((x) => x.id === d.v); if (!c || !st || persist.info().readOnly) return; return setPhotoValues(c.photo, { ...st.v }, false); }
+      case 'color-style': { const c = selectedCell(); const st = STYLES.find((x) => x.id === d.v); if (!c || !st || persist.info().readOnly) return; ui.dd = false; ui.focusFid = 'dd-t-style'; return setPhotoValues(c.photo, { ...st.v }, false); }
       case 'color-bw': { const c = selectedCell(); if (!c || persist.info().readOnly) return; const cur = { ...(colorOf(store.get().project, c.photo) ?? {}) }; if (cur.bw) delete cur.bw; else cur.bw = 1; return setPhotoValues(c.photo, cur, false); }
       case 'color-auto': {
         const c = selectedCell(); if (!c || persist.info().readOnly) return;
@@ -1698,6 +1907,7 @@ async function boot() {
       case 'tour-no': return tourNo();
       case 'tour-start': return tourAgain();
       case 'keys-open': return openKeys();
+      case 'settings-open': if (settingsBusy()) return; return settings.open();
       case 'checks': ui.dialog = { kind: 'checks' }; return render();
       case 'flip': return openFlip();
       case 'preview': ui.preview = true; ui.crop = false; ui.focusFid = 'preview-close'; return render();
@@ -1717,6 +1927,7 @@ async function boot() {
       case 'trial-mode': return void trial.setMode(d.v);
       case 'trial-cover': return void trial.toggleCover();
       case 'trial-print': return void trial.print();
+      case 'export-open': exp.open(); ui.dialog = { kind: 'export' }; return render();
       case 'print': print.open(); ui.dialog = { kind: 'print' }; return render();
       case 'recent': return void openRecentList();
       case 'new-book': ui.dialog = { kind: 'new', ...newBookDefaults() }; return render();
@@ -1747,6 +1958,12 @@ async function boot() {
         ui.dialog = { kind: 'format', plan, run: () => changeFormat(d.v) };
         return render();
       }
+      case 'dd-toggle': return ddToggle();
+      case 'preset-save': return presetOpen();
+      case 'preset-ok': return presetSave();
+      case 'preset-apply': return presetApply(d.v);
+      case 'preset-del': return presetDelete(d.v);
+      case 'preset-restore': return presetRestore();
       case 'my-save': ui.dialog = { kind: 'mylayout', name: nextName(ui.my), err: null }; return render();
       case 'my-ok': return mySave();
       case 'my-del': return myDelete(d.id);
@@ -1771,7 +1988,11 @@ async function boot() {
       case 'reach-layout': case 'reach-bg': case 'reach-spacing': ui.reach[d.act.slice(6)] = d.v; return render();
       case 'bg-reset': return apply(setSpreadBg(s.project, s.cur, null));
       case 'fit': return void editSelected((c) => fitContent(c, d.v));
+      case 'dev': { const c = selectedCell(); return c ? void setDevOne(c.photo, d.v === 'raw') : undefined; }
+      case 'dev-all': return void setDevAll();
+      case 'dev-cancel': return cancelDevelop();
       case 'rotate': return void editSelected(rotateContent);
+      case 'tilt-reset': ui.tilting = false; return void editSelected((ct) => tiltContent(ct, 0));
       case 'crop': if (!isNarrow() && selectedCell()) ui.crop = true; return render();
       case 'crop-done': ui.crop = false; return render();
       case 'swap': ui.crop = false; ui.ltab = 'photo'; if (isNarrow()) return openDrawer('photo'); return say('info', 'Нажмите другое фото в ленте слева');
@@ -1805,7 +2026,9 @@ async function boot() {
       case 'aware-cell': { if (!s.sel) return; return void apply(setAwareFold(s.project, s.cur, s.sel, e.target.checked)); }
       case 'aware': { const cx = context(); if (!cx.selText) return; return void apply(setAwareFold(s.project, s.cur, cx.selText.id, e.target.checked)); }
       default:
+        if (ui.dialog?.kind === 'settings' && settings.act(d.act, d)) return;
         if (d.act?.startsWith('pt-')) return void print.act(d.act, d, e);
+        if (d.act?.startsWith('ex-')) return void exp.act(d.act, d);
     }
   });
 
@@ -1816,6 +2039,8 @@ async function boot() {
     if (el.matches('[data-pt-name]')) return void print.act('pt-name', { v: el.value }, e);
     if (el.matches('[data-share]') && ui.dialog?.kind === 'share') { ui.dialog.name = el.value; return; }
     if (el.matches('[data-nb]') && ui.dialog?.kind === 'new') { ui.dialog[el.dataset.nb] = el.value; return render(); }
+    if (ui.dialog?.kind === 'settings' && settings.input(el)) return;
+    if (el.matches('[data-prname]') && ui.dialog?.kind === 'preset') { ui.dialog.name = el.value; ui.dialog.err = null; return; }
     if (el.matches('[data-myname]') && ui.dialog?.kind === 'mylayout') { ui.dialog.name = el.value; ui.dialog.err = null; return; }
     if (el.matches('[data-field]') && el.dataset.field !== 'title') setField(el, true);
   });
@@ -1917,7 +2142,7 @@ async function boot() {
   let panning = null;
   root.addEventListener('pointerdown', (e) => {
     const el = e.target.closest('.cell.cropping');
-    if (!el || e.button !== 0) return;
+    if (!el || e.button !== 0 || e.target.closest('[data-rot-handle]')) return;
     const c = selectedCell();
     const sp = root.querySelector('.spread');
     if (!c || !sp) return;
@@ -1932,6 +2157,32 @@ async function boot() {
     e.preventDefault();
   });
   const page = () => layoutOf(store.get().cur);
+  /* уголок поворота: тянуть по кругу вокруг центра ячейки; Shift — шаг 5° */
+  let rotating = null;
+  root.addEventListener('pointerdown', (e) => {
+    const h = e.target.closest?.('[data-rot-handle]');
+    if (!h || e.button !== 0) return;
+    const c = selectedCell(); const cell = h.closest('.cell');
+    if (!c || !cell || persist.info().readOnly) return;
+    const r = cell.getBoundingClientRect();
+    const x0 = r.left + r.width / 2; const y0 = r.top + r.height / 2;
+    rotating = { x0, y0, a0: Math.atan2(e.clientY - y0, e.clientX - x0), t0: context().content?.tilt ?? 0, id: c.id, moved: false };
+    ui.tilting = true;
+    try { h.setPointerCapture(e.pointerId); } catch { /* указатель мог исчезнуть */ }
+    e.preventDefault(); e.stopPropagation();
+  });
+  root.addEventListener('pointermove', (e) => {
+    if (!rotating) return;
+    const q = rotating;
+    let t = normTilt(q.t0 + ((Math.atan2(e.clientY - q.y0, e.clientX - q.x0) - q.a0) * 180) / Math.PI);
+    if (e.shiftKey) t = normTilt(Math.round(t / 5) * 5);
+    const s = store.get();
+    const r = editContent(s.project, s.cur === COVER ? 'cover' : s.cur, q.id, (ct) => tiltContent(ct, t));
+    if (r.ok) { q.moved = true; store.preview(r.project); render(); }
+  });
+  const endRot = () => { if (!rotating) return; const moved = rotating.moved; rotating = null; ui.tilting = false; if (moved) store.commit(store.get().project); render(); };
+  root.addEventListener('pointerup', endRot);
+  root.addEventListener('pointercancel', endRot);
   root.addEventListener('pointermove', (e) => {
     if (!panning) return;
     const p = panning;
@@ -2072,6 +2323,7 @@ async function boot() {
       if (e.key === 'Escape') { e.preventDefault(); ui.preview = false; ui.focusFid = 'preview'; return render(); }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); return go(store.get().cur + (e.key === 'ArrowLeft' ? -1 : 1)); }
     }
+    if (ui.dialog?.kind === 'settings' && settings.key(e)) return;
     if (e.key === 'Escape' && ui.dialog) return closeDialog();
     if (e.key === 'Escape' && ui.drawer) return closeDrawer();
     if (e.key === 'Escape' && ui.swapFrom) { ui.swapFrom = null; return say(null, null); }
@@ -2090,6 +2342,22 @@ async function boot() {
       ui.dialog.format = to; ui.dialog.layer = layerFor(resolve(to), ui.dialog.layer); ui.focusFid = `nb-format-${to}`;
       return render();
     }
+    if (e.key === 'Enter' && ui.dialog?.kind === 'preset' && e.target.matches('[data-prname]')) { e.preventDefault(); return void presetSave(); }
+    if (ui.dd && !ui.dialog) {
+      if (e.key === 'Escape') { e.preventDefault(); ui.dd = false; ui.focusFid = 'dd-t-style'; return render(); }
+      if (e.target.closest?.('.dd-l')) {
+        const items = [...root.querySelectorAll('.dd-l .dd-o:not([aria-disabled="true"])')];
+        const i = items.indexOf(e.target.closest('.dd-o'));
+        if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.dd-o')) { e.preventDefault(); return void e.target.click(); }
+        if (e.key === 'Delete' && e.target.matches('.dd-o[data-act="preset-apply"]')) { e.preventDefault(); return presetDelete(e.target.dataset.v); }
+        if (e.key === 'ArrowRight' && e.target.matches('.dd-o') && e.target.querySelector('.dd-x')) { e.preventDefault(); return void e.target.querySelector('.dd-x').focus(); }
+        if (e.key === 'ArrowLeft' && e.target.matches('.dd-x')) { e.preventDefault(); return void e.target.closest('.dd-o').focus(); }
+        const to = moveIndex(e.key, i, items.length);
+        if (to != null) { e.preventDefault(); return void items[to].focus(); }
+        if (e.key === 'Tab') { ui.dd = false; return render(); }
+      }
+    }
+    if (e.key === 'ArrowDown' && !ui.dialog && !ui.dd && e.target.matches?.('[data-fid="dd-t-style"]')) { e.preventDefault(); return ddToggle(); }
     if (e.key === 'Enter' && ui.dialog?.kind === 'mylayout' && e.target.matches('[data-myname]')) { e.preventDefault(); return void mySave(); }
     if (e.key === 'Enter' && ui.dialog?.kind === 'new' && e.target.matches('[data-nb]')) { e.preventDefault(); return void createBook(); }
     if (e.key === 'Tab' && ui.dialog) {
@@ -2139,7 +2407,7 @@ async function boot() {
   });
 
   let raf = 0;
-  const again = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { root.classList.toggle('narrow', isNarrow()); paneApply(); panePlace(); paint(); }); };
+  const again = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { root.classList.toggle('narrow', isNarrow()); paneApply(); panePlace(); paint(); placePill(); }); };
   window.addEventListener('resize', () => { render(); });
   new ResizeObserver(again).observe(root);
 

@@ -84,8 +84,8 @@ import { stripUnknown } from '../src/core/savefile.js';
 import { profile } from './helpers.js';
 
 test('книга: схема 3, setPhotoColor пишет только ненулевое, пустая запись удаляется, исходник цел', () => {
-  assert.equal(SCHEMA, 4); assert.ok(MIGRATIONS[3]);
-  const base = { app: 'fotokniga', schema: 4, colors: undefined };
+  assert.equal(SCHEMA, 6); assert.ok(MIGRATIONS[5]);
+  const base = { app: 'fotokniga', schema: 5, colors: undefined };
   const p1 = setPhotoColor(base, 'a|1|x', { temp: 10, tint: 0 });
   assert.deepEqual(p1.colors, { 'a|1|x': { temp: 10 } });
   assert.equal(base.colors, undefined);
@@ -98,9 +98,10 @@ test('книга: схема 3, setPhotoColor пишет только ненул
 test('книга: старая схема 2 переезжает без изменений данных, новее — только чтение; малая ссылка сохраняет colors', () => {
   const old = { app: 'fotokniga', schema: 2, title: 'x' };
   const m = migrate(old);
-  assert.equal(m.ok, true); assert.equal(m.project.schema, 4); assert.equal(m.project.title, 'x');
+  assert.equal(m.ok, true); assert.equal(m.project.schema, 6); assert.equal(m.project.title, 'x');
   assert.equal(migrate({ app: 'fotokniga', schema: 3 }).ok, true);
-  assert.equal(migrate({ app: 'fotokniga', schema: 5 }).readOnly, true);
+  assert.equal(migrate({ app: 'fotokniga', schema: 4 }).ok, true);
+  assert.equal(migrate({ app: 'fotokniga', schema: 7 }).readOnly, true);
   const kept = stripUnknown({ app: 'fotokniga', schema: 3, colors: { a: { temp: 5 } }, junk: 1, book: {}, spreads: [], cover: {} });
   assert.deepEqual(kept.colors, { a: { temp: 5 } }); assert.equal('junk' in kept, false);
 });

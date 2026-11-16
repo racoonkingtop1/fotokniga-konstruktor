@@ -1,0 +1,3 @@
+Проявка RAW использует LibRaw (https://www.libraw.org/), двойная лицензия LGPL 2.1 / CDDL 1.0: тексты LICENSE.LGPL, LICENSE.CDDL, COPYRIGHT лежат рядом.
+Обёртка WebAssembly: libraw-wasm 1.6.0 (https://github.com/ybouane/LibRaw-Wasm), лицензия ISC.
+Файл libraw.wasm лежит отдельным файлом и может быть заменён собственной сборкой LibRaw.

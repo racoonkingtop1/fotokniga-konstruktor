@@ -45,12 +45,12 @@ export function openText(text, profile) {
 // ---------- малая ссылка ----------
 // В ссылке остаются только поля схемы: всё чужое отбрасывается (в файле, наоборот, сохраняется).
 const KEYS = {
-  project: ['app', 'schema', 'id', 'title', 'name', 'createdAt', 'updatedAt', 'revision', 'profile', 'format', 'layer', 'book', 'spreads', 'cover', 'photos', 'colors'],
+  project: ['app', 'schema', 'id', 'title', 'name', 'createdAt', 'updatedAt', 'revision', 'profile', 'format', 'layer', 'book', 'spreads', 'cover', 'photos', 'colors', 'devs'],
   book: ['bg', 'marginMm', 'gapMm', 'gutterMm', 'gridMode'],
   spread: ['id', 'bg', 'marginMm', 'gapMm', 'gutterMm', 'gridMode', 'grid', 'texts', 'awareFold'],
   grid: ['rows', 'cols', 'cells', 'nextId'],
   cell: ['id', 'r', 'c', 'rs', 'cs', 'content'],
-  content: ['photo', 'fit', 'rot', 'crop', 'focus'],
+  content: ['photo', 'fit', 'rot', 'tilt', 'crop', 'focus'],
   crop: ['zoom', 'cx', 'cy'],
   text: ['id', 'role', 'text', 'font', 'sizePt', 'line', 'tracking', 'color', 'align', 'follow', 'rect'],
   rect: ['x', 'y', 'w', 'h'],

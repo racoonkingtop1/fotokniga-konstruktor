@@ -13,6 +13,25 @@ import { coverZones, coverSize } from '../core/profile.js';
 import { esc, ic, tip, help, lblh, seg, stepper, numRu, acc, banner, plural } from './html.js';
 import { metaLine, LIMITS as SNAP } from '../core/snapshots.js';
 import { colorAcc } from './colorpanel.js';
+import { tiltMinZoom } from '../core/tilt.js';
+
+// Источник снимка у NEF (ЛОГИКА §45.4): снимок камеры или проявка RAW.
+function devBlock(d) {
+  const raw = d.on;
+  const note = d.busy
+    ? `<div class="banner info">${ic('info')}<span class="t">Проявляется… ${d.busy.done + 1} из ${d.busy.total}</span><button class="btn" data-act="dev-cancel" data-fid="dev-cancel">Отмена</button></div><div class="bar"><i style="width:${Math.round((d.busy.done / d.busy.total) * 100)}%"></i></div>`
+    : d.msg ? banner('warn', esc(d.msg))
+    : raw ? '<span class="hint">Проявка RAW: баланс белого камеры, sRGB. Светлее и контрастнее делает «Цвет» (кнопка «Авто»)</span>'
+    : '<span class="hint">Взят встроенный снимок камеры</span>';
+  return `<div class="field"><span class="lbl">Источник снимка</span></div>${seg('dev', raw ? 'raw' : 'cam', [['cam', 'Снимок камеры'], ['raw', 'Проявка RAW']], 'Источник снимка', { stretch: true })}${note}<button class="btn" data-act="dev-all" data-fid="dev-all"${d.busy ? ' aria-disabled="true"' : ''}>Для всех NEF книги</button>`;
+}
+
+export const fmtTilt = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1).replace('.', ',') + '°';
+
+// Ползунок «Поворот» (ЛОГИКА §44): −180…+180°, шаг 0,1; значение в десятых долях градуса.
+function tiltRow(v, off) {
+  return `<div class="tone"><div class="th"><label for="c-tilt"${tip(off ? 'tilt-na' : 'tilt', 'top')}>Поворот</label><output class="tv${v ? ' ch' : ''}">${fmtTilt(v)}</output><button class="rs" data-act="tilt-reset" data-fid="tilt-rs" aria-label="Сбросить «Поворот»"${v && !off ? '' : ' aria-disabled="true"'}${tip('tilt-reset', 'top')}>${ic('undo')}</button></div><input id="c-tilt" class="range zero" type="range" min="-1800" max="1800" step="1" value="${Math.round(v * 10)}" data-field="tilt" data-fid="tilt" aria-label="Поворот: влево против часовой стрелки, вправо по часовой" aria-valuetext="${fmtTilt(v).replace('°', ' градусов')}"${off ? ' disabled' : ''}></div>`;
+}
 
 const TP = window.TIPS;
 const cum = (a) => a.reduce((o, x) => (o.push(o[o.length - 1] + x), o), [0]);
@@ -205,14 +224,21 @@ function photoBody(cx) {
   }
   const m = cx.meta(cell.photo);
   const where = cx.isCover ? 'обложка' : `разворот ${cx.s.cur + 1}, ячейка ${cx.page.cells.findIndex((c) => c.id === cell.id) + 1}`;
-  const zoom = Math.round((content.crop?.zoom ?? 1) * 100);
+  const tilt = content.tilt ?? 0;
+  const swap = (content.rot ?? 0) % 180 !== 0;
+  const need = m && tilt && content.fit !== 'contain' ? tiltMinZoom(swap ? m.h : m.w, swap ? m.w : m.h, cell.rect.w / cell.rect.h, tilt) : 1;
+  const chosen = content.crop?.zoom ?? 1;
+  const raised = need > chosen + 1e-9;
+  const zoom = Math.round(Math.max(chosen, need) * 100);
   const times = cx.usage.get(cell.photo) ?? 1;
-  const kadr = `<input class="range" type="range" min="100" max="400" step="5" value="${zoom}" data-field="zoom" data-fid="zoom" aria-label="${esc(TP.range[0])}"${tip('range')}>
-    <div class="row"><button class="btn" data-act="rotate" data-fid="p-rotate"${tip('rotate')}>${ic('rotate')}Повернуть</button><button class="btn" data-act="crop" data-fid="p-crop"${tip('crop')}>${ic('crop')}Кадр</button></div>
+  const kadr = `<input class="range" type="range" min="100" max="400" step="5" value="${Math.round(chosen * 100)}" data-field="zoom" data-fid="zoom" aria-label="${esc(TP.range[0])}"${tip('range')}>${raised ? `<span class="hint">Масштаб ${zoom}% (поднят из-за поворота)</span>` : ''}
+    ${tiltRow(tilt, content.fit === 'contain')}
+    <div class="row"><button class="btn" data-act="rotate" data-fid="p-rotate"${tip('rotate')}>${ic('rotate')}На 90°</button><button class="btn" data-act="crop" data-fid="p-crop"${tip('crop')}>${ic('crop')}Кадр</button></div>
     ${seg('fit', content.fit ?? 'cover', [['cover', 'На всю ячейку', 'fit-cover'], ['contain', 'Целиком', 'fit-contain']], 'Подгонка фото', { stretch: true })}`;
   return `<div class="field"><span class="lbl">Фото</span><b style="overflow-wrap:anywhere">${esc(m?.name ?? '')}</b><span class="hint">${m ? `${m.w}×${m.h} px · ` : ''}${where}</span></div>
     <div class="banner ${QCLS[cell.quality]}">${ic(cell.quality === 'good' ? 'check' : 'warn')}<span class="t">Качество: ${Math.round(cell.dpi)} dpi · ${QNAME[cell.quality]}</span>${help('quality')}</div>
-    ${acc(ui.open, 'frame', 'Кадр', `Масштаб ${zoom}%`, kadr)}
+    ${cx.dev ? devBlock(cx.dev) : ''}
+    ${acc(ui.open, 'frame', 'Кадр', `Масштаб ${zoom}%${tilt ? ` · поворот ${fmtTilt(tilt)}` : ''}`, kadr)}
     ${cx.color ? colorAcc(cx) : ''}
     ${cx.foldCell ? `<label class="check"${tip('photo-aware')}><input type="checkbox" data-act="aware-cell" data-fid="aware-cell"${cx.foldCell.aware ? ' checked' : ''}>Осознанно на сгибе</label>` : ''}
     <button class="btn" data-act="swap" data-fid="p-swap"${tip('swap')}>${ic('swap')}Заменить фото</button>
@@ -306,6 +332,7 @@ function bookBody(cx) {
     <div class="field">${lblh('Прослойка', 'layer')}${seg('layer', project.layer, [['none', 'Без'], ['1mm', '1 мм'], ['2mm', '2 мм', ...(profile.spineMmByPages.maxSpreads['2mm'] === undefined ? ['layer-na', true] : [])]], 'Прослойка')}</div>
     <div class="field">${lblh('Разворотов', 'spreads')}${stepper('count', n, 'Число разворотов', { min: range.min, max: range.max })}</div>
     <div class="banner info">${ic('info')}<span class="t">${spineIn}</span>${help('spine')}</div>
+    <button class="btn" data-act="export-open" data-fid="export-open"${tip('export-open')}>${ic('download')}Экспорт…</button><span class="hint">Для заказа печати: кнопка «Для печати» вверху</span>
     ${snapsAcc(cx)}${trialAcc(cx)}`;
 }
 

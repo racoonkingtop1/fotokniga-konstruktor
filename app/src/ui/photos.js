@@ -3,10 +3,13 @@
 
 import { contrastFocus } from '../core/focus.js';
 import { dhash } from '../core/similar.js';
-import { darkShare, DARK_SIZE } from '../core/darkness.js';
+import { darkHist, DARK_SIZE } from '../core/darkness.js';
 import { applyColor } from '../core/color.js';
 import { readExifDate, bottomMeanLum, EXIF_READ_BYTES } from '../core/exif.js';
-import { classifyFile, tooManyPixels, photoKey, importSummary } from '../core/photos.js';
+import { classifyFile, tooManyPixels, photoKey, importSummary, isNefName } from '../core/photos.js';
+import { readNef, orientInfo, isJpegBytes } from '../core/nef.js';
+import { developRaw } from './rawdev.js';
+import { devErrorKind } from '../core/rawdev.js';
 
 const THUMB_W = 240;
 const PREVIEW_SIDE = 1400;
@@ -21,6 +24,30 @@ async function hashHead(file) {
 // Дата съёмки из EXIF (§31): «ГГГГ-ММ-ДД» или '' (не JPG, нет метки, неверная дата, сбой чтения).
 async function shotOf(file) {
   try { return readExifDate(new Uint8Array(await file.slice(0, EXIF_READ_BYTES).arrayBuffer())); } catch { return ''; }
+}
+
+// Открыть файл как картинку с поворотом по EXIF. NEF (§42): берём встроенный JPEG, ориентацию — из тега NEF.
+// Возвращает { bm, shot } (shot — только у NEF, у остальных пусто); у NEF без снимка бросает ошибку с noPreview.
+async function openBitmap(file) {
+  if (!isNefName(file.name)) return { bm: await createImageBitmap(file, { imageOrientation: 'from-image' }), shot: '' };
+  const buf = new Uint8Array(await file.arrayBuffer());
+  // §45.3: внутри .nef обычный JPEG — читаем как JPG.
+  if (isJpegBytes(buf)) return { bm: await createImageBitmap(file, { imageOrientation: 'from-image' }), shot: await shotOf(file), jpg: true };
+  const r = readNef(buf);
+  if (!r.ok) throw Object.assign(new Error('в NEF нет полного снимка'), { noPreview: true });
+  const raw = await createImageBitmap(new Blob([buf.subarray(r.jpeg.offset, r.jpeg.offset + r.jpeg.length)], { type: 'image/jpeg' }), { imageOrientation: 'none' });
+  const o = orientInfo(r.orientation);
+  if (!o.rot && !o.flip) return { bm: raw, shot: r.shot };
+  const c = document.createElement('canvas');
+  c.width = o.swap ? raw.height : raw.width;
+  c.height = o.swap ? raw.width : raw.height;
+  const g = c.getContext('2d');
+  g.translate(c.width / 2, c.height / 2);
+  g.rotate((o.rot * Math.PI) / 180);
+  if (o.flip) g.scale(-1, 1);
+  g.drawImage(raw, -raw.width / 2, -raw.height / 2);
+  raw.close();
+  return { bm: await createImageBitmap(c), shot: r.shot };
 }
 
 function scaled(bm, maxSide) {
@@ -50,7 +77,7 @@ function printOf(bm) {
   } catch { return null; }
 }
 
-// Доля почти чёрных пикселей по миниатюре (§33): рисуем на белом, чтобы прозрачное не считалось чёрным. Сбой чтения — без значения.
+// Гистограмма яркости миниатюры 32×32 для «Темно для печати» (§33, §48.6): рисуем на белом, чтобы прозрачное не считалось чёрным; долю по порогу считает вызывающий. Сбой чтения — без значения.
 export function darkOf(bm, color = null) {
   try {
     const c = document.createElement('canvas');
@@ -63,7 +90,7 @@ export function darkOf(bm, color = null) {
     g.drawImage(bm, 0, 0, DARK_SIZE, DARK_SIZE);
     const img = g.getImageData(0, 0, DARK_SIZE, DARK_SIZE);
     if (color) applyColor(img.data, color, { w: DARK_SIZE, h: DARK_SIZE, skipClarity: true });   // W12 считается по фото после правок цвета (§40.8)
-    return darkShare(img.data);
+    return darkHist(img.data);
   } catch { return null; }
 }
 
@@ -72,8 +99,10 @@ export function createLibrary() {
   const thumbs = new Map();     // id → ImageBitmap (малая копия, всегда)
   const previews = new Map();   // id → ImageBitmap (≈1400 px, по требованию, не больше PREVIEW_KEEP)
   const pending = new Map();
+  let devs = new Set();            // id фото с включённой проявкой RAW (§45)
+  const devFails = new Map();      // id → причина, почему проявка не вышла
   const prints = new Map();     // id → отпечаток кадра (только в памяти страницы, §29)
-  const dark = new Map();       // id → доля почти чёрных пикселей, % (только в памяти страницы, §33)
+  const dark = new Map();       // id → гистограмма яркости миниатюры, 256 чисел (только в памяти страницы, §33, §48.6)
   const keepThumb = async (id, bm) => {
     const t = await createImageBitmap(scaled(bm, THUMB_W));
     thumbs.set(id, t);
@@ -121,7 +150,7 @@ export function createLibrary() {
 
     // Добавить файлы. Возвращает { added: [meta], counts, text }. known — множество уже известных ключей.
     async add(list, known, onProgress) {
-      const counts = { added: 0, dupes: 0, skipped: 0, heic: 0, big: 0, huge: 0, broken: 0 };
+      const counts = { added: 0, dupes: 0, skipped: 0, heic: 0, big: 0, huge: 0, broken: 0, nef: 0, noPreview: [], jpgAsNef: [] };
       const added = [];
       let done = 0;
       for (const { file, path } of list) {
@@ -132,19 +161,22 @@ export function createLibrary() {
         if (kind === 'big') { counts.big++; continue; }
         const id = photoKey(path, file.size, await hashHead(file));
         if (known.has(id) || files.has(id)) { counts.dupes++; continue; }
-        let bm;
+        let bm, nefShot, asJpg;
         try {
-          bm = await createImageBitmap(file, { imageOrientation: 'from-image' });
-        } catch {
-          counts.broken++;
+          ({ bm, shot: nefShot, jpg: asJpg } = await openBitmap(file));
+        } catch (e) {
+          if (e?.noPreview) counts.noPreview.push(file.name); else counts.broken++;
           continue;
         }
         if (tooManyPixels(bm.width, bm.height)) { bm.close(); counts.huge++; continue; }
-        const meta = { id, name: file.name, path, w: bm.width, h: bm.height, size: file.size, taken: file.lastModified, shot: await shotOf(file) };
+        const nef = isNefName(file.name) && !asJpg;
+        const meta = { id, name: file.name, path, w: bm.width, h: bm.height, size: file.size, taken: file.lastModified, shot: isNefName(file.name) ? nefShot : await shotOf(file) };
+        if (nef) meta.nef = true; else if (asJpg) { meta.nef = false; counts.jpgAsNef.push(file.name); }
         await keepThumb(id, bm);
         bm.close();
         files.set(id, file);
         counts.added++;
+        if (nef) counts.nef++;
         added.push(meta);
       }
       return { added, counts, text: importSummary(counts) };
@@ -161,10 +193,11 @@ export function createLibrary() {
       if (kind === 'big') return { ok: false, message: 'файл больше 80 МБ' };
       const id = photoKey(file.name, file.size, await hashHead(file));
       if (known.has(id) || files.has(id)) return { ok: true, id };
-      let bm;
-      try { bm = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch { return { ok: false, message: 'файл повреждён или не картинка' }; }
+      let bm, nefShot, asJpg;
+      try { ({ bm, shot: nefShot, jpg: asJpg } = await openBitmap(file)); } catch (e) { return { ok: false, message: e?.noPreview ? 'внутри NEF нет полного снимка, сохраните как JPG' : 'файл повреждён или не картинка' }; }
       if (tooManyPixels(bm.width, bm.height)) { bm.close(); return { ok: false, message: 'картинка больше 100 Мп' }; }
-      const meta = { id, name: file.name, path: file.name, w: bm.width, h: bm.height, size: file.size, taken: file.lastModified, shot: await shotOf(file) };
+      const meta = { id, name: file.name, path: file.name, w: bm.width, h: bm.height, size: file.size, taken: file.lastModified, shot: isNefName(file.name) ? nefShot : await shotOf(file) };
+      if (isNefName(file.name)) meta.nef = !asJpg;
       await keepThumb(id, bm);
       bm.close();
       files.set(id, file);
@@ -172,9 +205,58 @@ export function createLibrary() {
     },
 
     // Фото в полном размере для записи JPG: не кэшируется, закрывает вызывающий (bitmap.close()).
-    fullOf(id) {
+    // У фото с включённой проявкой (§45) — проявка в полном размере; сбой: снимок камеры, причина попадает в devFails.
+    async fullOf(id) {
       const file = files.get(id);
-      return file ? createImageBitmap(file, { imageOrientation: 'from-image' }) : Promise.resolve(undefined);
+      if (!file) return undefined;
+      if (devs.has(id)) {
+        try { return await developRaw(file, false); } catch (e) {
+          if (devErrorKind(e) === 'cancel') throw e;
+          devFails.set(id, devErrorKind(e));
+        }
+      }
+      return (await openBitmap(file)).bm;
+    },
+
+    // Какие фото проявляются (id из проекта). У сменившихся предпросмотр сбрасывается; возвращает их id.
+    syncDevs(ids) {
+      const next = new Set(ids);
+      const changed = [];
+      for (const id of new Set([...devs, ...next])) if (devs.has(id) !== next.has(id)) changed.push(id);
+      devs = next;
+      for (const id of changed) { previews.get(id)?.close(); previews.delete(id); devFails.delete(id); }
+      return changed;
+    },
+    // Поставить признак проявки без сброса предпросмотра (после tryDevelop / useCamera).
+    setDev(id, on) { if (on) devs.add(id); else devs.delete(id); },
+    // Сбои проявки при чтении: id → 'memory' | 'unsupported' | 'module'.
+    devFailOf: (id) => devFails.get(id),
+    takeDevFails() { const n = [...devFails.entries()]; devFails.clear(); return n; },
+
+    // Проверка перед включением (§45.4): проявка в половинном размере, результат идёт в предпросмотр.
+    // → { ok: true } | { ok: false, kind }.
+    async tryDevelop(id) {
+      const file = files.get(id);
+      if (!file) return { ok: false, kind: 'unsupported' };
+      try {
+        const bm = await developRaw(file, true);
+        const small = await createImageBitmap(scaled(bm, PREVIEW_SIDE));
+        bm.close();
+        previews.get(id)?.close();
+        previews.set(id, small);
+        devFails.delete(id);
+        return { ok: true };
+      } catch (e) { return { ok: false, kind: devErrorKind(e) }; }
+    },
+    // Снимок камеры в предпросмотр (выключение проявки).
+    async useCamera(id) {
+      const file = files.get(id);
+      if (!file) return;
+      const { bm } = await openBitmap(file);
+      const small = await createImageBitmap(scaled(bm, PREVIEW_SIDE));
+      bm.close();
+      previews.get(id)?.close();
+      previews.set(id, small);
     },
 
     // Предпросмотр для основного холста: загружается один раз, лишние старые выгружаются.
@@ -184,7 +266,11 @@ export function createLibrary() {
       const file = files.get(id);
       if (!file) return undefined;
       const p = (async () => {
-        const bm = await createImageBitmap(file, { imageOrientation: 'from-image' });
+        let bm;
+        if (devs.has(id)) {
+          try { bm = await developRaw(file, true); } catch (e) { if (devErrorKind(e) !== 'cancel') devFails.set(id, devErrorKind(e)); }
+        }
+        bm ??= (await openBitmap(file)).bm;
         const small = await createImageBitmap(scaled(bm, PREVIEW_SIDE));
         bm.close();
         previews.set(id, small);

@@ -7,19 +7,23 @@ import { workArea } from './profile.js';
 import { cellRects } from './grid.js';
 import { effectiveDpi, qualityLevel } from './quality.js';
 import { focusFrame } from './focus.js';
+import { tiltMinZoom, tiltExtent } from './tilt.js';
 
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
 // Окно кадра в повёрнутом фото, px: размер visW×visH, центр (cx, cy) в долях, края удерживаются.
-export function cropWindow(pw, ph, aspect, crop) {
-  const zoom = clamp(crop?.zoom ?? 1, 1, 4);
+// tilt — свободный поворот, градусы: масштаб поднимается до tiltMinZoom, центр удерживается так, чтобы повёрнутая рамка лежала в фото.
+// Кроме x, y, w, h возвращает zoom (итоговый) и bw, bh — охватывающий прямоугольник повёрнутой рамки.
+export function cropWindow(pw, ph, aspect, crop, tilt = 0) {
+  const zoom = Math.max(clamp(crop?.zoom ?? 1, 1, 4), tiltMinZoom(pw, ph, aspect, tilt));
   let visW;
   let visH;
   if (pw / ph > aspect) { visH = ph / zoom; visW = visH * aspect; }
   else { visW = pw / zoom; visH = visW / aspect; }
-  const x = clamp((crop?.cx ?? 0.5) * pw - visW / 2, 0, pw - visW);
-  const y = clamp((crop?.cy ?? 0.5) * ph - visH / 2, 0, ph - visH);
-  return { x, y, w: visW, h: visH };
+  const e = tilt ? tiltExtent(visW, visH, tilt) : { w: visW, h: visH };
+  const cx = clamp((crop?.cx ?? 0.5) * pw, e.w / 2, pw - e.w / 2);
+  const cy = clamp((crop?.cy ?? 0.5) * ph, e.h / 2, ph - e.h / 2);
+  return { x: cx - visW / 2, y: cy - visH / 2, w: visW, h: visH, zoom, bw: e.w, bh: e.h };
 }
 
 // Прямоугольник из повёрнутого кадра → прямоугольник в исходном фото (поворот по часовой на rot).
@@ -49,8 +53,14 @@ export function photoCommand(photo, rect, content = {}) {
     const sh = swap ? pw * k : ph * k;
     return { rot, src: { x: 0, y: 0, w: photo.w, h: photo.h }, dest: { x: cx - sw / 2, y: cy - sh / 2, w: sw, h: sh } };
   }
-  const win = cropWindow(pw, ph, rect.w / rect.h, focusFrame(content));
-  return { rot, src: toOriginal(win, rot, photo.w, photo.h), dest: { x: cx - dw0 / 2, y: cy - dh0 / 2, w: dw0, h: dh0 } };
+  const tilt = content.tilt ?? 0;
+  const win = cropWindow(pw, ph, rect.w / rect.h, focusFrame(content), tilt);
+  if (!tilt) return { rot, src: toOriginal(win, rot, photo.w, photo.h), dest: { x: cx - dw0 / 2, y: cy - dh0 / 2, w: dw0, h: dh0 } };
+  // С наклоном берётся охватывающий прямоугольник повёрнутой рамки (он целиком в фото), рисуется повёрнутым на rot + tilt вокруг центра ячейки; лишнее срезает ячейка.
+  const k = rect.w / win.w;   // мм на px фото
+  const bbox = { x: win.x + win.w / 2 - win.bw / 2, y: win.y + win.h / 2 - win.bh / 2, w: win.bw, h: win.bh };
+  const dw = (swap ? win.bh : win.bw) * k; const dh = (swap ? win.bw : win.bh) * k;
+  return { rot, tilt, src: toOriginal(bbox, rot, photo.w, photo.h), dest: { x: cx - dw / 2, y: cy - dh / 2, w: dw, h: dh } };
 }
 
 // Всё нужное для показа одного разворота.

@@ -36,7 +36,7 @@ body.resizing,body.resizing *{user-select:none!important}
 .spread .cell.cropping{cursor:move;outline:3px solid var(--accent);outline-offset:-3px;touch-action:none}
 
 /* плашка действий над ячейкой не должна мешать краям экрана */
-.spreadwrap .pillbar{max-width:calc(100vw - var(--s4))}
+.spreadwrap .pillbar{max-width:calc(100% - 12px)}
 
 /* поле выбора цвета: как поля ввода, но компактное */
 .inp.color{width:calc(var(--hit) + var(--s4));padding:2px;cursor:pointer}

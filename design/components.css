@@ -94,6 +94,10 @@ svg.ic{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-wid
 .spread .cell.hover{outline:2px solid var(--accent);outline-offset:-2px}
 .spread .cell.missing{background:var(--bad-bg);display:grid;place-items:center;color:var(--bad);text-align:center;font-size:max(12px,1.8cqw)}
 .spread .cell .q{position:absolute;left:6px;bottom:6px;display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:var(--r-pill);font-size:max(12px,1.5cqw);font-weight:700}
+.spread .cell .rothandle{position:absolute;right:8px;bottom:8px;width:var(--hit);height:var(--hit);padding:0;border:0;border-radius:50%;display:grid;place-items:center;background:var(--float-bg);color:var(--text);box-shadow:var(--shadow-float);cursor:grab;z-index:4;touch-action:none}
+.spread .cell .rothandle:active{cursor:grabbing}
+.spread .cell .rothandle svg{width:18px;height:18px}
+.spread .cell .tgrid{position:absolute;inset:0;pointer-events:none;z-index:3;background:linear-gradient(to right,transparent calc(33.33% - .5px),rgba(255,255,255,.6) calc(33.33% - .5px),rgba(255,255,255,.6) calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),rgba(255,255,255,.6) calc(66.66% - .5px),rgba(255,255,255,.6) calc(66.66% + .5px),transparent calc(66.66% + .5px)),linear-gradient(to bottom,transparent calc(33.33% - .5px),rgba(255,255,255,.6) calc(33.33% - .5px),rgba(255,255,255,.6) calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),rgba(255,255,255,.6) calc(66.66% - .5px),rgba(255,255,255,.6) calc(66.66% + .5px),transparent calc(66.66% + .5px))}
 .q.good{background:var(--ok-bg);color:var(--ok)}
 .q.mid{background:var(--warn-bg);color:var(--warn)}
 .q.low{background:var(--bad-bg);color:var(--bad)}
@@ -575,3 +579,26 @@ svg.ic{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-wid
 .range.t-tint::-webkit-slider-runnable-track{background:linear-gradient(90deg,#46c17a,#d9d9d9 50%,#e05cc0)}
 .range.t-temp::-moz-range-track{background:linear-gradient(90deg,#4a8dff,#d9d9d9 50%,#ffb43a)}
 .range.t-tint::-moz-range-track{background:linear-gradient(90deg,#46c17a,#d9d9d9 50%,#e05cc0)}
+
+/* Выпадающий список (ЛОГИКА §47): кнопка-значение и список вариантов */
+.dd{display:flex;flex:1;min-width:0}
+.dd-t{display:flex;align-items:center;gap:var(--s2);width:100%;min-height:var(--hit);padding:0 var(--s3);border:1px solid transparent;border-radius:var(--r2);background:var(--surface-2);color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.dd-t .v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dd-t .v i{font-style:normal;color:var(--text-muted);margin-right:var(--s1)}
+.dd-t .ic{width:16px;height:16px;flex:none;color:var(--text-muted)}
+.dd-t[aria-expanded="true"]{border-color:var(--focus)}
+.dd-t:active{background:var(--press)}
+.dd-t:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.dd-l{position:absolute;top:calc(100% + var(--s1));left:0;right:0;z-index:6;display:flex;flex-direction:column;padding:var(--s1);border-radius:var(--r3);background:var(--float-bg);box-shadow:var(--shadow-float)}
+.dd-s{display:flex;flex-direction:column;max-height:calc(var(--hit) * 8);overflow:auto}
+.dd-g{white-space:nowrap;padding:var(--s2) var(--s3) var(--s1);font-size:var(--fs-xs);font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted)}
+.dd-o{display:flex;align-items:center;gap:var(--s1);min-height:var(--hit);padding:0 var(--s3);border-radius:var(--r2);cursor:pointer}
+.dd-o .v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dd-o .ic{width:16px;height:16px;flex:none}
+.dd-o[aria-selected="true"]{background:var(--press);font-weight:700}
+.dd-o[aria-disabled="true"]{color:var(--text-muted);cursor:default}
+.dd-o:hover:not([aria-disabled="true"]),.dd-o:active{background:var(--press)}
+.dd-x{display:inline-flex;align-items:center;justify-content:center;min-width:var(--hit);min-height:var(--hit);margin-right:calc(-1 * var(--s2));border:0;border-radius:var(--r2);background:none;color:var(--text-muted);cursor:pointer}
+.dd-x:hover{background:var(--surface-2);color:var(--text)}
+.dd-sep{height:1px;margin:var(--s1) 0;background:var(--line)}
+.dd-e{padding:var(--s2) var(--s3);font-size:var(--fs-xs);color:var(--text-muted)}

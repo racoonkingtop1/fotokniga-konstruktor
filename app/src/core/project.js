@@ -5,8 +5,10 @@ import { emptyGrid, validateGrid, MIN_CELL_MM } from './grid.js';
 import { defaultCover, templateOf } from './cover.js';
 import { FONTS, LIMITS as TEXT_LIMITS, textId } from './text.js';
 import { validateColor, normalize as normalizeColor } from './color.js';
+import { TILT } from './tilt.js';
+import { validateDevs } from './rawdev.js';
 
-export const SCHEMA = 4;
+export const SCHEMA = 6;
 export const APP_ID = 'fotokniga';
 export const LAYERS = ['none', '1mm', '2mm'];
 export const DEFAULTS = { title: 'Новая фотокнига', layer: 'none', spreads: 16, bg: '#FFFFFF', marginMm: 0, gapMm: 1, gutterMm: 1, gridMode: 'pages' };
@@ -196,6 +198,10 @@ export function validateProject(obj, profile) {
     if (!isObj(obj.colors)) bad(['colors'], 'правки цвета повреждены');
     else for (const [id, v] of Object.entries(obj.colors)) for (const e of validateColor(v)) bad(['colors', id, ...(e.key ? [e.key] : [])], e.message);
   }
+  if (obj.devs !== undefined) {
+    const meta = new Map((Array.isArray(obj.photos) ? obj.photos : []).map((p) => [p?.id, p]));
+    for (const e of validateDevs(obj.devs, meta)) bad(['devs', ...(e.id ? [e.id] : [])], e.message);
+  }
   return { ok: errors.length === 0, errors };
 }
 
@@ -250,6 +256,7 @@ function validateContent(c, path, bad, isObj) {
   if (!isObj(c) || typeof c.photo !== 'string' || c.photo.length === 0 || c.photo.length > LIMITS.photoIdLen) return bad([...path, 'photo'], 'нет ключа фото');
   if (c.fit !== undefined && !FITS.includes(c.fit)) bad([...path, 'fit'], 'неизвестная подгонка');
   if (c.rot !== undefined && !ROTS.includes(c.rot)) bad([...path, 'rot'], 'поворот только 0/90/180/270');
+  if (c.tilt !== undefined && (!inRange(c.tilt, TILT) || Math.abs(c.tilt * 10 - Math.round(c.tilt * 10)) > 1e-6)) bad([...path, 'наклон'], 'число вне диапазона');
   if (c.crop !== undefined) {
     const k = c.crop;
     if (!isObj(k) || !inRange(k.zoom, [1, 4])) bad([...path, 'кадр'], 'число вне диапазона');
@@ -290,6 +297,10 @@ const toHalf = (x) => (Number.isFinite(x) ? Math.round(x * 2) / 2 : x);
 export const MIGRATIONS = {
   // 2→3 (16.11.2026): появилось поле colors (правки цвета); данные не меняются, схема поднимается, чтобы старая версия открыла такую книгу только для чтения.
   // 3→4 (16.11.2026): новые ключи цвета (wh, bl, tsh, thi, cla, vig, bw); данные не меняются.
+  // 4→5 (16.11.2026): свободный поворот фото content.tilt; данные не меняются.
+  // 5→6 (16.11.2026): источник снимка у NEF, поле devs (проявка RAW, §45); данные не меняются.
+  5: (p) => p,
+  4: (p) => p,
   3: (p) => p,
   2: (p) => p,
   1: (p) => {
