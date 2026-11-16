@@ -9,7 +9,7 @@ const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg
 /* подсказки: тексты только из tips.js, показывает tooltip.js */
 const TP=window.TIPS;
 const tip=(k,pos='')=>{const t=TP[k];if(!t)throw new Error('нет подсказки: '+k);return ` data-tip="${t[0]}"${t[1]?` data-key="${t[1]}"`:''}${pos?` data-tip-pos="${pos}"`:''}`};
-const btn=(n,k,cls='',pos='',tour='')=>`<button class="btn icon ghost ${cls}"${tour?` data-tour="${tour}"`:''} aria-label="${TP[k][0]}"${tip(k,pos)}>${ic(n)}</button>`;
+const btn=(n,k,cls='',pos='',tour='',off='')=>`<button class="btn icon ghost ${cls}"${tour?` data-tour="${tour}"`:''}${off?' aria-disabled="true"':''} aria-label="${TP[k][0]}"${tip(k,pos)}>${ic(n)}</button>`;
 const help=(k,pos='')=>`<button class="tipicon" aria-label="${TP[k][0]}"${tip(k,pos)}>${ic('q')}</button>`;
 const lblh=(text,k,tag='span class="lbl"')=>`<span class="lblh"><${tag}>${text}</${tag.split(' ')[0]}>${help(k)}</span>`;
 
@@ -145,7 +145,7 @@ function photoItems({n=12,used=[0,1,2,4,5,7,8],bad=[],miss=[],long=false,ser=[]}
   const nmTip=long?` data-tip="${nm}"`:'';   /* полное имя — подсказкой, и только когда оно обрезано */
   if(bad.includes(i))h+=`<button class="ph bad"${tip('ph-bad')}><span class="img">${ic('warn')}</span><span class="nm"${nmTip}>${nm}</span></button>`;
   else if(miss.includes(i))h+=`<button class="ph"${tip('ph-missing')}><span class="img" style="background:var(--surface-2);display:grid;place-items:center;color:var(--text-muted)">${ic('q')}</span><span class="nm"${nmTip}>${nm}</span></button>`;
-  else{const u=used.includes(i);const g=ser.find(a=>a.includes(i));h+=`<button class="ph${u?' used':''}${g?' ser':''}"><span class="img" style="background-image:var(--ph-${i%8+1})">${g&&g[0]===i?`<span class="ser-tag"${tip('ph-series')}>Серия: ${g.length}</span>`:''}${u?`<span class="mark"${tip('ph-used')}>${ic('check')}${(i%3)+1}</span>`:''}</span><span class="nm"${nmTip}>${nm}</span></button>`}
+  else{const u=used.includes(i);const g=ser.find(a=>a.includes(i));h+=`<button class="ph${u?' used':''}${g?' ser':''}"><span class="img" style="background-image:var(--ph-${i%8+1})">${g&&g[0]===i?`<span class="ser-tag"${tip('ph-series')}>Серия: ${g.length}</span>`:''}${u?`<span class="mark"${tip('ph-used')}>${ic('check')}${(i%3)+1}</span>`:''}</span>${u?`<span class="find" role="button" tabindex="0" aria-label="${TP['ph-find'][0]}"${tip('ph-find')}>${ic('search')}</span>`:''}<span class="nm"${nmTip}>${nm}</span></button>`}
  }
  return h;
 }
@@ -169,18 +169,18 @@ function film({count=16,cur=3,marks={},cap=8,layouts,empty=false}={}){
  h+=`<button class="btn add" aria-label="${TP['add-spread'][0]}"${tip('add-spread','top')}>${ic('plus')}Разворот</button>`;
  return `<nav class="film" aria-label="Развороты" style="position:relative"><div class="sizer" data-edge="film" role="separator" aria-orientation="horizontal" style="position:absolute;left:0;right:0;top:-3px;height:6px;cursor:row-resize"></div>${h}<span class="fstat">Книга<b>${count} ${count===1?'разворот':count<5?'разворота':'разворотов'} · ${count*2} стр.</b></span></nav>`;
 }
-function floatTop(cur=3,n=16){
+function floatTop(cur=3,n=16,rl=''){
  return `<div class="sheadbar"><b>Разворот ${cur}</b><small>из ${n} · страницы ${cur*2-1}–${cur*2}</small></div>
  <button class="arrow l" aria-label="${TP.prev[0]}"${tip('prev','right')}>${ic('back')}</button><button class="arrow r" aria-label="${TP.next[0]}"${tip('next','left')}>${ic('forward')}</button>
- <div class="float top" role="toolbar" aria-label="Разворот">${btn('copy','dup','','','dup')}${btn('eye','preview')}${btn('trash','del-spread','danger')}</div>`;
+ <div class="float top" role="toolbar" aria-label="Разворот">${rl==='empty'?btn('cycle','relayout-empty','','','','off'):rl==='one'?btn('cycle','relayout-one','','','','off'):btn('cycle','relayout')}${btn('copy','dup','','','dup')}${btn('eye','preview')}${btn('trash','del-spread','danger')}</div>`;
 }
 function floatBottom(){
  return `<div class="float bl"><div class="seg" role="group" aria-label="${TP.guides[0]}"${tip('guides','top')}><button aria-pressed="true"${tip('guides-on','top')}>Линии</button><button aria-pressed="false"${tip('guides-off','top')}>Скрыть</button></div><span class="hintbar-in" tabindex="0"${tip('spread-move','top')}><kbd>Alt</kbd><kbd>←</kbd><kbd>→</kbd></span></div>
  <div class="float br">${btn('minus','zoom-out','','top')}<span class="cnt">100%</span>${btn('plus','zoom-in','','top')}</div>
  <div class="float bc"><button class="btn primary round" aria-label="${TP['add-text'][0]}"${tip('add-text','top')}>${ic('text')}</button></div>`;
 }
-function main(inner,{ft=true,bt=true,cur=3,n=16,w='min(100%,1200px)'}={}){
- return `<section class="main" aria-label="Разворот">${ft?floatTop(cur,n):''}<div style="width:${w};position:relative">${inner}</div>${bt?floatBottom():''}</section>`;
+function main(inner,{ft=true,bt=true,cur=3,n=16,w='min(100%,1200px)',rl=''}={}){
+ return `<section class="main" aria-label="Разворот">${ft?floatTop(cur,n,rl):''}<div style="width:${w};position:relative">${inner}</div>${bt?floatBottom():''}</section>`;
 }
 const LT=[['ph','image','Фото','tab-photo'],['layout','layout','Макеты','tab-spread'],['text','text','Текст','tab-text'],['bg','bg','Фон','tab-bg'],['book','book','Книга','tab-book']];
 const ltabs=(sel='ph')=>`<div class="ltabs" role="tablist" aria-label="Инструменты">${LT.map(([k,i,l,tk])=>`<button class="ltab" role="tab" aria-selected="${k===sel}" aria-label="${l}"${tip(tk,'bottom')}>${ic(i)}</button>`).join('')}</div>`;
@@ -345,9 +345,10 @@ function bodyKniga({n=16,layer='без',spine=12,err=false,f='30x20',na={},snaps
 }
 const LV={p:['Ошибка','lv-error'],w:['Внимание','lv-warn'],i:['Совет','lv-tip']};
 const lvb=c=>`<span class="lv ${c}" tabindex="0"${tip(LV[c][1])}>${LV[c][0]}</span>`;
-function bodyChecks(){
+function bodyChecks(fill=0){
  const L=[['p','Фото не найдено: разворот 3, ячейка 2'],['w','Пустая ячейка: разворот 5, ячейка 3'],['w','Фото мелкое для такого размера (110 dpi): разворот 7'],['w','Текст слишком близко к краю — может обрезаться: разворот 9'],['w','Текст на сгибе: разворот 11'],['i','12 фото не использованы']];
- return `<ul class="list">${L.map(([c,t])=>`<li>${lvb(c)}<span class="tx">${t}</span>${ic('chev').replace('M6 9l6 6 6-6','M9 6l6 6-6 6')}</li>`).join('')}</ul>`;
+ const fr=fill?`<div class="fillrow"><b>Пустых ячеек: ${fill}</b><button class="btn"${tip('fill-empty')}>Заполнить</button></div>`:'';
+ return fr+`<ul class="list">${L.map(([c,t])=>`<li>${lvb(c)}<span class="tx">${t}</span>${ic('chev').replace('M6 9l6 6 6-6','M9 6l6 6-6 6')}</li>`).join('')}</ul>`;
 }
 function panel(sel,body,cov=false){
  if(sel==='f')return props('Фото',body);
@@ -1389,7 +1390,21 @@ board('R3','Экспорт книги: JPG, PNG, PDF, WebP','Логика §43',
  frame('Телефон 390: окно',390,844,blank(expDlg({fmt:'pdf',size:'screen'}),390,844)),
  frame('Светлая тема',1440,720,blank(expDlg({fmt:'webp',size:'screen'}),1440,720).replace('data-theme="dark"','data-theme="light"')),
 ]);
-const GROUPS=[['Рабочий экран',['A1','A2','A3','A4','A5','A7','A6','A8','O1']],['Обложка',['B1','B2','J2']],['Книга и файлы',['C1','C2','N1','S1','P1','P2','P3','P4','C3','C4','C5','C6','K1']],['Панели и холст',['H1','H2','J1','L1','M1','K2','T1','T2','T3','Q1','Q2','Q3']],['Фото и экспорт',['R1','R2','R3']],['Листалка и форматы',['I2','I1']],['Система',['D2','D1','E1','F1','G1']]];
+/* U1: помощники макета (ЛОГИКА §50) */
+board('U1','Помощники макета','Логика §50','Три помощника. «Другая раскладка» — значок «циклом» в плашке разворота слева от копии: каждое нажатие ставит следующую подходящую раскладку на те же фото, плашка называет номер варианта. «Заполнить» — строка над списком «Проверка»: неиспользованные фото встают в пустые ячейки начатых разворотов. Лупа — справа на миниатюре фото, которое уже в книге: ведёт к месту, повторное нажатие к следующему. На узком экране раскладка и заполнение не меняются (§2.1), лупа работает.',[
+ frame('Плашка разворота: «Другая раскладка» рядом с копией',1440,900,desktop({layout:'three',items:[1,2,3]})),
+ frame('После нажатия: «Раскладка 2 из 5», один шаг назад',1440,900,desktop({layout:'mix',items:[1,2,3,4],banner:bn('info','Раскладка 2 из 5',{undo:true})})),
+ frame('Нет фото на развороте: кнопка неактивна',1440,900,desktop({layout:'three',items:[],mainO:{rl:'empty'}})),
+ frame('Вариант один: кнопка неактивна',1440,900,desktop({layout:'two',items:[1],mainO:{rl:'one'}})),
+ frame('Проверка: строка «Пустых ячеек» с кнопкой «Заполнить»',1440,900,desktop({layout:'four',items:[1,'e',3,'e'],tab:'r',body:bodyChecks(9),topO:{checks:7}})),
+ frame('После заполнения: часть ячеек не нашла фото по форме',1440,900,desktop({layout:'four',items:[1,2,3,'e'],tab:'r',body:bodyChecks(2),topO:{checks:7},banner:bn('info','Заполнено ячеек: 7 из 9 · не подошли по форме: 2',{undo:true})})),
+ frame('Подходящих по форме фото нет: книга не менялась',1440,900,desktop({layout:'four',items:[1,'e',3,'e'],tab:'r',body:bodyChecks(2),topO:{checks:7},banner:bn('info','Подходящих по форме фото нет')})),
+ frame('Лупа на миниатюрах; переход к месту 2 из 3',1440,900,desktop({cur:7,sel:undefined,banner:bn('info','Разворот 7, место 2 из 3')})),
+ frame('Планшет: шторка «Фото» с лупой',768,1024,app({w:768,h:1024,narrow:true,tabAt:0,mainH:`<section class="main" style="padding:var(--s4)"><div style="width:100%;position:relative">${spread({layout:'three',items:[1,2,3]})}</div></section>`,filmH:film({count:16,cur:3,cap:5}),overlay:drawer('Фото',nFoto())})),
+ frame('Телефон 390: шторка «Фото» с лупой',390,844,app({w:390,h:844,narrow:true,tabAt:0,mainH:`<section class="main" style="padding:var(--s3)"><div style="width:100%">${spread({layout:'three',items:[1,2,3]})}</div></section>`,filmH:film({count:16,cur:3,cap:2}),overlay:drawer('Фото',nFoto())})),
+ frame('Светлая тема',1440,900,desktop({theme:'light',layout:'mix',items:[1,2,3,4],banner:bn('info','Раскладка 2 из 5',{undo:true})})),
+]);
+const GROUPS=[['Рабочий экран',['A1','A2','A3','A4','A5','A7','A6','A8','O1','U1']],['Обложка',['B1','B2','J2']],['Книга и файлы',['C1','C2','N1','S1','P1','P2','P3','P4','C3','C4','C5','C6','K1']],['Панели и холст',['H1','H2','J1','L1','M1','K2','T1','T2','T3','Q1','Q2','Q3']],['Фото и экспорт',['R1','R2','R3']],['Листалка и форматы',['I2','I1']],['Система',['D2','D1','E1','F1','G1']]];
 function render(){
  const nav=document.getElementById('nav'),root=document.getElementById('boards');
  const byId=Object.fromEntries(BOARDS.map(b=>[b.id,b]));

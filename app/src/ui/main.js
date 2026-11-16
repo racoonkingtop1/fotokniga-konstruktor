@@ -25,6 +25,7 @@ import { sortPhotos } from '../core/photos.js';
 import { seriesOf, similarOrder, similarNote } from '../core/similar.js';
 import { keysBodyHtml, isHelpKey } from './keys.js';
 import { planBuild, runBuild, DENSITY, DENSITY_KEYS } from '../core/autobuild.js';
+import { nextLayout, relayoutState, emptyCells, fillEmpty, placesOf, nextPlace } from '../core/relayout.js';
 import { runChecks, summarize, LEVELS, crossesFold } from '../core/checks.js';
 import { applyColor, histogram, autoValues, STYLES, matchStyle, isNeutral } from '../core/color.js';
 import { fromSlider, COLOR_TOOLS, fmt as colorFmt } from './colorpanel.js';
@@ -358,7 +359,7 @@ async function boot() {
     const formats = ui.ltab === 'book' && !narrow ? formatList(catalog).map((f) => { const av = formatAvailability(s.project, resolve(f.id)); return { ...f, current: f.id === s.project.format, na: f.id !== s.project.format && !av.ok ? av.short : null }; }) : null;
     const bk = persist.info();
     const snapsCx = { list: ui.snaps.list, ask: ui.snaps.ask, edit: ui.snaps.edit, msg: ui.snaps.msg, loaded: ui.snaps.loaded, idb: bk.idbOk, ro: bk.readOnly };
-    return { s, ui, profile, narrow, formats, my: ui.my, snaps: snapsCx, project: s.project, isCover, page, sel: s.sel, selCell, selText, content, color, dev, foldCell, merge, meta: metaOf, loaded: (id) => lib.has(id), usage: usage(s.project), checks: chk, checkSum: summarize(chk), checksHtml: checksList(chk, 'rp') };
+    return { s, ui, profile, narrow, formats, my: ui.my, snaps: snapsCx, project: s.project, isCover, page, sel: s.sel, selCell, selText, content, color, dev, foldCell, merge, meta: metaOf, loaded: (id) => lib.has(id), usage: usage(s.project), checks: chk, checkSum: summarize(chk), checksHtml: checksList(chk, 'rp', true) };
   }
 
   /* ---------- разметка ---------- */
@@ -435,7 +436,7 @@ async function boot() {
       const n = used.get(p.id);
       const g = serOf.get(p.id);
       const tag = g && !tagged.has(g) ? (tagged.add(g), `<span class="ser-tag"${tip('ph-series')}>Серия: ${g.length}</span>`) : '';
-      return `<button class="ph${n ? ' used' : ''}${g ? ' ser' : ''}" draggable="true" data-photo="${esc(p.id)}" data-fid="ph-${esc(p.id)}"${p.name.length > 18 ? ` data-tip="${esc(p.name)}"` : ''}><span class="img" style="background-image:url(${thumbUrl(p.id)})">${tag}${n ? `<span class="mark"${tip('ph-used')}>${ic('check')}${n}</span>` : ''}</span><span class="nm">${esc(p.name)}</span></button>`;
+      return `<button class="ph${n ? ' used' : ''}${g ? ' ser' : ''}" draggable="true" data-photo="${esc(p.id)}" data-fid="ph-${esc(p.id)}"${p.name.length > 18 ? ` data-tip="${esc(p.name)}"` : ''}><span class="img" style="background-image:url(${thumbUrl(p.id)})">${tag}${n ? `<span class="mark"${tip('ph-used')}>${ic('check')}${n}</span>` : ''}</span>${n ? `<span class="find" role="button" tabindex="0" data-act="find-photo" data-pid="${esc(p.id)}" aria-label="${esc(TP['ph-find'][0])}"${tip('ph-find')}>${ic('search')}</span>` : ''}<span class="nm">${esc(p.name)}</span></button>`;
     }).join('');
     const chips = `<div class="chips"><button class="chip" data-act="free-off" aria-pressed="${!ui.free}">Все</button><button class="chip" data-act="free-on" aria-pressed="${ui.free}"${tip('chip-free')}>Не использованы ${free}</button><button class="chip" data-act="sort" data-fid="sort"${tip('chip-sort')}>${ic('sort').replace('class="ic"', 'class="ic" style="width:16px;height:16px;margin-right:4px"')}${SORT_NAME[ui.sort]}</button></div>`;
     return { free, items, chips, note: ui.sort === 'similar' && ui.photos.length ? similarNote(groups) : '' };
@@ -671,6 +672,66 @@ async function boot() {
   }
   const panelLayoutCards = (s) => layoutCards(s.project.spreads[s.cur]).html;
 
+  // «Другая раскладка» (§50.1): состояние считается один раз на правку, разворот и набор фото.
+  let rlMemo = { key: '', v: null };
+  function relayoutInfo(project, cur) {
+    const key = `${project.revision}|${cur}|${ui.photos.length}|${ui.my.length}`;
+    if (rlMemo.key !== key) rlMemo = { key, v: relayoutState(project, profile, cur, metaOf, ui.my) };
+    return rlMemo.v;
+  }
+  function relayoutBtn(cx) {
+    if (cx.isCover || isNarrow()) return '';
+    if (persist.info().readOnly) return `<button class="btn icon ghost" data-fid="relayout" aria-disabled="true" aria-label="${esc(TP.relayout[0])}" data-tip="Книга открыта только для чтения">${ic('cycle')}</button>`;
+    const st = relayoutInfo(cx.project, cx.s.cur);
+    if (st.state === 'no-photos') return btn('cycle', 'relayout-empty', { id: 'relayout', off: true });
+    if (st.state === 'none') return btn('cycle', 'relayout-one', { id: 'relayout', off: true });
+    return btn('cycle', 'relayout', { id: 'relayout' });
+  }
+  function doRelayout() {
+    const s = store.get();
+    if (s.cur === COVER || persist.info().readOnly) return;
+    const r = nextLayout(s.project, profile, s.cur, metaOf, ui.my);
+    if (!r.ok) return say('info', r.message);
+    store.commit(r.project);
+    ui.crop = false;
+    ui.banner = { kind: 'info', text: `Раскладка ${r.i} из ${r.k}`, undo: true };
+    render();
+  }
+
+  // «Заполнить пустые ячейки» (§50.2): строка над списком проверки.
+  const fillQueue = () => { const used = usage(store.get().project); return feed().list.filter((p) => !used.has(p.id) && Number.isFinite(p.w) && Number.isFinite(p.h) && p.w > 0 && p.h > 0); };
+  function fillRowHtml(project) {
+    if (isNarrow() || persist.info().readOnly) return '';
+    const n = emptyCells(project).length;
+    if (!n || !fillQueue().length) return '';
+    return `<div class="fillrow"><b>Пустых ячеек: ${n}</b><button class="btn" data-act="fill-empty" data-fid="fill-empty"${tip('fill-empty')}>Заполнить</button></div>`;
+  }
+  function doFill() {
+    const s = store.get();
+    if (persist.info().readOnly) return;
+    const r = fillEmpty(s.project, profile, fillQueue(), undefined);
+    if (!r.ok) { ui.banner = { kind: 'info', text: r.message }; return render(); }
+    store.commit(r.project);
+    ui.banner = { kind: 'info', text: `Заполнено ячеек: ${r.filled} из ${r.total}${r.missed ? ` · не подошли по форме: ${r.missed}` : ''}`, undo: true };
+    render();
+  }
+
+  // Лупа (§50.3): следующее место фото в книге по кругу.
+  function findPhoto(id) {
+    const s = store.get();
+    const places = placesOf(s.project, id);
+    if (!places.length) return say('info', 'Этого фото нет в книге');
+    const nx = nextPlace(places, { at: s.cur === COVER ? 'cover' : s.cur, sel: s.sel });
+    const to = nx.at === 'cover' ? COVER : nx.at;
+    ui.crop = false; ui.dialog = null;
+    store.patch({ cur: to, sel: nx.cellId });
+    const where = nx.at === 'cover' ? 'Обложка' : `Разворот ${nx.at + 1}`;
+    ui.banner = { kind: 'info', text: places.length > 1 ? `${where}, место ${nx.i + 1} из ${places.length}` : where };
+    if (ui.drawer === 'photo') { ui.drawer = null; ui.focusFid = 'tab-photo'; }
+    render();
+    fadeSpread();
+  }
+
   function mainHtml(cx) {
     const { s } = cx;
     const n = s.project.spreads.length;
@@ -678,7 +739,7 @@ async function boot() {
     const cantDel = n - 1 < min;
     const label = cx.isCover ? 'Обложка' : `Разворот ${s.cur + 1} из ${n}`;
     const prog = cx.isCover ? 0 : ((s.cur + 1) / n) * 100;
-    const del = btn('eye', 'preview', { id: 'preview' }) + (cx.isCover ? '' : btn('copy', 'dup', { id: 'dup', tour: 'dup' }) + btn('trash', cantDel ? 'del-min' : 'del-spread', { cls: 'danger', id: 'del-spread', off: cantDel }));
+    const del = relayoutBtn(cx) + btn('eye', 'preview', { id: 'preview' }) + (cx.isCover ? '' : btn('copy', 'dup', { id: 'dup', tour: 'dup' }) + btn('trash', cantDel ? 'del-min' : 'del-spread', { cls: 'danger', id: 'del-spread', off: cantDel }));
     const c1 = s.cur + 1;
     const head = cx.isCover ? `<div class="sheadbar"><b>Обложка</b><small>корешок ${cx.project.cover.spineMm} мм</small></div>` : `<div class="sheadbar"><b>Разворот ${c1}</b><small>из ${n} · страницы ${c1 * 2 - 1}–${c1 * 2}</small></div>`;
     const arrows = `<button class="arrow l" data-act="prev" data-fid="prev" aria-label="${esc(TP.prev[0])}"${s.cur === COVER ? ' aria-disabled="true"' : ''}${tip('prev', 'right')}>${ic('back')}</button><button class="arrow r" data-act="next" data-fid="next" aria-label="${esc(TP.next[0])}"${s.cur === n - 1 ? ' aria-disabled="true"' : ''}${tip('next', 'left')}>${ic('forward')}</button>`;
@@ -755,7 +816,7 @@ async function boot() {
         <div class="db"><div class="banner bad">${ic('warn')}<span class="t">${esc(d.text)}</span></div>${d.name ? `<span class="hint">${esc(d.name)}</span>` : ''}</div>
         <div class="df"><button class="btn" data-act="dlg-cancel" data-fid="dlg-cancel2">Закрыть</button><button class="btn primary" data-act="open-file" data-fid="dlg-ok" data-primary>Открыть другой файл</button></div></div></div>`;
     }
-    return `<div class="scrim" data-act="dlg-cancel-bg"><div class="dialog wide" role="dialog" aria-modal="true" aria-label="Проверка перед печатью"><div class="dh"><h3>Проверка перед печатью</h3>${btn('close', 'close', { id: 'dlg-cancel' })}</div><div class="db">${checksList(cx.checks)}</div></div></div>`;
+    return `<div class="scrim" data-act="dlg-cancel-bg"><div class="dialog wide" role="dialog" aria-modal="true" aria-label="Проверка перед печатью"><div class="dh"><h3>Проверка перед печатью</h3>${btn('close', 'close', { id: 'dlg-cancel' })}</div><div class="db">${checksList(cx.checks, 'chk', true)}</div></div></div>`;
   }
 
   // Окно «Сменить формат?» (ЛОГИКА §23.3, доска N1).
@@ -809,12 +870,13 @@ async function boot() {
   }
 
   // Список замечаний: общий для окна проверки и шага «Проблемы» при сохранении.
-  function checksList(items, pfx = 'chk') {
+  function checksList(items, pfx = 'chk', fill = false) {
     const where = (it) => `data-act="goto" data-at="${it.where.at}"${it.where.cell ? ` data-cell-id="${esc(it.where.cell)}"` : ''}${it.where.text ? ` data-text-id="${esc(it.where.text)}"` : ''}`;
     const LV = { error: ['p', 'lv-error'], warn: ['w', 'lv-warn'], tip: ['i', 'lv-tip'] };
-    return items.length
+    const row = fill ? fillRowHtml(store.get().project) : '';
+    return row + (items.length
       ? `<ul class="list">${items.map((it, k) => `<li><span class="lv ${LV[it.level][0]}" tabindex="0"${tip(LV[it.level][1])}>${LEVELS[it.level]}</span><button class="btn ghost tx" ${where(it)} data-fid="${pfx}-${k}" style="justify-content:flex-start;white-space:normal;text-align:left;flex:1">${esc(it.text)}</button></li>`).join('')}</ul>`
-      : `<div class="empty-state">${ic('check')}<b>Замечаний нет</b></div>`;
+      : `<div class="empty-state">${ic('check')}<b>Замечаний нет</b></div>`);
   }
 
   const dlgShell = (title, body, foot, wide = false, close = true) => `<div class="scrim"${close ? ' data-act="dlg-cancel-bg"' : ''}><div class="dialog${wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="dh"><h3>${esc(title)}</h3>${close ? btn('close', 'close', { id: 'dlg-cancel' }) : ''}</div><div class="db">${body}</div><div class="df">${foot}</div></div></div>`;
@@ -1979,6 +2041,9 @@ async function boot() {
       case 'snap-del': return void snapDelete(d.id);
       case 'snap-back': return openRestore(d.id);
       case 'dup': return dupSpread();
+      case 'relayout': return doRelayout();
+      case 'fill-empty': return doFill();
+      case 'find-photo': return findPhoto(d.pid);
       case 'layer': return changeLayerTo(d.v);
       case 'cover-tpl': return apply(setCoverTemplate(s.project, d.v), 'Шаблон изменён, ');
       case 'cover-file': return void pickCoverFile();
@@ -2058,7 +2123,10 @@ async function boot() {
   });
   let keyAt = 0; let colorTimer = null;
   const flushColor = () => { clearTimeout(colorTimer); colorTimer = null; if (store.pending()) { store.commit(store.get().project, { keepSel: true }); render(); } };
-  root.addEventListener('keydown', (e) => { if (e.target.matches?.('[data-field^="col:"]')) keyAt = performance.now(); }, true);
+  // Лупа на миниатюре (§50.3) — не настоящая кнопка (внутри карточки-кнопки): Enter и пробел нажимают её
+  root.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.find')) { e.preventDefault(); e.stopPropagation(); e.target.click(); } }, true);
+  root.addEventListener('keydown', (e) => {
+    if (e.target.matches?.('[data-field^="col:"]')) keyAt = performance.now(); }, true);
   root.addEventListener('focusout', (e) => { if (colorTimer && e.target.matches?.('[data-field^="col:"]')) flushColor(); });
 
   /* перетаскивание: фото из ленты в ячейку, ячейка в ячейку, файлы с компьютера в окно */
