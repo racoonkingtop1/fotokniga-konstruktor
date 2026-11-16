@@ -97,3 +97,6 @@ body.real .fit{overflow:auto}
 #nav a[aria-current="true"] b{background:var(--accent);color:var(--text-on-accent)}
 .content{min-width:0}
 @media (max-width:900px){.shell{grid-template-columns:minmax(0,1fr)}#nav{position:static;max-height:none;border-right:0;border-bottom:1px solid var(--line)}}
+
+/* Q1: пример правки на ячейке (только холст) */
+.spread:has(.tint-a) .cell:nth-of-type(3){filter:brightness(1.1) contrast(1.12) saturate(1.2) sepia(.12)}

@@ -1,0 +1,1175 @@
+{
+ "app": "fotokniga",
+ "schema": 2,
+ "id": "zarajsk-video-2026",
+ "title": "Осенний Зарайск",
+ "name": "Осенний Зарайск",
+ "createdAt": "2026-11-12T12:00:00.000Z",
+ "updatedAt": "2026-11-12T12:00:00.000Z",
+ "revision": 52,
+ "profile": {
+  "id": "fabrika",
+  "version": 1
+ },
+ "format": "21x30",
+ "layer": "none",
+ "book": {
+  "bg": "#FFFFFF",
+  "marginMm": 0,
+  "gapMm": 1,
+  "gutterMm": 1.5,
+  "gridMode": "pages"
+ },
+ "spreads": [
+  {
+   "id": "smwja95gp0",
+   "bg": null,
+   "marginMm": 0,
+   "gapMm": 1,
+   "gutterMm": 1.5,
+   "gridMode": "pages",
+   "grid": {
+    "rows": [
+     1
+    ],
+    "cols": [
+     0.5,
+     0.5
+    ],
+    "cells": [
+     {
+      "id": "c1",
+      "r": 0,
+      "c": 0,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/13.jpg|213668|9faa353daf793832",
+       "fit": "cover",
+       "rot": 0
+      }
+     },
+     {
+      "id": "c2",
+      "r": 0,
+      "c": 1,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/11.jpg|140162|4dc7821c6401f17a",
+       "fit": "cover",
+       "rot": 0
+      }
+     }
+    ],
+    "nextId": 3
+   },
+   "texts": [],
+   "awareFold": []
+  },
+  {
+   "id": "smwja95gq1",
+   "bg": null,
+   "marginMm": 0,
+   "gapMm": 1,
+   "gutterMm": 1.5,
+   "gridMode": "pages",
+   "grid": {
+    "rows": [
+     1
+    ],
+    "cols": [
+     0.5,
+     0.5
+    ],
+    "cells": [
+     {
+      "id": "c1",
+      "r": 0,
+      "c": 0,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/09.jpg|201886|4610cd57c0a7c3ec",
+       "fit": "cover",
+       "rot": 0
+      }
+     },
+     {
+      "id": "c2",
+      "r": 0,
+      "c": 1,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/07.jpg|201734|9c7ac8dedf9f925b",
+       "fit": "cover",
+       "rot": 0
+      }
+     }
+    ],
+    "nextId": 3
+   },
+   "texts": [],
+   "awareFold": []
+  },
+  {
+   "id": "smwja95gq2",
+   "bg": null,
+   "marginMm": 0,
+   "gapMm": 1,
+   "gutterMm": 1.5,
+   "gridMode": "pages",
+   "grid": {
+    "rows": [
+     1
+    ],
+    "cols": [
+     0.5,
+     0.5
+    ],
+    "cells": [
+     {
+      "id": "c1",
+      "r": 0,
+      "c": 0,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/01.jpg|128938|ac0efd8dbfe09437",
+       "fit": "cover",
+       "rot": 0
+      }
+     },
+     {
+      "id": "c2",
+      "r": 0,
+      "c": 1,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/04.jpg|184544|14942106535d2d25",
+       "fit": "cover",
+       "rot": 0
+      }
+     }
+    ],
+    "nextId": 3
+   },
+   "texts": [],
+   "awareFold": []
+  },
+  {
+   "id": "smwja95gq3",
+   "bg": null,
+   "marginMm": 0,
+   "gapMm": 1,
+   "gutterMm": 1.5,
+   "gridMode": "pages",
+   "grid": {
+    "rows": [
+     1
+    ],
+    "cols": [
+     0.5,
+     0.5
+    ],
+    "cells": [
+     {
+      "id": "c1",
+      "r": 0,
+      "c": 0,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/08.jpg|259000|02b3699226e0d4a3",
+       "fit": "cover",
+       "rot": 0
+      }
+     },
+     {
+      "id": "c2",
+      "r": 0,
+      "c": 1,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/10.jpg|242318|47ddbcd8d39039e6",
+       "fit": "cover",
+       "rot": 0
+      }
+     }
+    ],
+    "nextId": 3
+   },
+   "texts": [],
+   "awareFold": []
+  },
+  {
+   "id": "smwja95gq4",
+   "bg": null,
+   "marginMm": 0,
+   "gapMm": 1,
+   "gutterMm": 1.5,
+   "gridMode": "pages",
+   "grid": {
+    "rows": [
+     1
+    ],
+    "cols": [
+     0.5,
+     0.5
+    ],
+    "cells": [
+     {
+      "id": "c1",
+      "r": 0,
+      "c": 0,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/03.jpg|159625|cad1b828647c640b",
+       "fit": "cover",
+       "rot": 0
+      }
+     },
+     {
+      "id": "c2",
+      "r": 0,
+      "c": 1,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/05.jpg|143796|1ae12f41efef7f74",
+       "fit": "cover",
+       "rot": 0
+      }
+     }
+    ],
+    "nextId": 3
+   },
+   "texts": [],
+   "awareFold": []
+  },
+  {
+   "id": "smwja95gq5",
+   "bg": null,
+   "marginMm": 0,
+   "gapMm": 1,
+   "gutterMm": 1.5,
+   "gridMode": "pages",
+   "grid": {
+    "rows": [
+     1
+    ],
+    "cols": [
+     0.5,
+     0.5
+    ],
+    "cells": [
+     {
+      "id": "c1",
+      "r": 0,
+      "c": 0,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/06.jpg|218362|3dc081c4bd1e4cf7",
+       "fit": "cover",
+       "rot": 0
+      }
+     },
+     {
+      "id": "c2",
+      "r": 0,
+      "c": 1,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/02.jpg|183157|e02dee61490a4b53",
+       "fit": "cover",
+       "rot": 0
+      }
+     }
+    ],
+    "nextId": 3
+   },
+   "texts": [],
+   "awareFold": []
+  },
+  {
+   "id": "smwja95gq6",
+   "bg": null,
+   "marginMm": 0,
+   "gapMm": 1,
+   "gutterMm": 1.5,
+   "gridMode": "pages",
+   "grid": {
+    "rows": [
+     1
+    ],
+    "cols": [
+     0.5,
+     0.5
+    ],
+    "cells": [
+     {
+      "id": "c1",
+      "r": 0,
+      "c": 0,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/14.jpg|278246|258a7ce11bbb8511",
+       "fit": "cover",
+       "rot": 0
+      }
+     },
+     {
+      "id": "c2",
+      "r": 0,
+      "c": 1,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/12.jpg|244670|132bd40544a67399",
+       "fit": "cover",
+       "rot": 0
+      }
+     }
+    ],
+    "nextId": 3
+   },
+   "texts": [],
+   "awareFold": []
+  },
+  {
+   "id": "smwja95gq7",
+   "bg": null,
+   "marginMm": 0,
+   "gapMm": 1,
+   "gutterMm": 1.5,
+   "gridMode": "pages",
+   "grid": {
+    "rows": [
+     1
+    ],
+    "cols": [
+     0.5,
+     0.5
+    ],
+    "cells": [
+     {
+      "id": "c1",
+      "r": 0,
+      "c": 0,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/15.jpg|275023|109117225694f72a",
+       "fit": "cover",
+       "rot": 0
+      }
+     },
+     {
+      "id": "c2",
+      "r": 0,
+      "c": 1,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/16.jpg|308142|c309bbb6a0c7764c",
+       "fit": "cover",
+       "rot": 0
+      }
+     }
+    ],
+    "nextId": 3
+   },
+   "texts": [],
+   "awareFold": []
+  },
+  {
+   "id": "smwja95gq8",
+   "bg": null,
+   "marginMm": 0,
+   "gapMm": 1,
+   "gutterMm": 1.5,
+   "gridMode": "pages",
+   "grid": {
+    "rows": [
+     1
+    ],
+    "cols": [
+     0.5,
+     0.5
+    ],
+    "cells": [
+     {
+      "id": "c1",
+      "r": 0,
+      "c": 0,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/17.jpg|204511|096990e9e434b899",
+       "fit": "cover",
+       "rot": 0
+      }
+     },
+     {
+      "id": "c2",
+      "r": 0,
+      "c": 1,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/18.jpg|207992|81b5b30f91cbb7f5",
+       "fit": "cover",
+       "rot": 0
+      }
+     }
+    ],
+    "nextId": 3
+   },
+   "texts": [],
+   "awareFold": []
+  },
+  {
+   "id": "smwja95gq9",
+   "bg": null,
+   "marginMm": 0,
+   "gapMm": 1,
+   "gutterMm": 1.5,
+   "gridMode": "pages",
+   "grid": {
+    "rows": [
+     1
+    ],
+    "cols": [
+     0.5,
+     0.5
+    ],
+    "cells": [
+     {
+      "id": "c1",
+      "r": 0,
+      "c": 0,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/19.jpg|185064|caee66ceb53e5491",
+       "fit": "cover",
+       "rot": 0
+      }
+     },
+     {
+      "id": "c2",
+      "r": 0,
+      "c": 1,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/20.jpg|184762|7cf476c2b4a69424",
+       "fit": "cover",
+       "rot": 0
+      }
+     }
+    ],
+    "nextId": 3
+   },
+   "texts": [],
+   "awareFold": []
+  },
+  {
+   "id": "smwja95gqa",
+   "bg": null,
+   "marginMm": 0,
+   "gapMm": 1,
+   "gutterMm": 1.5,
+   "gridMode": "pages",
+   "grid": {
+    "rows": [
+     1
+    ],
+    "cols": [
+     0.5,
+     0.5
+    ],
+    "cells": [
+     {
+      "id": "c1",
+      "r": 0,
+      "c": 0,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/21.jpg|182468|8a1c5cb812114cdc",
+       "fit": "cover",
+       "rot": 0
+      }
+     },
+     {
+      "id": "c2",
+      "r": 0,
+      "c": 1,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/22.jpg|281147|5f8af0718667b3a9",
+       "fit": "cover",
+       "rot": 0
+      }
+     }
+    ],
+    "nextId": 3
+   },
+   "texts": [],
+   "awareFold": []
+  },
+  {
+   "id": "smwja95gqb",
+   "bg": null,
+   "marginMm": 0,
+   "gapMm": 1,
+   "gutterMm": 1.5,
+   "gridMode": "pages",
+   "grid": {
+    "rows": [
+     1
+    ],
+    "cols": [
+     0.5,
+     0.5
+    ],
+    "cells": [
+     {
+      "id": "c1",
+      "r": 0,
+      "c": 0,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/23.jpg|195952|96be9a964d5f5ae1",
+       "fit": "cover",
+       "rot": 0
+      }
+     },
+     {
+      "id": "c2",
+      "r": 0,
+      "c": 1,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/24.jpg|344318|01c91f3f1bf509b4",
+       "fit": "cover",
+       "rot": 0
+      }
+     }
+    ],
+    "nextId": 3
+   },
+   "texts": [],
+   "awareFold": []
+  },
+  {
+   "id": "smwja95gqc",
+   "bg": null,
+   "marginMm": 0,
+   "gapMm": 1,
+   "gutterMm": 1.5,
+   "gridMode": "pages",
+   "grid": {
+    "rows": [
+     1
+    ],
+    "cols": [
+     0.5,
+     0.5
+    ],
+    "cells": [
+     {
+      "id": "c1",
+      "r": 0,
+      "c": 0,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/25.jpg|233416|1cc078b7a2a339f4",
+       "fit": "cover",
+       "rot": 0
+      }
+     },
+     {
+      "id": "c2",
+      "r": 0,
+      "c": 1,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/26.jpg|285344|462f611214b5fa83",
+       "fit": "cover",
+       "rot": 0
+      }
+     }
+    ],
+    "nextId": 3
+   },
+   "texts": [],
+   "awareFold": []
+  },
+  {
+   "id": "smwja95gqd",
+   "bg": null,
+   "marginMm": 0,
+   "gapMm": 1,
+   "gutterMm": 1.5,
+   "gridMode": "pages",
+   "grid": {
+    "rows": [
+     1
+    ],
+    "cols": [
+     0.5,
+     0.5
+    ],
+    "cells": [
+     {
+      "id": "c1",
+      "r": 0,
+      "c": 0,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/27.jpg|351683|a0d03eee768efe30",
+       "fit": "cover",
+       "rot": 0
+      }
+     },
+     {
+      "id": "c2",
+      "r": 0,
+      "c": 1,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/28.jpg|314201|f9b1a2d6f6d50db6",
+       "fit": "cover",
+       "rot": 0
+      }
+     }
+    ],
+    "nextId": 3
+   },
+   "texts": [],
+   "awareFold": []
+  },
+  {
+   "id": "smwja95gqe",
+   "bg": null,
+   "marginMm": 0,
+   "gapMm": 1,
+   "gutterMm": 1.5,
+   "gridMode": "pages",
+   "grid": {
+    "rows": [
+     1
+    ],
+    "cols": [
+     0.5,
+     0.5
+    ],
+    "cells": [
+     {
+      "id": "c1",
+      "r": 0,
+      "c": 0,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/29.jpg|267702|0a5448201f1321e9",
+       "fit": "cover",
+       "rot": 0
+      }
+     },
+     {
+      "id": "c2",
+      "r": 0,
+      "c": 1,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/30.jpg|365749|d7b57d2d82e1f029",
+       "fit": "cover",
+       "rot": 0
+      }
+     }
+    ],
+    "nextId": 3
+   },
+   "texts": [],
+   "awareFold": []
+  },
+  {
+   "id": "smwja95gqf",
+   "bg": null,
+   "marginMm": 0,
+   "gapMm": 1,
+   "gutterMm": 1.5,
+   "gridMode": "pages",
+   "grid": {
+    "rows": [
+     1
+    ],
+    "cols": [
+     0.5,
+     0.5
+    ],
+    "cells": [
+     {
+      "id": "c1",
+      "r": 0,
+      "c": 0,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/31.jpg|127744|50add4140869e4d3",
+       "fit": "cover",
+       "rot": 0
+      }
+     },
+     {
+      "id": "c2",
+      "r": 0,
+      "c": 1,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/32.jpg|226777|88dbc9b93fe1edca",
+       "fit": "cover",
+       "rot": 0
+      }
+     }
+    ],
+    "nextId": 3
+   },
+   "texts": [],
+   "awareFold": []
+  },
+  {
+   "id": "smwja95gqg",
+   "bg": null,
+   "marginMm": 0,
+   "gapMm": 1,
+   "gutterMm": 1.5,
+   "gridMode": "pages",
+   "grid": {
+    "rows": [
+     1
+    ],
+    "cols": [
+     0.5,
+     0.5
+    ],
+    "cells": [
+     {
+      "id": "c1",
+      "r": 0,
+      "c": 0,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/33.jpg|181418|43802961f8a97688",
+       "fit": "cover",
+       "rot": 0
+      }
+     },
+     {
+      "id": "c2",
+      "r": 0,
+      "c": 1,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk/34.jpg|190187|14eccd7a11455248",
+       "fit": "cover",
+       "rot": 0
+      }
+     }
+    ],
+    "nextId": 3
+   },
+   "texts": [],
+   "awareFold": []
+  }
+ ],
+ "cover": {
+  "template": "ready",
+  "spineMm": 14,
+  "bg": "#EFE6D4",
+  "plate": "#5B2D14",
+  "frame": false,
+  "slots": {
+   "full": {
+    "photo": "zarajsk/cover.jpg|185616|c05df56e4bb80da7",
+    "fit": "cover"
+   }
+  },
+  "texts": {
+   "title": {
+    "id": "tmwja95h50",
+    "role": "title",
+    "text": "Осенний Зарайск",
+    "line": 1.15,
+    "tracking": 0,
+    "font": "Cormorant Garamond",
+    "sizePt": 40,
+    "color": "#FFFFFF",
+    "align": "center",
+    "follow": true
+   },
+   "year": {
+    "id": "tmwja95h51",
+    "role": "year",
+    "text": "2026",
+    "line": 1.15,
+    "tracking": 200,
+    "font": "Jost",
+    "sizePt": 20,
+    "color": "#5B2D14",
+    "align": "center",
+    "follow": false
+   },
+   "spine": {
+    "id": "tmwja95h52",
+    "role": "spine",
+    "text": "Осенний Зарайск",
+    "line": 1.15,
+    "tracking": 80,
+    "font": "Jost",
+    "sizePt": 16,
+    "color": "#5B2D14",
+    "align": "center",
+    "follow": true
+   }
+  }
+ },
+ "photos": [
+  {
+   "id": "zarajsk/cover.jpg|185616|c05df56e4bb80da7",
+   "name": "cover.jpg",
+   "path": "zarajsk/cover.jpg",
+   "w": 1501,
+   "h": 1054,
+   "size": 185616,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/01.jpg|128938|ac0efd8dbfe09437",
+   "name": "01.jpg",
+   "path": "zarajsk/01.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 128938,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/02.jpg|183157|e02dee61490a4b53",
+   "name": "02.jpg",
+   "path": "zarajsk/02.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 183157,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/03.jpg|159625|cad1b828647c640b",
+   "name": "03.jpg",
+   "path": "zarajsk/03.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 159625,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/04.jpg|184544|14942106535d2d25",
+   "name": "04.jpg",
+   "path": "zarajsk/04.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 184544,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/05.jpg|143796|1ae12f41efef7f74",
+   "name": "05.jpg",
+   "path": "zarajsk/05.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 143796,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/06.jpg|218362|3dc081c4bd1e4cf7",
+   "name": "06.jpg",
+   "path": "zarajsk/06.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 218362,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/07.jpg|201734|9c7ac8dedf9f925b",
+   "name": "07.jpg",
+   "path": "zarajsk/07.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 201734,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/08.jpg|259000|02b3699226e0d4a3",
+   "name": "08.jpg",
+   "path": "zarajsk/08.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 259000,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/09.jpg|201886|4610cd57c0a7c3ec",
+   "name": "09.jpg",
+   "path": "zarajsk/09.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 201886,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/10.jpg|242318|47ddbcd8d39039e6",
+   "name": "10.jpg",
+   "path": "zarajsk/10.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 242318,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/11.jpg|140162|4dc7821c6401f17a",
+   "name": "11.jpg",
+   "path": "zarajsk/11.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 140162,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/12.jpg|244670|132bd40544a67399",
+   "name": "12.jpg",
+   "path": "zarajsk/12.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 244670,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/13.jpg|213668|9faa353daf793832",
+   "name": "13.jpg",
+   "path": "zarajsk/13.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 213668,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/14.jpg|278246|258a7ce11bbb8511",
+   "name": "14.jpg",
+   "path": "zarajsk/14.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 278246,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/15.jpg|275023|109117225694f72a",
+   "name": "15.jpg",
+   "path": "zarajsk/15.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 275023,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/16.jpg|308142|c309bbb6a0c7764c",
+   "name": "16.jpg",
+   "path": "zarajsk/16.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 308142,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/17.jpg|204511|096990e9e434b899",
+   "name": "17.jpg",
+   "path": "zarajsk/17.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 204511,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/18.jpg|207992|81b5b30f91cbb7f5",
+   "name": "18.jpg",
+   "path": "zarajsk/18.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 207992,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/19.jpg|185064|caee66ceb53e5491",
+   "name": "19.jpg",
+   "path": "zarajsk/19.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 185064,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/20.jpg|184762|7cf476c2b4a69424",
+   "name": "20.jpg",
+   "path": "zarajsk/20.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 184762,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/21.jpg|182468|8a1c5cb812114cdc",
+   "name": "21.jpg",
+   "path": "zarajsk/21.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 182468,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/22.jpg|281147|5f8af0718667b3a9",
+   "name": "22.jpg",
+   "path": "zarajsk/22.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 281147,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/23.jpg|195952|96be9a964d5f5ae1",
+   "name": "23.jpg",
+   "path": "zarajsk/23.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 195952,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/24.jpg|344318|01c91f3f1bf509b4",
+   "name": "24.jpg",
+   "path": "zarajsk/24.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 344318,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/25.jpg|233416|1cc078b7a2a339f4",
+   "name": "25.jpg",
+   "path": "zarajsk/25.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 233416,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/26.jpg|285344|462f611214b5fa83",
+   "name": "26.jpg",
+   "path": "zarajsk/26.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 285344,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/27.jpg|351683|a0d03eee768efe30",
+   "name": "27.jpg",
+   "path": "zarajsk/27.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 351683,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/28.jpg|314201|f9b1a2d6f6d50db6",
+   "name": "28.jpg",
+   "path": "zarajsk/28.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 314201,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/29.jpg|267702|0a5448201f1321e9",
+   "name": "29.jpg",
+   "path": "zarajsk/29.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 267702,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/30.jpg|365749|d7b57d2d82e1f029",
+   "name": "30.jpg",
+   "path": "zarajsk/30.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 365749,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/31.jpg|127744|50add4140869e4d3",
+   "name": "31.jpg",
+   "path": "zarajsk/31.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 127744,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/32.jpg|226777|88dbc9b93fe1edca",
+   "name": "32.jpg",
+   "path": "zarajsk/32.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 226777,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/33.jpg|181418|43802961f8a97688",
+   "name": "33.jpg",
+   "path": "zarajsk/33.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 181418,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk/34.jpg|190187|14eccd7a11455248",
+   "name": "34.jpg",
+   "path": "zarajsk/34.jpg",
+   "w": 747,
+   "h": 1067,
+   "size": 190187,
+   "taken": 1793383200000
+  }
+ ]
+}

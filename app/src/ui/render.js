@@ -2,10 +2,14 @@
 // Единицы раскладки — мм; масштаб «мм → пиксели холста» задаётся один раз. Тот же код пойдёт в сохранение JPG.
 
 import { drawTexts } from './textdraw.js';
+import { applyColor, isNeutral } from '../core/color.js';
+
+let scratch = null;   // общий холст для цветокоррекции ячейки (ЛОГИКА §40.4: правка считается в размере вывода)
 
 // bitmapOf(id) → ImageBitmap | undefined; metaOf(id) → { w, h } полного фото (команды заданы в его пикселях).
 // Цвет заглушки для фото, которое ещё не загрузилось, передаёт вызывающий (из токенов).
-export function drawSpread(ctx, layout, bitmapOf, metaOf, { placeholder = '#E0E0E0', fonts = null, skipText = null } = {}) {
+export function drawSpread(ctx, layout, bitmapOf, metaOf, { placeholder = '#E0E0E0', fonts = null, skipText = null, noColor = null, onColorFail = null } = {}) {
+  // noColor — id фото, чью правку временно скрываем («Скрыть»); onColorFail — экран сообщает об ошибке, печать (null) выбрасывает её: файл без цвета не пишется.
   const { width, height } = ctx.canvas;
   const k = width / layout.size.w;
   const ky = height / layout.size.h;   // для файла строго по пикселям профиля: 7181/608 и 2398/203 мм не совпадают в долях пикселя
@@ -34,7 +38,25 @@ export function drawSpread(ctx, layout, bitmapOf, metaOf, { placeholder = '#E0E0
       const { src, dest, rot } = c.draw;
       ctx.translate(dest.x + dest.w / 2, dest.y + dest.h / 2);
       ctx.rotate((rot * Math.PI) / 180);
-      ctx.drawImage(bm, src.x * sx, src.y * sy, src.w * sx, src.h * sy, -dest.w / 2, -dest.h / 2, dest.w, dest.h);
+      const tone = c.color && c.photo !== noColor && !isNeutral(c.color) ? c.color : null;
+      const pw = Math.max(1, Math.round(dest.w * k)); const ph = Math.max(1, Math.round(dest.h * ky));
+      let done = false;
+      if (tone) {
+        // Цвет считается по ячейке в размере вывода; при сбое памяти фото рисуется без цвета (экран сообщает через onColorFail).
+        try {
+          scratch ??= document.createElement('canvas');
+          if (scratch.width !== pw || scratch.height !== ph) { scratch.width = pw; scratch.height = ph; }
+          const sctx = scratch.getContext('2d', { willReadFrequently: true });
+          sctx.clearRect(0, 0, pw, ph);
+          sctx.drawImage(bm, src.x * sx, src.y * sy, src.w * sx, src.h * sy, 0, 0, pw, ph);
+          const img = sctx.getImageData(0, 0, pw, ph);
+          applyColor(img.data, tone, { w: pw, h: ph });
+          sctx.putImageData(img, 0, 0);
+          ctx.drawImage(scratch, 0, 0, pw, ph, -dest.w / 2, -dest.h / 2, dest.w, dest.h);
+          done = true;
+        } catch (e) { if (onColorFail) onColorFail(e); else throw e; }
+      }
+      if (!done) ctx.drawImage(bm, src.x * sx, src.y * sy, src.w * sx, src.h * sy, -dest.w / 2, -dest.h / 2, dest.w, dest.h);
     }
     ctx.restore();
   }

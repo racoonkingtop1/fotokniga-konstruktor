@@ -18,7 +18,7 @@ const two = (p) => chooseLayout(p, profile, 0, 'two-pages', NOW).project;
 
 test('схема 2: у книги и разворотов есть gutterMm, по умолчанию 1 мм', () => {
   const p = make();
-  assert.equal(SCHEMA, 2);
+  assert.equal(SCHEMA, 4);   // 3: поле colors (§40), 4: новые ключи цвета (§40.9)
   assert.equal(p.book.gutterMm, 1);
   assert.ok(p.spreads.every((s) => s.gutterMm === 1));
   assert.equal(validateProject(p, profile).ok, true);
@@ -46,12 +46,12 @@ test('миграция 1→2: gutterMm = gapMm, внешний вид не ме�
   const m = migrate(old);
   assert.equal(m.ok, true);
   assert.equal(m.migrated, true);
-  assert.equal(m.project.schema, 2);
+  assert.equal(m.project.schema, SCHEMA);
   assert.equal(m.project.book.gutterMm, 2);
   assert.ok(m.project.spreads.every((s) => s.gutterMm === 2));
   assert.equal(validateProject(m.project, profile).ok, true);
   assert.ok(MIGRATIONS[1]);
-  const newer = { ...make(), schema: 3 };
+  const newer = { ...make(), schema: SCHEMA + 1 };
   assert.equal(migrate(newer).readOnly, true);
 });
 

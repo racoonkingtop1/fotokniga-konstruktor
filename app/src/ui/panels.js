@@ -12,6 +12,7 @@ import { spreadOnly as shapeSpreadOnly, LAYOUTS_MAX } from '../core/layouts.js';
 import { coverZones, coverSize } from '../core/profile.js';
 import { esc, ic, tip, help, lblh, seg, stepper, numRu, acc, banner, plural } from './html.js';
 import { metaLine, LIMITS as SNAP } from '../core/snapshots.js';
+import { colorAcc } from './colorpanel.js';
 
 const TP = window.TIPS;
 const cum = (a) => a.reduce((o, x) => (o.push(o[o.length - 1] + x), o), [0]);
@@ -212,6 +213,7 @@ function photoBody(cx) {
   return `<div class="field"><span class="lbl">Фото</span><b style="overflow-wrap:anywhere">${esc(m?.name ?? '')}</b><span class="hint">${m ? `${m.w}×${m.h} px · ` : ''}${where}</span></div>
     <div class="banner ${QCLS[cell.quality]}">${ic(cell.quality === 'good' ? 'check' : 'warn')}<span class="t">Качество: ${Math.round(cell.dpi)} dpi · ${QNAME[cell.quality]}</span>${help('quality')}</div>
     ${acc(ui.open, 'frame', 'Кадр', `Масштаб ${zoom}%`, kadr)}
+    ${cx.color ? colorAcc(cx) : ''}
     ${cx.foldCell ? `<label class="check"${tip('photo-aware')}><input type="checkbox" data-act="aware-cell" data-fid="aware-cell"${cx.foldCell.aware ? ' checked' : ''}>Осознанно на сгибе</label>` : ''}
     <button class="btn" data-act="swap" data-fid="p-swap"${tip('swap')}>${ic('swap')}Заменить фото</button>
     <button class="btn danger" data-act="clear" data-fid="p-clear"${tip('clear')}>${ic('trash')}Убрать из ячейки</button>

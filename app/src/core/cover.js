@@ -117,7 +117,7 @@ export function coverLayout(project, profile, photos) {
     const ph = photos(pid);
     if (!ph) return { id, rect, state: 'missing', photo: pid };
     const dpi = effectiveDpi(ph, rect, content);
-    return { id, rect, state: 'photo', photo: pid, dpi, quality: qualityLevel(dpi), draw: photoCommand(ph, rect, content) };
+    return { id, rect, state: 'photo', photo: pid, dpi, quality: qualityLevel(dpi), draw: photoCommand(ph, rect, content), ...(project.colors?.[pid] ? { color: project.colors[pid] } : {}) };
   });
   const texts = tpl.roles.map((role) => {
     const block = cover.texts?.[role] ?? defaultText(cover.template, role, { title: project.title });

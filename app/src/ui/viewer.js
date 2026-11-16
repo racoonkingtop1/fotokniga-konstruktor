@@ -472,7 +472,7 @@ export function openViewer(ctx) {
   const fallbackFonts = { state: () => 'ok', ensure: (nm) => fonts.ensure(nm) };   // не загрузился — рисуется запасным шрифтом
   const draw1 = (layout, k) => {
     const { c, x } = canvasOf(layout.size.w * k, layout.size.h * k);
-    drawSpread(x, layout, (id) => lib.previewOf(id) ?? lib.thumbOf(id), metaOf, { placeholder: '#FFFFFF', fonts: fallbackFonts });
+    drawSpread(x, layout, (id) => lib.previewOf(id) ?? lib.thumbOf(id), metaOf, { placeholder: '#FFFFFF', fonts: fallbackFonts, onColorFail: () => { throw Object.assign(new Error('memory'), { code: 'memory' }); } });
     return c;
   };
 

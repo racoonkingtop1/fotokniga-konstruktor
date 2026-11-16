@@ -4,6 +4,7 @@
 import { contrastFocus } from '../core/focus.js';
 import { dhash } from '../core/similar.js';
 import { darkShare, DARK_SIZE } from '../core/darkness.js';
+import { applyColor } from '../core/color.js';
 import { readExifDate, bottomMeanLum, EXIF_READ_BYTES } from '../core/exif.js';
 import { classifyFile, tooManyPixels, photoKey, importSummary } from '../core/photos.js';
 
@@ -50,7 +51,7 @@ function printOf(bm) {
 }
 
 // Доля почти чёрных пикселей по миниатюре (§33): рисуем на белом, чтобы прозрачное не считалось чёрным. Сбой чтения — без значения.
-function darkOf(bm) {
+export function darkOf(bm, color = null) {
   try {
     const c = document.createElement('canvas');
     c.width = DARK_SIZE;
@@ -60,7 +61,9 @@ function darkOf(bm) {
     g.fillRect(0, 0, DARK_SIZE, DARK_SIZE);
     g.imageSmoothingQuality = 'high';
     g.drawImage(bm, 0, 0, DARK_SIZE, DARK_SIZE);
-    return darkShare(g.getImageData(0, 0, DARK_SIZE, DARK_SIZE).data);
+    const img = g.getImageData(0, 0, DARK_SIZE, DARK_SIZE);
+    if (color) applyColor(img.data, color, { w: DARK_SIZE, h: DARK_SIZE, skipClarity: true });   // W12 считается по фото после правок цвета (§40.8)
+    return darkShare(img.data);
   } catch { return null; }
 }
 

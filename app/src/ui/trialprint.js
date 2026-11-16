@@ -114,7 +114,7 @@ export function createTrial({ store, layoutOf, bitmapOf, metaOf, fonts, refresh 
         const [fw, fh] = [mmPx(L.size.w), mmPx(L.size.h)];
         const [full, fctx] = newCanvas(fw, fh);
         try {
-          drawSpread(fctx, L, bitmapOf, metaOf, { fonts });
+          drawSpread(fctx, L, bitmapOf, metaOf, { fonts, onColorFail: () => { throw Object.assign(new Error('memory'), { code: 'memory' }); } });
           for (const s of P.sheets) out.push({ canvas: pieceSheet(full, L, P, s, cover), land: P.land, line: sheetLine(s, P.n) });
         } finally { free(full); }
       }

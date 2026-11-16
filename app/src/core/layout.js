@@ -68,7 +68,7 @@ export function spreadLayout(project, profile, index, photos) {
     const ph = photos(id);
     if (!ph) return { id: c.id, rect, state: 'missing', photo: id };
     const dpi = effectiveDpi(ph, rect, c.content);
-    return { id: c.id, rect, state: 'photo', photo: id, dpi, quality: qualityLevel(dpi), draw: photoCommand(ph, rect, c.content) };
+    return { id: c.id, rect, state: 'photo', photo: id, dpi, quality: qualityLevel(dpi), draw: photoCommand(ph, rect, c.content), ...(project.colors?.[id] ? { color: project.colors[id] } : {}) };
   });
   return {
     size: { w: W, h: H },

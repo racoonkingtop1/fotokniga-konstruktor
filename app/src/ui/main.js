@@ -2,7 +2,7 @@
 // Разметка и классы — из design/components.css; тексты подсказок — design/tips.js; значки — design/icons.js.
 
 import { focusFrame } from '../core/focus.js';
-import { addSpread, removeSpread, duplicateSpread, planSpreadCount, changeLayer, moveSpread, profileDrift, applyProfileUpdate } from '../core/project.js';
+import { setPhotoColor, colorOf, addSpread, removeSpread, duplicateSpread, planSpreadCount, changeLayer, moveSpread, profileDrift, applyProfileUpdate } from '../core/project.js';
 import { planFormatChange, applyFormatChange, formatAvailability } from '../core/reformat.js';
 import { spreadRange, workArea, profileFor, retarget, formatList, spreadAspect, coverSize, DEFAULT_FORMAT } from '../core/profile.js';
 import { spreadLayout, cropWindow } from '../core/layout.js';
@@ -23,10 +23,12 @@ import { seriesOf, similarOrder, similarNote } from '../core/similar.js';
 import { keysBodyHtml, isHelpKey } from './keys.js';
 import { planBuild, runBuild, DENSITY, DENSITY_KEYS } from '../core/autobuild.js';
 import { runChecks, summarize, LEVELS, crossesFold } from '../core/checks.js';
+import { applyColor, histogram, autoValues, STYLES, matchStyle } from '../core/color.js';
+import { fromSlider } from './colorpanel.js';
 import { createStore } from './store.js';
 import { morph } from './morph.js';
 import { drawSpread, sizeCanvas } from './render.js';
-import { createLibrary, filesFromDrop, filesFromDirectory } from './photos.js';
+import { createLibrary, darkOf, filesFromDrop, filesFromDirectory } from './photos.js';
 import { createFonts, fitBlock } from './textdraw.js';
 import { leftPanelHtml, rightPanelHtml, ltabsHtml, layoutCards, snapsAcc } from './panels.js';
 import { esc, ic, tip, btn, pct, plural, lblh, seg } from './html.js';
@@ -66,7 +68,8 @@ async function boot() {
   const ui = {
     first: false, photos: [], sort: 'date', free: false, guides: true, banner: null, narrowOk: false, drag: null, drawer: null, swapFrom: null, focusFid: null,
     ltab: 'photo', crop: false, dialog: null, booted: false, tourAsked: false, fontsV: 0, snaps: { for: null, list: [], loaded: false, ask: null, edit: null, msg: null }, scope: 'all', reach: { layout: 'this', bg: 'this', spacing: 'this' }, gp: { rows: 2, cols: 2 }, cgp: { rows: 1, cols: 2 }, editText: null,
-    open: { layout: true, spacing: true, bg: true, checksrp: false, 'cover-tpl': true, 'cover-bg': true, grid: true, cellgrid: true, pairs: true, fine: false, frame: true, snap: true },
+    open: { layout: true, spacing: true, bg: true, checksrp: false, 'cover-tpl': true, 'cover-bg': true, grid: true, cellgrid: true, pairs: true, fine: false, frame: true, color: true, snap: true },
+    colorHide: null, colorHideAt: '', colorErr: null, colorHist: null, colorTab: 'light',
   };
   const root = document.getElementById('app');
   const colors = () => ({ placeholder: getComputedStyle(document.documentElement).getPropertyValue('--surface-2').trim() || '#E0E0E0' });
@@ -132,7 +135,7 @@ async function boot() {
       const c = document.createElement('canvas');
       const L = layoutOf(COVER);
       sizeCanvas(c, 160, L, 1);
-      drawSpread(c.getContext('2d'), L, (id) => lib.thumbOf(id), metaOf, { ...colors(), fonts });
+      drawSpread(c.getContext('2d'), L, (id) => lib.thumbOf(id), metaOf, { ...colors(), fonts, onColorFail: () => {} });
       return c.toDataURL('image/jpeg', 0.6);
     } catch { return null; }
   };
@@ -173,13 +176,20 @@ async function boot() {
 
   /* ---------- проверки ---------- */
   let memo = { key: '', items: [] };
+  const darkMemo = new Map();   // «фото|значения цвета» → доля тёмных, %
   function checks() {
     const s = store.get();
-    const key = `${s.project.revision}|${ui.photos.length}|${ui.fontsV}|${lib.dark.size}`;
+    const key = `${s.project.revision}|${ui.photos.length}|${ui.fontsV}|${lib.dark.size}|${JSON.stringify(s.project.colors ?? '')}`;
     if (memo.key !== key) {
       const ctx = {
         photo: metaOf,
-        dark: (id) => lib.dark.get(id),
+        dark: (id) => {
+          const v = colorOf(s.project, id);
+          if (!v) return lib.dark.get(id);
+          const k = `${id}|${JSON.stringify(v)}`;
+          if (!darkMemo.has(k)) { const bm = lib.thumbOf(id); darkMemo.set(k, bm ? darkOf(bm, v) : undefined); }
+          return darkMemo.get(k);
+        },
         photos: ui.photos,
         fontState: (f) => fonts.state(f),
         fit: (b, box) => (fonts.state(b.font) === 'ok' ? fitBlock(b, box) : { overflow: false }),
@@ -190,6 +200,41 @@ async function boot() {
   }
 
   /* ---------- контекст показа ---------- */
+  /* ---------- цвет фото (§40) ---------- */
+  // Гистограмма по уменьшенной копии всего кадра с правками (при «Скрыть» — без них). Кэш по паре «фото + значения».
+  function histFor(photo, values, hidden) {
+    const key = `${photo}|${hidden ? 'x' : JSON.stringify(values)}`;
+    if (ui.colorHist?.key === key) return ui.colorHist.h;
+    const bm = lib.previewOf(photo) ?? lib.thumbOf(photo);
+    if (!bm) return null;
+    let h = null;
+    try {
+      const k = Math.min(1, 128 / Math.max(bm.width, bm.height));
+      const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bm.width * k)); c.height = Math.max(1, Math.round(bm.height * k));
+      const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(bm, 0, 0, c.width, c.height);
+      const img = x.getImageData(0, 0, c.width, c.height);
+      if (!hidden) applyColor(img.data, values, { w: c.width, h: c.height });
+      h = histogram(img.data);
+    } catch { h = null; }
+    ui.colorHist = { key, h };
+    return h;
+  }
+  function colorContext(s, isCover, selCell, content) {
+    if (!selCell || selCell.state !== 'photo' || !content || (isCover && s.project.cover.template === 'ready')) return null;
+    const photo = selCell.photo;
+    const values = colorOf(s.project, photo) ?? {};
+    const hidden = ui.colorHide === photo;
+    const shared = usage(s.project).get(photo) ?? 1;
+    return { photo, values, hidden, err: ui.colorErr, hist: histFor(photo, values, hidden), tab: ui.colorTab, style: matchStyle(values), ro: persist.info().readOnly, shared, sharedWord: plural(shared, 'раз', 'раза', 'раз') };
+  }
+  // Меняет значения цвета фото. live — движение ползунка (в историю не идёт), иначе один шаг «Отменить».
+  function setPhotoValues(photo, values, live) {
+    const next = setPhotoColor(store.get().project, photo, values);
+    ui.colorHide = null; ui.colorHist = null;
+    if (live) store.preview(next); else store.commit(next, { keepSel: true });
+    render();
+  }
+
   function context() {
     const s = store.get();
     const isCover = s.cur === COVER;
@@ -213,12 +258,13 @@ async function boot() {
         down: sp.grid.cells.find((c) => c.c === gc.c && c.cs === gc.cs && c.r === gc.r + gc.rs)?.id ?? null,
       };
     }
+    const color = colorContext(s, isCover, selCell, content);
     const chk = checks();
     const narrow = isNarrow();
     const formats = ui.ltab === 'book' && !narrow ? formatList(catalog).map((f) => { const av = formatAvailability(s.project, resolve(f.id)); return { ...f, current: f.id === s.project.format, na: f.id !== s.project.format && !av.ok ? av.short : null }; }) : null;
     const bk = persist.info();
     const snapsCx = { list: ui.snaps.list, ask: ui.snaps.ask, edit: ui.snaps.edit, msg: ui.snaps.msg, loaded: ui.snaps.loaded, idb: bk.idbOk, ro: bk.readOnly };
-    return { s, ui, profile, narrow, formats, my: ui.my, snaps: snapsCx, project: s.project, isCover, page, sel: s.sel, selCell, selText, content, foldCell, merge, meta: metaOf, loaded: (id) => lib.has(id), usage: usage(s.project), checks: chk, checkSum: summarize(chk), checksHtml: checksList(chk, 'rp') };
+    return { s, ui, profile, narrow, formats, my: ui.my, snaps: snapsCx, project: s.project, isCover, page, sel: s.sel, selCell, selText, content, color, foldCell, merge, meta: metaOf, loaded: (id) => lib.has(id), usage: usage(s.project), checks: chk, checkSum: summarize(chk), checksHtml: checksList(chk, 'rp') };
   }
 
   /* ---------- разметка ---------- */
@@ -771,6 +817,8 @@ async function boot() {
   function render() {
     // Первый вход (§24.1): вопрос один раз, когда нет другого окна, экран «Первый запуск» уже позади и нет записи в хранилище.
     if (ui.booted && shouldAsk({ storage: tourStorage, first: ui.first, busy: tourBusy(), tourOn: tour.active(), asked: ui.tourAsked })) { ui.tourAsked = true; ui.dialog = { kind: 'tour-ask' }; }
+    const hideAt = `${store.get().cur}|${store.get().sel}`;
+    if (ui.colorHideAt !== hideAt) { ui.colorHideAt = hideAt; ui.colorHide = null; }   // «Скрыть» действует, пока выбрано то же фото на том же развороте
     const bk = persist.info();
     if (!ui.first && bk.idbOk && ui.snaps.for !== bk.id) { Object.assign(ui.snaps, { for: bk.id, list: [], loaded: false, ask: null, edit: null, msg: null }); refreshSnaps(); }
     const cx = context();
@@ -828,13 +876,15 @@ async function boot() {
     if (c) {
       const L = layoutOf(s.cur);
       sizeCanvas(c, c.parentElement.clientWidth, L, window.devicePixelRatio);
-      drawSpread(c.getContext('2d'), L, bitmapOf, metaOf, { ...o, skipText: ui.editText });
+      let failed = null;
+      drawSpread(c.getContext('2d'), L, bitmapOf, metaOf, { ...o, skipText: ui.editText, noColor: ui.colorHide, onColorFail: () => { failed = 'Не удалось обработать фото: не хватило памяти. Правки сохранены, но на экране фото без цвета. Закройте лишние вкладки и выберите фото заново'; } });
+      if (failed !== ui.colorErr) { ui.colorErr = failed; queueMicrotask(render); }
     }
     root.querySelectorAll('canvas[data-film]').forEach((f) => {
       const i = Number(f.dataset.film);
       const L = layoutOf(i);
       sizeCanvas(f, i === COVER ? 104 : 132, L, 2);
-      drawSpread(f.getContext('2d'), L, (id) => lib.thumbOf(id), metaOf, o);
+      drawSpread(f.getContext('2d'), L, (id) => lib.thumbOf(id), metaOf, { ...o, onColorFail: () => {} });
     });
   }
 
@@ -1130,7 +1180,7 @@ async function boot() {
       const c = document.createElement('canvas');
       const L = layoutOf(0);
       sizeCanvas(c, 160, L, 1);
-      drawSpread(c.getContext('2d'), L, (id) => lib.thumbOf(id), metaOf, { ...colors(), fonts });
+      drawSpread(c.getContext('2d'), L, (id) => lib.thumbOf(id), metaOf, { ...colors(), fonts, onColorFail: () => {} });
       return c.toDataURL('image/jpeg', 0.6);
     } catch { return null; }
   }
@@ -1469,6 +1519,15 @@ async function boot() {
       if (r.ok) { if (live) store.preview(r.project); else store.commit(r.project); render(); }
       return;
     }
+    if (f.startsWith('col:')) {
+      const c = selectedCell();
+      if (!c || persist.info().readOnly) return;
+      const k = f.slice(4);
+      const cur = colorOf(store.get().project, c.photo) ?? {};
+      const v = fromSlider(k, Number(el.value));
+      if (!Number.isFinite(v)) return;
+      return setPhotoValues(c.photo, { ...cur, [k]: v }, live);
+    }
     if (f === 'text' || f === 'inline') return patchText({ text: el.value }, live);
     if (f.startsWith('rect.')) { const v = Number(el.value); if (!Number.isFinite(v)) return; return patchText({ rect: { [f.slice(5)]: v } }, live); }
     const v = Number(el.value);
@@ -1609,6 +1668,23 @@ async function boot() {
       case 'free-off': ui.free = false; return render();
       case 'sort': ui.sort = SORT_NEXT[ui.sort] ?? 'date'; return render();
       case 'guides-on': ui.guides = true; return render();
+      case 'color-tab': { ui.colorTab = d.v; return render(); }
+      case 'color-style': { const c = selectedCell(); const st = STYLES.find((x) => x.id === d.v); if (!c || !st || persist.info().readOnly) return; return setPhotoValues(c.photo, { ...st.v }, false); }
+      case 'color-bw': { const c = selectedCell(); if (!c || persist.info().readOnly) return; const cur = { ...(colorOf(store.get().project, c.photo) ?? {}) }; if (cur.bw) delete cur.bw; else cur.bw = 1; return setPhotoValues(c.photo, cur, false); }
+      case 'color-auto': {
+        const c = selectedCell(); if (!c || persist.info().readOnly) return;
+        const bm = lib.previewOf(c.photo) ?? lib.thumbOf(c.photo); if (!bm) return;
+        try {
+          const k = Math.min(1, 256 / Math.max(bm.width, bm.height));
+          const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(bm.width * k)); cv.height = Math.max(1, Math.round(bm.height * k));
+          const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(bm, 0, 0, cv.width, cv.height);
+          const cur = { ...(colorOf(store.get().project, c.photo) ?? {}) }; delete cur.exp; delete cur.wh; delete cur.bl;
+          return setPhotoValues(c.photo, { ...cur, ...autoValues(x.getImageData(0, 0, cv.width, cv.height).data) }, false);
+        } catch { ui.colorErr = 'Не удалось подобрать: не хватило памяти. Закройте лишние вкладки и попробуйте ещё раз'; return render(); }
+      }
+      case 'color-hide': { const c = selectedCell(); if (!c) return; ui.colorHide = ui.colorHide === c.photo ? null : c.photo; ui.colorErr = null; return render(); }
+      case 'color-reset-one': { const c = selectedCell(); if (!c || persist.info().readOnly) return; const cur = { ...(colorOf(store.get().project, c.photo) ?? {}) }; delete cur[d.v]; return setPhotoValues(c.photo, cur, false); }
+      case 'color-reset-all': { const c = selectedCell(); if (!c || persist.info().readOnly) return; return setPhotoValues(c.photo, {}, false); }
       case 'guides-off': ui.guides = false; return render();
       case 'banner-close': return say(null, null);
       case 'narrow-ok': ui.narrowOk = true; return render();
@@ -1748,8 +1824,17 @@ async function boot() {
     if (el.matches('[data-dtext]')) return setTextById(el.dataset.dtext, el.value);
     if (el.matches('[data-tfont]')) return patchText({ font: el.value });
     if (el.matches('[data-color]')) return setColor(el, false);
+    if (el.matches('[data-field^="col:"]') && keyAt > performance.now() - 150) {   // стрелки: серия нажатий (пауза до 1 с) = один шаг «Отменить»
+      clearTimeout(colorTimer);
+      colorTimer = setTimeout(flushColor, 1000);
+      return;
+    }
     if (el.matches('[data-field]')) setField(el, false);
   });
+  let keyAt = 0; let colorTimer = null;
+  const flushColor = () => { clearTimeout(colorTimer); colorTimer = null; if (store.pending()) { store.commit(store.get().project, { keepSel: true }); render(); } };
+  root.addEventListener('keydown', (e) => { if (e.target.matches?.('[data-field^="col:"]')) keyAt = performance.now(); }, true);
+  root.addEventListener('focusout', (e) => { if (colorTimer && e.target.matches?.('[data-field^="col:"]')) flushColor(); });
 
   /* перетаскивание: фото из ленты в ячейку, ячейка в ячейку, файлы с компьютера в окно */
   root.addEventListener('dragstart', (e) => {

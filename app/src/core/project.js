@@ -4,8 +4,9 @@ import { spineMm, spreadRange, coverWidthDeltaPx, workArea } from './profile.js'
 import { emptyGrid, validateGrid, MIN_CELL_MM } from './grid.js';
 import { defaultCover, templateOf } from './cover.js';
 import { FONTS, LIMITS as TEXT_LIMITS, textId } from './text.js';
+import { validateColor, normalize as normalizeColor } from './color.js';
 
-export const SCHEMA = 2;
+export const SCHEMA = 4;
 export const APP_ID = 'fotokniga';
 export const LAYERS = ['none', '1mm', '2mm'];
 export const DEFAULTS = { title: 'Новая фотокнига', layer: 'none', spreads: 16, bg: '#FFFFFF', marginMm: 0, gapMm: 1, gutterMm: 1, gridMode: 'pages' };
@@ -191,6 +192,10 @@ export function validateProject(obj, profile) {
   if (!isObj(obj.cover) || !finite(obj.cover.spineMm)) bad(['cover', 'spineMm'], 'нет корешка обложки');
   else validateCover(obj.cover, bad, isObj);
   if (!Array.isArray(obj.photos)) bad(['photos'], 'нет списка фото');
+  if (obj.colors !== undefined) {
+    if (!isObj(obj.colors)) bad(['colors'], 'правки цвета повреждены');
+    else for (const [id, v] of Object.entries(obj.colors)) for (const e of validateColor(v)) bad(['colors', id, ...(e.key ? [e.key] : [])], e.message);
+  }
   return { ok: errors.length === 0, errors };
 }
 
@@ -253,6 +258,17 @@ function validateContent(c, path, bad, isObj) {
   if (c.focus != null && (!inRange(c.focus.x, [0, 1]) || !inRange(c.focus.y, [0, 1]))) bad([...path, 'фокус'], 'число вне диапазона');
 }
 
+// Правка цвета фото (§40): одна запись на фото, нули не пишутся; пустая запись удаляется. Возвращает новый проект.
+export function setPhotoColor(project, photoId, values) {
+  const p = structuredClone(project);
+  const n = normalizeColor(values);
+  const colors = { ...(p.colors ?? {}) };
+  if (Object.keys(n).length) colors[photoId] = n; else delete colors[photoId];
+  if (Object.keys(colors).length) p.colors = colors; else delete p.colors;
+  return p;
+}
+export const colorOf = (project, photoId) => (project.colors && project.colors[photoId]) || null;
+
 // Путь к полю человеческим языком: «Разворот 3 → ячейка 2 → кадр: число вне диапазона».
 export function pathText(err) {
   const parts = [];
@@ -272,6 +288,10 @@ export function pathText(err) {
 // Старый зазор мог быть не кратен 0,5 (например, 0,7): округляем до ближайших 0,5, чтобы файл открылся.
 const toHalf = (x) => (Number.isFinite(x) ? Math.round(x * 2) / 2 : x);
 export const MIGRATIONS = {
+  // 2→3 (16.11.2026): появилось поле colors (правки цвета); данные не меняются, схема поднимается, чтобы старая версия открыла такую книгу только для чтения.
+  // 3→4 (16.11.2026): новые ключи цвета (wh, bl, tsh, thi, cla, vig, bw); данные не меняются.
+  3: (p) => p,
+  2: (p) => p,
   1: (p) => {
     if (p.book && typeof p.book === 'object') { p.book.gapMm = toHalf(p.book.gapMm); p.book.gutterMm = p.book.gapMm; }
     for (const s of Array.isArray(p.spreads) ? p.spreads : []) {

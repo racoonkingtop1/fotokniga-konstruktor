@@ -553,3 +553,25 @@ svg.ic{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-wid
 .snaps .sn-ask{margin-right:auto;font-size:var(--fs-sm);color:var(--text-muted)}
 .snaps .badge.auto{background:var(--surface);color:var(--text-muted);box-shadow:0 0 0 1px var(--line)}
 .snaps li.bad .sn-name button{color:var(--bad)}
+
+/* Цветокоррекция фото (Логика §40): ползунки с нулём посередине */
+.tgroup{display:flex;flex-direction:column;gap:var(--s1)}
+.tone{display:flex;flex-direction:column}
+.tone .th{display:flex;align-items:center;gap:var(--s2);min-height:var(--hit)}
+.tone .th label{flex:1;font-size:var(--fs-sm);font-weight:600}
+.tone .tv{min-width:48px;text-align:right;font-variant-numeric:tabular-nums;color:var(--text-muted)}
+.tone .tv.ch{color:var(--accent);font-weight:700}
+.tone .rs{width:var(--hit);height:var(--hit);display:grid;place-items:center;border:0;border-radius:var(--r2);background:none;color:var(--text-muted);cursor:pointer}
+.tone .rs:hover{background:var(--hover);color:var(--text)}
+.tone .rs[aria-disabled="true"]{opacity:.35;pointer-events:none}
+.tone .range{margin-top:calc(-1 * var(--s2))}
+.range.zero{appearance:none;-webkit-appearance:none;background:transparent}
+.range.zero::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(var(--text-muted),var(--text-muted)) 50%/2px 12px no-repeat,var(--line-strong)}
+.range.zero::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(var(--text-muted),var(--text-muted)) 50%/2px 12px no-repeat,var(--line-strong)}
+.range.zero::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-6px;border-radius:50%;background:var(--accent);border:2px solid var(--surface)}
+.range.zero::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--accent);border:2px solid var(--surface)}
+.range.zero:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.range.t-temp::-webkit-slider-runnable-track{background:linear-gradient(90deg,#4a8dff,#d9d9d9 50%,#ffb43a)}
+.range.t-tint::-webkit-slider-runnable-track{background:linear-gradient(90deg,#46c17a,#d9d9d9 50%,#e05cc0)}
+.range.t-temp::-moz-range-track{background:linear-gradient(90deg,#4a8dff,#d9d9d9 50%,#ffb43a)}
+.range.t-tint::-moz-range-track{background:linear-gradient(90deg,#46c17a,#d9d9d9 50%,#e05cc0)}

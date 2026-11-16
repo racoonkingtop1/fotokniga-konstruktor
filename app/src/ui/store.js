@@ -9,7 +9,8 @@ export function createStore(project) {
   let future = [];
   const subs = new Set();
   const emit = () => subs.forEach((f) => f(state));
-  const restore = (h) => ({ ...state, project: h.project, cur: Math.min(h.cur, h.project.spreads.length - 1), sel: null });
+  // Выбор ячейки возвращается только для шагов, помеченных keepSel (правка цвета: блок «Цвет» не должен пропадать после «Отменить»).
+  const restore = (h) => ({ ...state, project: h.project, cur: Math.min(h.cur, h.project.spreads.length - 1), sel: h.keep ? h.sel : null });
   let locked = false;   // только чтение: проект не меняется (книга открыта в другой вкладке или создана новой версией)
   let base = null;   // проект до начала «живой» правки (ползунок, ввод текста): в историю идёт он, а не промежуточные
   return {
@@ -17,9 +18,9 @@ export function createStore(project) {
     subscribe: (f) => { subs.add(f); return () => subs.delete(f); },
     // Правка проекта: попадает в историю.
     lock(v) { locked = !!v; },
-    commit(next) {
+    commit(next, { keepSel = false } = {}) {
       if (locked) return;
-      past.push(base ?? { project: state.project, cur: state.cur });
+      past.push({ ...(base ?? { project: state.project, cur: state.cur, sel: state.sel }), keep: keepSel });
       base = null;
       if (past.length > HISTORY_LIMIT) past.shift();
       future = [];
@@ -29,7 +30,7 @@ export function createStore(project) {
     // Промежуточный вид правки, пока она идёт: проект меняется, история — нет; итог закрепляет commit.
     preview(next) {
       if (locked) return;
-      base ??= { project: state.project, cur: state.cur };
+      base ??= { project: state.project, cur: state.cur, sel: state.sel };
       state = { ...state, project: next };
       emit();
     },
@@ -56,7 +57,7 @@ export function createStore(project) {
       if (base) { state = { ...state, project: base.project }; base = null; emit(); return true; }
       const h = past.pop();
       if (!h) return false;
-      future.push({ project: state.project, cur: state.cur });
+      future.push({ project: state.project, cur: state.cur, sel: state.sel, keep: h.keep });
       state = restore(h);
       emit();
       return true;
@@ -65,7 +66,7 @@ export function createStore(project) {
       if (locked) return false;
       const h = future.pop();
       if (!h) return false;
-      past.push({ project: state.project, cur: state.cur });
+      past.push({ project: state.project, cur: state.cur, sel: state.sel, keep: h.keep });
       state = restore(h);
       emit();
       return true;

@@ -114,6 +114,7 @@ test('приложение подключает подсчёт: photos.js счи
   const mn = fs.readFileSync(new URL('../src/ui/main.js', import.meta.url), 'utf8');
   assert.match(ph, /darkShare\(/);
   assert.match(ph, /dark,/);
-  assert.match(mn, /dark: \(id\) => lib\.dark\.get\(id\)/);
+  assert.match(mn, /dark: \(id\) => \{[^}]*lib\.dark\.get\(id\)/);   // для фото с правкой цвета — по миниатюре с правками (§40.8)
+  assert.match(mn, /darkOf\(bm, v\)/);
   assert.match(mn, /lib\.dark\.size/);
 });

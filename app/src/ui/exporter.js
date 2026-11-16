@@ -57,7 +57,7 @@ export function createExporter({ profile, lib, fonts, metaOf }) {
       canvas.height = job.height;
       const ctx = canvas.getContext('2d');
       if (!ctx || canvas.width !== job.width) throw fail('memory', { job });
-      drawSpread(ctx, layout, (id) => bitmaps.get(id), metaOf, { fonts });
+      drawSpread(ctx, layout, (id) => bitmaps.get(id), metaOf, { fonts, onColorFail: () => { throw fail('memory', { job }); } });
       const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 1));
       if (!blob) throw fail('memory', { job });
       const done = finishJpeg(new Uint8Array(await blob.arrayBuffer()), { dpi: profile.dpi, width: job.width, height: job.height });

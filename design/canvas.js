@@ -221,11 +221,55 @@ function bodySpread({gap='1',gut='1',gutOff=false,gapLo=false,gapHi=false,gutLo=
 }
 const spreadProps=(o={})=>props('Разворот',bodySpread(o));
 const capSec=(date)=>acc('Подпись',date?'дата съёмки':'даты нет',true,`<span class="hint">Выберите текст, который появится под фото. Потом его можно переписать.</span><button class="btn choice"${date?'':' disabled'}${tip('caption-date')}><span class="t">${date?date:'Дата съёмки'}</span></button>${date?'':'<span class="hint">В снимке нет даты съёмки. Подпись с датой недоступна</span>'}<button class="btn choice"${tip('caption-blank')}><span class="t">Подпись</span></button>`);
-function bodyFoto({dpi='187 dpi · среднее',cls='mid',zoom=130,used='Это фото уже есть в книге: разворот 4',date='14 октября 2026'}={}){
- return `<div class="field"><span class="lbl">Фото</span><b>IMG_4026.jpg</b><span class="hint">6000×4000 px · разворот 3, ячейка 3</span></div>
+
+/* Наклон фото (Логика §41) */
+function tfmt(v){return (v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(1).replace('.',',')+'°'}
+function tiltRow(v=0,{na=false}={}){
+ return `<div class="tone"><div class="th"><label for="c-tilt"${tip(na?'tilt-na':'tilt','top')}>Наклон</label><output class="tv${v?' ch':''}">${tfmt(v)}</output><button class="rs" aria-label="Сбросить «Наклон»"${v&&!na?'':' aria-disabled="true"'}${tip('tilt-reset','top')}>${ic('undo')}</button></div><input id="c-tilt" class="range zero" type="range" min="-150" max="150" value="${Math.round(v*10)}" aria-label="Наклон: влево против часовой стрелки, вправо по часовой"${na?' disabled':''}></div>`;
+}
+const gridLn=(d)=>`linear-gradient(to ${d},transparent calc(33.33% - .5px),rgba(255,255,255,.6) calc(33.33% - .5px),rgba(255,255,255,.6) calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),rgba(255,255,255,.6) calc(66.66% - .5px),rgba(255,255,255,.6) calc(66.66% + .5px),transparent calc(66.66% + .5px))`;
+const tiltGrid=`<div aria-hidden="true" style="position:absolute;left:0;top:0;width:50%;height:100%;pointer-events:none;background:${gridLn('right')},${gridLn('bottom')}"></div>`;
+/* Цветокоррекция фото (Логика §40, расширение §40.9) */
+const COLOR_TABS=[
+ ['light','Свет',[
+  ['Тон',[['exp','Экспозиция','Темнее — светлее','tone-exp'],['con','Контраст','Мягче — жёстче','tone-con']]],
+  ['Света и тени',[['hi','Света','Притушить — добавить','tone-hi'],['sh','Тени','Затемнить — осветлить','tone-sh'],['wh','Белые','Приглушить — очистить','tone-wh'],['bl','Чёрные','Глубже — матовее','tone-bl']]]]],
+ ['color','Цвет',[
+  ['Баланс белого',[['temp','Температура','Холоднее — теплее','tone-temp'],['tint','Оттенок','Зеленее — розовее','tone-tint']]],
+  ['Насыщенность',[['sat','Насыщенность','Бледнее — ярче','tone-sat'],['vib','Красочность','Оживить тусклые цвета','tone-vib']]],
+  ['Тонирование',[['tsh','Тон теней','Холоднее — теплее','tone-tsh'],['thi','Тон светов','Холоднее — теплее','tone-thi']]]]],
+ ['fx','Эффекты',[
+  ['Края и детали',[['cla','Чёткость','Мягче — рельефнее','tone-cla'],['vig','Виньетка','Затемнить — осветлить','tone-vig']]]]]];
+const COLOR_STYLES=['Ярче','Тёплый','Пейзаж','Мягкий портрет','Плёнка','Дымка прочь','Ч/Б классика','Сепия'];
+const cfmt=(k,v)=>k==='exp'?(v>0?'+':v<0?'−':'')+Math.abs(v/50).toFixed(2).replace('.',','):(v>0?'+':v<0?'−':'')+Math.abs(v);
+const NO_COLOR={temp:0,tint:0,exp:0,con:0,hi:0,sh:0,wh:0,bl:0,sat:0,vib:0,tsh:0,thi:0,cla:0,vig:0,bw:0};
+function colorHist(){
+ const f=(c,pts)=>`<path d="M0 40 ${pts.map((y,i)=>`L${i*12.5} ${40-y}`).join(' ')} L100 40Z" fill="${c}" opacity=".55"/>`;
+ return `<svg class="hist" viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label="Гистограмма яркости: больше всего средних тонов, света не обрезаны" style="width:100%;height:56px;background:var(--surface-2);border-radius:var(--r2)">${f('#ff6b5f',[2,8,20,30,26,14,6,1,0])}${f('#5fd39a',[1,6,16,28,30,18,8,2,0])}${f('#7fa8ff',[4,14,26,24,16,9,4,1,0])}</svg>`;
+}
+function toneRow([k,label,hint,tk],v){
+ return `<div class="tone"><div class="th"><label for="c-${k}"${tip(tk,'top')}>${label}</label><output class="tv${v?' ch':''}">${cfmt(k,v)}</output><button class="rs" aria-label="Сбросить «${label}»"${v?'':' aria-disabled="true"'}${tip('color-reset-one','top')}>${ic('undo')}</button></div><input id="c-${k}" class="range zero ${k==='temp'||k==='tint'?'t-'+k:''}" type="range" min="-100" max="100" value="${v}" aria-label="${label}: ${hint}"></div>`;
+}
+function colorAcc(all={},{open=true}={}){
+ const {_note:note='',_orig:orig=false,_err:err='',_tab:tab='light',_style:sty='',...vals}=all;
+ const v={...NO_COLOR,...vals},n=Object.values(v).filter(Boolean).length;
+ const cnt=(g)=>g.flatMap(([,rows])=>rows).filter(r=>v[r[0]]).length+(g===COLOR_TABS[1][2]&&v.bw?1:0);
+ const cur=COLOR_TABS.find(t=>t[0]===tab)||COLOR_TABS[0];
+ const bwBtn=cur[0]==='color'?`<button class="btn" aria-pressed="${!!v.bw}"${tip('color-bw','top')}>${ic('contrast')}Чёрно-белое</button>`:'';
+ const body=`${colorHist()}<div class="row"><button class="btn" style="flex:1" aria-pressed="${orig}"${tip('color-before','top')}>${ic(orig?'eye':'eyeoff')}${orig?'Показать':'Скрыть'}</button><button class="btn" style="flex:1"${n?'':' aria-disabled="true"'}${tip('color-reset-all','top')}>${ic('undo')}Сбросить</button></div>
+ ${err?`<div class="banner bad">${ic('warn')}<span class="t">${err}</span></div>`:''}
+ <div class="field"><span class="lbl">Стили</span></div><div class="chips" style="padding:0"><button class="chip" aria-pressed="false"${tip('color-auto','top')}>Авто</button>${COLOR_STYLES.map(s=>`<button class="chip" aria-pressed="${s===sty}"${tip('color-style','top')}>${s}</button>`).join('')}</div>
+ <div class="seg" role="group" aria-label="Группа ползунков" style="align-self:stretch">${COLOR_TABS.map(([id,t,g])=>{const c=cnt(g);return `<button style="flex:1" aria-pressed="${id===cur[0]}"${tip('color-tab','top')}>${t}${c?` · ${c}`:''}</button>`}).join('')}</div>
+ ${cur[2].map(([g,rows])=>`<div class="tgroup"><span class="lbl">${g}</span>${rows.map(r=>toneRow(r,v[r[0]])).join('')}</div>`).join('')}${bwBtn}
+ ${note?`<div class="banner info">${ic('info')}<span class="t">${note}</span></div>`:''}`;
+ return acc('Цвет',n?`изменено: ${n}`:'без правок',open,body);
+}
+function bodyFoto({dpi='187 dpi · среднее',cls='mid',zoom=130,used='Это фото уже есть в книге: разворот 4',date='14 октября 2026',color,kadr=true,tilt=0,fit='cover',zoomNote='',file='IMG_4026.jpg',fileHint='6000×4000 px · разворот 3, ячейка 3'}={}){
+ return `<div class="field"><span class="lbl">Фото</span><b>${file}</b><span class="hint">${fileHint}</span></div>
  <div class="banner ${cls==='low'?'bad':cls==='mid'?'warn':'ok'}">${ic(cls==='good'?'check':'warn')}<span class="t">Качество: ${dpi}</span>${help('quality')}</div>
- ${acc('Кадр','Масштаб '+zoom+'%',true,`<input class="range" type="range" min="100" max="400" value="${zoom}" aria-label="${TP.range[0]}"${tip('range')}><div class="row"><button class="btn"${tip('rotate')}>${ic('rotate')}Повернуть</button><button class="btn"${tip('crop')}>${ic('crop')}Кадр</button></div><div class="seg" role="group" aria-label="Подгонка фото" style="align-self:stretch"><button style="flex:1" aria-pressed="true"${tip('fit-cover','top')}>На всю ячейку</button><button style="flex:1" aria-pressed="false"${tip('fit-contain','top')}>Целиком</button></div>`)}
+ ${acc('Кадр','Масштаб '+zoom+'%'+(tilt?' · наклон '+tfmt(tilt):''),kadr,`<input class="range" type="range" min="100" max="400" value="${zoom}" aria-label="${TP.range[0]}"${tip('range')}>${zoomNote?`<span class="hint">${zoomNote}</span>`:''}${tiltRow(tilt,{na:fit==='contain'})}<div class="row"><button class="btn"${tip('rotate')}>${ic('rotate')}Повернуть</button><button class="btn"${tip('crop')}>${ic('crop')}Кадр</button></div><div class="seg" role="group" aria-label="Подгонка фото" style="align-self:stretch"><button style="flex:1" aria-pressed="${fit==='cover'}"${tip('fit-cover','top')}>На всю ячейку</button><button style="flex:1" aria-pressed="${fit==='contain'}"${tip('fit-contain','top')}>Целиком</button></div>`)}
  <button class="btn">${ic('swap')}Заменить фото</button><button class="btn danger"${tip('clear')}>${ic('trash')}Убрать из ячейки</button>
+ ${color?colorAcc(color):''}
  ${capSec(date)}
  ${acc('Ячейка','делить, объединить',false)}
  <div class="banner info">${ic('info')}<span class="t">${used}</span></div>`;
@@ -321,7 +365,7 @@ board('A2','Выделенная ячейка и режим «Кадр»','Ло�
   extra:`<div class="cropghost" style="${ps(255,60,380,200).replace(/;/g,';')};background-image:var(--ph-3)"></div>`+[[304,102],[608-3,102],[304,200],[608-3,200]].map(([x,y])=>`<i class="handle" style="left:${x/SW*100}%;top:${y/SH*100}%"></i>`).join('')+
    `<div class="pillbar" style="left:75%;top:50%;transform:translate(-50%,calc(-100% - 8px))">Тяните фото внутри кадра <button class="btn ok pill icon" aria-label="${TP['crop-done'][0]}"${tip('crop-done','top')}>${ic('check')}</button></div>`}))]);
 /* A3 */
-board('A3','Пустые состояния','Логика §13','Пустая лента, пустой разворот с выбором раскладки, пустая ячейка. Первый запуск — на доске A8.',[
+board('A3','Пустые состояния','Логика §13','Пустая лента, пустой разворот с выбором раскладки, пустая ячейка. На пустом развороте карточка «Одна на разворот» есть всегда (Логика §39.1): нажатие сразу ставит режим «На весь разворот». Первый запуск — на доске A8.',[
  frame('Пустой проект: лента и разворот',1440,900,app({railH:rail({empty:true}),filmH:film({count:16,cur:1,cap:5,layouts:['full'],empty:true}),
   mainH:`<section class="main" aria-label="Разворот">${floatTop(1,16)}<div style="width:min(100%,1200px);position:relative">${spread({items:[],layout:'full',style:'opacity:.0;position:absolute;inset:0',mini:true})}<div class="spread" style="display:grid;place-items:center;background:var(--surface)"><div class="empty-state"><b>Выберите раскладку</b><div style="width:min(100%,640px)">${layoutCards('')}</div></div></div></div>${floatBottom()}</section>`,
   panelH:spreadProps()})),
@@ -854,10 +898,10 @@ board('N1','Смена формата готовой книги','Логика �
 const TOURS=[];
 const TD=[
  {t:'Начните с фото',side:'right',items:[{t:'Добавьте фото: значок папки или перетащите файлы в окно',target:'.rail .head .btn'},{t:'Галочка на снимке значит: он уже стоит в книге',target:'.rail .ph .mark'}]},
- {t:'Соберите разворот',side:'bottom',items:[{t:'Перетащите фото из левой колонки в ячейку',target:'.main .spread'},{t:'Нажмите ячейку: справа её свойства — масштаб, поворот, замена',target:'.panel'}]},
- {t:'Инструменты слева',side:'right',items:[{t:'Макеты: раскладка и поля',icon:'layout'},{t:'Текст: надписи и шрифты',icon:'text'},{t:'Фон: цвет и картинка',icon:'bg'},{t:'Книга: формат, прослойка, обложка',icon:'book'}],targets:['.ltabs']},
- {t:'Развороты книги',side:'top',items:[{t:'Нажмите разворот в ленте, чтобы перейти к нему',target:'.film .thumb:nth-child(4)'},{t:'«+ Разворот» добавляет новый после текущего',target:'.film .add'}]},
- {t:'Проверка и печать',side:'bottom',items:[{t:'Проверка: что исправить до печати',target:'[data-tour=checks]'},{t:'Сохранить: файл проекта, его можно открыть позже',target:'[data-tour=save]'},{t:'Для печати: файлы для Фабрики',target:'[data-tour=print]'}]},
+ {t:'Соберите разворот',side:'bottom',items:[{t:'Выберите раскладку (есть «Одна на разворот») и перетащите фото в ячейку',target:'.main .spread'},{t:'Нажмите ячейку: справа её свойства — масштаб, поворот, замена',target:'.panel'}]},
+ {t:'Инструменты слева',side:'right',items:[{t:'Макеты: раскладка, сетка и поля — для разворота или для всех',icon:'layout'},{t:'Текст: надписи и шрифты',icon:'text'},{t:'Фон: цвет и картинка',icon:'bg'},{t:'Книга: формат, прослойка, обложка',icon:'book'}],targets:['.ltabs']},
+ {t:'Развороты книги',side:'top',items:[{t:'Нажмите разворот в ленте, чтобы перейти к нему',target:'.film .thumb:nth-child(4)'},{t:'«+ Разворот» добавляет новый после текущего',target:'.film .add'},{t:'Края панелей и ленты можно тянуть: двойной щелчок вернёт размер',target:'.sizer[data-edge=film]'}]},
+ {t:'Проверка и печать',side:'bottom',items:[{t:'Проверка: ошибки и советы до печати, например фото через сгиб',target:'[data-tour=checks]'},{t:'Сохранить: файл проекта, его можно открыть позже',target:'[data-tour=save]'},{t:'Для печати: файлы для Фабрики',target:'[data-tour=print]'}]},
  {t:'Готово',side:'bottom',last:true,items:[{t:'Обучение всегда под рукой: нажмите «?» в шапке, чтобы пройти его снова',target:'[data-tour=help]'}]}
 ];
 const TDM=[
@@ -1155,8 +1199,89 @@ board('K2','Клавиши (шпаргалка)','Логика §30','Окно �
  frame('Телефон 390: окно с внешней клавиатурой',390,844,app({w:390,h:844,narrow:true,tabAt:0,mainH:'<section class="main"></section>',filmH:'',overlay:keysDlg()}))
 ]);
 
+/* Q1 */
+const clrA={temp:18,tint:-6,exp:14,con:20,hi:-35,sh:30,wh:-10,bl:-15,sat:12,vib:25,tsh:-20,thi:15,cla:30,vig:-25};
+const clrSep={con:10,bl:15,tsh:50,thi:40,bw:1};
+const tintMark='<i class="tint-a" hidden></i>';
+const PH_NOTE='Правка цвета хранится в книге. Исходный файл фото не меняется';
+const clrT=(rows,hd=['Ползунок','Диапазон, шаг','Что меняет'])=>`<table style="border-collapse:collapse;width:100%;font-size:var(--fs-md)"><thead><tr style="text-align:left;color:var(--text-muted)">${hd.map(h=>`<th style="padding:6px 8px">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr style="border-top:1px solid var(--line)">${r.map(c=>`<td style="padding:6px 8px;vertical-align:top">${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+board('Q1','Цветокоррекция фото','Логика §40','В панели «Фото» у выбранной ячейки появляется блок «Цвет» (после «Кадра»): гистограмма, кнопки «Скрыть / Показать» (правки) и «Сбросить» (все правки цвета), плитки «Стили» с «Авто» и три вкладки «Свет | Цвет | Эффекты» (14 ползунков и кнопка «Чёрно-белое»). Ноль посередине, у каждого ползунка свой «Сбросить» и значение справа; у вкладки счётчик правок. Правка относится к фото целиком и действует на все места, где оно стоит в книге. Исходный файл не меняется.',[
+ frame('Без правок',1440,900,desktop({sel:2,tab:'f',body:bodyFoto({color:{},kadr:false,zoom:100}),q:{2:['mid','187 dpi']}})),
+ frame('С правками (изменено: 14), вкладка «Свет»',1440,900,desktop({sel:2,tab:'f',body:bodyFoto({color:clrA,kadr:false,zoom:100,used:'Это фото в книге 2 раза: правка цвета действует на оба места'}),q:{2:['mid','187 dpi']},extra:tintMark})),
+ frame('Нажато «Скрыть»: показан оригинал',1440,900,desktop({sel:2,tab:'f',body:bodyFoto({color:{...clrA,_orig:true},kadr:false,zoom:100}),q:{2:['mid','187 dpi']},extra:`<div class="pillbar" style="left:75%;top:50%;transform:translate(-50%,calc(-100% - 8px))">Показан оригинал без правок</div>`})),
+ frame('Ошибка обработки',1440,900,desktop({sel:2,tab:'f',body:bodyFoto({color:{...clrA,_err:'Не удалось обработать фото: не хватило памяти. Правки сохранены, но на экране фото без цвета. Закройте лишние вкладки и выберите фото заново'},kadr:false,zoom:100}),q:{2:['mid','187 dpi']}})),
+ frame('Вкладка «Цвет»: стиль «Сепия», чёрно-белое',1440,900,desktop({sel:2,tab:'f',body:bodyFoto({color:{...clrSep,_tab:'color',_style:'Сепия'},kadr:false,zoom:100}),q:{2:['mid','187 dpi']},extra:tintMark})),
+ frame('Вкладка «Эффекты»: чёткость и виньетка',1440,900,desktop({sel:2,tab:'f',body:bodyFoto({color:{...clrA,_tab:'fx'},kadr:false,zoom:100}),q:{2:['mid','187 dpi']},extra:tintMark})),
+ frame('Ячейка не выбрана: блока нет',1440,720,desktop({tab:'f',body:`<div class="empty-state">${ic('image')}<b>Выберите ячейку с фото</b><span>Здесь появятся кадр, цвет, поворот и качество</span></div>`})),
+ frame('Светлая тема',1440,900,desktop({theme:'light',sel:2,tab:'f',body:bodyFoto({color:clrA,kadr:false,zoom:100}),q:{2:['mid','187 dpi']},extra:tintMark})),
+ frame('Телефон 390: шторка «Фото»',390,844,app({w:390,h:844,narrow:true,tabAt:0,mainH:`<section class="main" style="padding:var(--s3)"><div style="width:100%">${spread({layout:'three',items:[1,2,3],sel:2,extra:tintMark})}</div></section>`,filmH:film({count:16,cur:3,cap:2}),overlay:drawer('Фото',bodyFoto({color:clrA,kadr:false,zoom:100}))})),
+ frame('Что делает каждый ползунок',1100,700,plain(1100,700,clrT([
+  ['Температура','−100…+100, шаг 1','Сдвиг баланса белого: влево холоднее (синий), вправо теплее (жёлтый)'],
+  ['Оттенок','−100…+100, шаг 1','Сдвиг зелёный ↔ розовый. Убирает налёт от ламп'],
+  ['Экспозиция','−2,00…+2,00 ступени, шаг 0,02 (на ползунке −100…+100)','Общая яркость, как смена выдержки на ступень'],
+  ['Контраст','−100…+100, шаг 1','Растягивает или сжимает тона вокруг середины'],
+  ['Света','−100…+100, шаг 1','Только яркая часть: влево приглушает светлые тона. Выбитое в чистый белый вернуть нельзя'],
+  ['Тени','−100…+100, шаг 1','Только тёмная часть: вправо открывает детали'],
+  ['Насыщенность','−100…+100, шаг 1','Все цвета одинаково; −100 даёт чёрно-белое'],
+  ['Красочность','−100…+100, шаг 1','Больше действует на тусклые цвета, тона кожи берегёт'],
+  ['Белые','−100…+100, шаг 1','Самая светлая точка: вправо чище и ярче белое, влево приглушить'],
+  ['Чёрные','−100…+100, шаг 1','Самая тёмная точка: влево глубже и плотнее, вправо матовый чёрный'],
+  ['Тон теней, Тон светов','−100…+100, шаг 1','Оттенок тёмных и светлых мест отдельно: вправо тёплый, влево холодный'],
+  ['Чёрно-белое','кнопка, 0 или 1','Убирает цвет; тон теней и светов после этого даёт сепию и другие оттенки'],
+  ['Чёткость','−100…+100, шаг 1','Рельеф средних деталей: вправо резче, влево мягче'],
+  ['Виньетка','−100…+100, шаг 1','Края кадра: влево темнее, вправо светлее. Считается по кадру ячейки'],
+  ['Стили (8) и «Авто»','плитки','Стиль заменяет все значения (один шаг «Отменить»). «Авто» задаёт только экспозицию, белые и чёрные']]))),
+]);
+
 /* ---------- вывод ---------- */
-const GROUPS=[['Рабочий экран',['A1','A2','A3','A4','A5','A7','A6','A8','O1']],['Обложка',['B1','B2','J2']],['Книга и файлы',['C1','C2','N1','S1','P1','P2','P3','P4','C3','C4','C5','C6','K1']],['Панели и холст',['H1','H2','J1','L1','M1','K2','T1','T2','T3']],['Листалка и форматы',['I2','I1']],['Система',['D2','D1','E1','F1','G1']]];
+
+/* R1: наклон фото */
+board('R1','Наклон фото','Логика §41','В блоке «Кадр» под «Масштабом» ползунок «Наклон» −15,0…+15,0° с шагом 0,1° и кнопкой ↶. Пока ползунок двигают, на ячейке видна сетка 3×3 (в печать не идёт). Пустых углов нет: масштаб поднимается сам. В режиме «Целиком» наклон недоступен. Наклон хранится в ячейке вместе с кадром, исходный файл не меняется.',[
+ frame('Без наклона',1440,900,desktop({sel:1,tab:'f',body:bodyFoto({kadr:true,zoom:100,tilt:0}),q:{1:['good','280 dpi']}})),
+ frame('Наклон +2,3°: сетка на ячейке, масштаб поднят',1440,900,desktop({sel:1,tab:'f',body:bodyFoto({kadr:true,zoom:104,tilt:2.3,zoomNote:'Масштаб 104 % (поднят из-за наклона)'}),q:{1:['good','270 dpi']},extra:tiltGrid})),
+ frame('Крайнее значение −15,0°: дальше нельзя',1440,900,desktop({sel:1,tab:'f',body:bodyFoto({kadr:true,zoom:148,tilt:-15,zoomNote:'Масштаб 148 % (поднят из-за наклона). Дальше нельзя: кадр выйдет за фото'}),q:{1:['mid','190 dpi']},extra:tiltGrid})),
+ frame('Режим «Целиком»: наклон недоступен',1440,900,desktop({sel:1,tab:'f',body:bodyFoto({kadr:true,zoom:100,fit:'contain'}),q:{1:['good','280 dpi']}})),
+ frame('Светлая тема',1440,900,desktop({theme:'light',sel:1,tab:'f',body:bodyFoto({kadr:true,zoom:104,tilt:2.3,zoomNote:'Масштаб 104 % (поднят из-за наклона)'}),q:{1:['good','270 dpi']},extra:tiltGrid})),
+]);
+/* R2: файлы .NEF */
+const nefSum=(kind,t)=>plain(900,150,bn(kind,t));
+board('R2','Файлы .NEF (RAW Nikon)','Логика §42','Сейчас .nef молча пропускается как «не фото». Уровень 1: берём встроенный полноразмерный снимок камеры, без новых библиотек. Это не проявка RAW: свет в небе может быть уже обрезан. Уровень 2 (настоящая проявка) ждёт решения Павла о декодере LibRaw. Экспорта в NEF нет: из готовой вёрстки сырые данные не собрать.',[
+ frame('Панель «Фото»: ячейка с NEF',1440,900,desktop({sel:1,tab:'f',body:bodyFoto({kadr:false,zoom:100,file:'DSC_7461.NEF',fileHint:'6016×4016 px · встроен снимок камеры · разворот 3, ячейка 1',used:'Взят встроенный снимок камеры, это не проявка RAW. Света в небе могут быть уже обрезаны'}),q:{1:['good','290 dpi']}})),
+ frame('Итог импорта: добавлены NEF',900,150,nefSum('info','Добавлено 12 (NEF: 12). Из NEF взят встроенный снимок камеры, это не проявка RAW')),
+ frame('Итог импорта: у одного NEF нет полного снимка',900,150,nefSum('warn','Добавлено 11. DSC_7432.NEF: внутри нет полного снимка, сохраните как JPG')),
+ frame('Совет W: снимок из NEF уменьшенный',900,150,nefSum('warn','Из NEF взят уменьшенный снимок: качество ниже обычного: разворот 4')),
+ frame('Что с .NEF сейчас и после',1100,420,plain(1100,420,clrT([
+  ['Сейчас','.nef не входит в список форматов','Файл молча пропускается как «не фото»'],
+  ['Уровень 1 (после согласования)','встроенный JPEG из NEF','Полный размер, цвет камеры; кадрирование, наклон, цвет работают как у JPG'],
+  ['Уровень 2 (нужно слово Павла)','декодер LibRaw в виде файла WebAssembly (≈2 МБ, в проекте, без сети)','Настоящая проявка: запас в светах и тенях, баланс белого. Без согласия не добавляю'],
+  ['Экспорт в NEF','не делается','NEF — сырые данные матрицы, из вёрстки их не собрать']],['Этап','Что берём','Что получается']))),
+]);
+/* R3: экспорт книги */
+const expTile=(k,t,sub,tk,sel,na)=>`<button class="btn choice" aria-pressed="${sel}"${na?' aria-disabled="true"'+tip('export-webp-na'):tip(tk)} style="flex-direction:column;align-items:flex-start;height:auto;min-width:0;padding:var(--s3)"><span class="t"><b>${t}</b></span><span class="hint" style="white-space:normal;text-align:left">${sub}</span></button>`;
+const expSeg=(lab,tk,opts,cur)=>`<div class="field"><span class="lbl">${lab}</span></div><div class="seg" role="group" aria-label="${lab}" style="align-self:stretch">${opts.map(([k,l])=>`<button style="flex:1" aria-pressed="${k===cur}"${tip(tk,'top')}>${l}</button>`).join('')}</div>`;
+function expDlg({scope='all',fmt='jpg',size='full',webpNA=false,state='form',cur=3,total=18,err=''}={}){
+ if(state==='run')return dlg('Экспорт…',`<div class="bar"><i style="width:${Math.round(cur/total*100)}%"></i></div><p style="margin:0">Лист ${cur} из ${total}</p>`,`<button class="btn">Остановить</button>`,{close:false});
+ if(state==='done')return dlg('Экспорт книги',`<div class="banner ok">${ic('check')}<span class="t">Сохранено ${fmt==='pdf'?'Осенний Зарайск.pdf':total+' файлов в папку «Зарайск_экран»'}</span></div>`,`<button class="btn primary">Готово</button>`);
+ const heavy=!(fmt==='jpg'&&size==='full');
+ const warn=heavy?`<div class="banner warn">${ic('warn')}<span class="t">Фабрика принимает только JPG 300 dpi. Для заказа печати используйте «Для печати»</span></div>`:'';
+ const e=err?`<div class="banner bad">${ic('warn')}<span class="t">${err}</span></div>`:'';
+ const tiles=`<div class="field"><span class="lbl">Формат</span></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--s2)">${expTile('jpg','JPG','Для печати и обмена','export-jpg',fmt==='jpg')}${expTile('png','PNG','Без потерь, файлы большие','export-png',fmt==='png')}${expTile('pdf','PDF','Одним файлом, страница на лист','export-pdf',fmt==='pdf')}${expTile('webp','WebP','Лёгкий, для интернета','export-webp',fmt==='webp',webpNA)}</div>`;
+ return dlg('Экспорт книги',`${expSeg('Что','export-scope',[['all','Вся книга'],['one','Этот разворот']],scope)}<span class="hint">${scope==='all'?'Обложка и 16 разворотов':'Открытый разворот'}</span>${tiles}${expSeg('Размер','export-size',[['full','Полный, 300 dpi'],['screen','Для экрана, 2400 px']],size)}${warn}${e}`,`<button class="btn">Отмена</button><button class="btn primary">${ic('download')}Сохранить</button>`,{wide:true});
+}
+board('R3','Экспорт книги: JPG, PNG, PDF, WebP','Логика §43','Кнопка «Экспорт…» в панели «Книга» открывает окно: что (вся книга или разворот), формат (JPG, PNG, PDF, WebP), размер (полный 300 dpi или для экрана 2400 px). «Для печати» не меняется и остаётся единственным путём для Фабрики. AVIF и TIFF не берём (браузер не кодирует), NEF невозможен. Цвет и наклон применяются во всех форматах.',[
+ frame('Панель «Книга»: кнопка «Экспорт…»',1440,900,desktop({tab:'k',body:`<div style="display:flex;flex-direction:column;gap:var(--s3);padding:0 var(--s4) var(--s3)"><div class="field"><label>Название</label><input class="inp" value="Осенний Зарайск 2026"></div><button class="btn"${tip('export-open')}>${ic('download')}Экспорт…</button><span class="hint">Для заказа печати: кнопка «Для печати» вверху</span></div>`})),
+ frame('Окно: JPG, полный размер (по умолчанию)',1440,720,blank(expDlg(),1440,720)),
+ frame('Окно: PDF для экрана, предупреждение',1440,720,blank(expDlg({fmt:'pdf',size:'screen'}),1440,720)),
+ frame('Окно: PNG, один разворот',1440,720,blank(expDlg({fmt:'png',scope:'one'}),1440,720)),
+ frame('Окно: браузер не умеет WebP',1440,720,blank(expDlg({webpNA:true}),1440,720)),
+ frame('Ход: лист 7 из 18',1440,720,blank(expDlg({state:'run',cur:7}),1440,720)),
+ frame('Готово: файлы в папке',1440,720,blank(expDlg({state:'done',fmt:'webp',size:'screen'}),1440,720)),
+ frame('Готово: PDF',1440,720,blank(expDlg({state:'done',fmt:'pdf'}),1440,720)),
+ frame('Ошибка: не хватило памяти',1440,720,blank(expDlg({fmt:'png',err:'Лист 5 не удалось собрать: не хватило памяти. Выберите «Для экрана»'}),1440,720)),
+ frame('Телефон 390: окно',390,844,blank(expDlg({fmt:'pdf',size:'screen'}),390,844)),
+ frame('Светлая тема',1440,720,blank(expDlg({fmt:'webp',size:'screen'}),1440,720).replace('data-theme="dark"','data-theme="light"')),
+]);
+const GROUPS=[['Рабочий экран',['A1','A2','A3','A4','A5','A7','A6','A8','O1']],['Обложка',['B1','B2','J2']],['Книга и файлы',['C1','C2','N1','S1','P1','P2','P3','P4','C3','C4','C5','C6','K1']],['Панели и холст',['H1','H2','J1','L1','M1','K2','T1','T2','T3','Q1']],['Фото и экспорт',['R1','R2','R3']],['Листалка и форматы',['I2','I1']],['Система',['D2','D1','E1','F1','G1']]];
 function render(){
  const nav=document.getElementById('nav'),root=document.getElementById('boards');
  const byId=Object.fromEntries(BOARDS.map(b=>[b.id,b]));
