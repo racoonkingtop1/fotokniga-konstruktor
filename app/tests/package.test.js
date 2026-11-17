@@ -311,3 +311,36 @@ test('loadPackage: книга и фото читаются целиком, им�
   assert.equal(bad.ok, false);
   assert.match(bad.message, /^Пакет повреждён: /);
 });
+
+test('loadPackage: фото, добавленные в photos вручную, попадают в список; сбой такого файла не отменяет открытие', async () => {
+  const mf = readManifest(readFileSync(join(demo, MANIFEST), 'utf8')).manifest;
+  const catalog = JSON.parse(readFileSync(join(here, '../../profile/formats.json'), 'utf8'));
+  const profile = (f) => profileFor(catalog, f);
+  const manifestNames = Object.values(mf.photos).map((p) => p.split('/').pop());
+  const extras = ['new2.jpg', 'new10.jpg', '.hidden.jpg', 'notes.txt', 'broken.jpg', ...manifestNames.slice(0, 1)];
+  const src = {
+    manifest: mf,
+    readBook: async () => readFileSync(join(demo, mf.book), 'utf8'),
+    listPhotos: async () => extras,
+    readPhoto: async (p) => (p.endsWith('broken.jpg') ? null : new File([new Uint8Array([1])], p.split('/').pop())),
+  };
+  const calls = [];
+  const lib = { add: async (list) => { calls.push(list.map((x) => x.path)); return { added: list.map((x) => ({ id: `${x.path}|k`, name: x.file.name })), counts: {} }; } };
+  const r = await loadPackage(src, { lib, known: new Set(), profile });
+  assert.equal(r.ok, true);
+  assert.deepEqual(calls[1], ['photos/new2.jpg', 'photos/new10.jpg'], 'алфавит с числами; скрытые, не фото и манифестные пропущены');
+  assert.deepEqual(r.extra, { added: 2, failed: 1 }, 'не читающийся файл считается в failed');
+  assert.equal(r.added.length, 37);
+  const noList = await loadPackage({ ...src, listPhotos: undefined }, { lib, known: new Set(), profile });
+  assert.deepEqual(noList.extra, { added: 0, failed: 0 }, 'источник без списка (ссылка) ничего не добавляет');
+  const lost = await loadPackage({ ...src, listPhotos: async () => { throw new Error('x'); } }, { lib, known: new Set(), profile });
+  assert.equal(lost.ok, true);
+  assert.deepEqual(lost.extra, { added: 0, failed: 0 });
+});
+
+test('чтение папки: listPhotos отдаёт только файлы из photos', async () => {
+  const d = memDir();
+  d.files.set(MANIFEST, { data: JSON.stringify(good()) });
+  const src = await openPackageDir(d);
+  assert.deepEqual(await src.listPhotos(), [], 'нет папки photos → пусто');
+});

@@ -3,9 +3,10 @@
 
 import { serialize, openText } from '../core/savefile.js';
 import {
-  MANIFEST, README, README_TEXT, PHOTO_DIR, readManifest, buildManifest, packageFolderName, bookFileName,
+  MANIFEST, README, README_TEXT, PHOTO_DIR, MAX_PACKAGE_PHOTOS, readManifest, buildManifest, packageFolderName, bookFileName,
   pathOfKey, bookDirUrl, MSG,
 } from '../core/package.js';
+import { classifyFile } from '../core/photos.js';
 
 export const canWriteDir = () => typeof window !== 'undefined' && 'showDirectoryPicker' in window;
 
@@ -82,6 +83,15 @@ export async function openPackageDir(dir) {
       if (f.size > MAX_TEXT) throw new Error('big');
       return f.text();
     },
+    // Имена файлов в photos/ (ЛОГИКА §20.3): чтобы подхватить фото, добавленные в папку вручную. Нет папки или не читается → пусто.
+    async listPhotos() {
+      const names = [];
+      try {
+        const pd = await dir.getDirectoryHandle(PHOTO_DIR);
+        for await (const [name, h] of pd.entries()) if (h.kind === 'file') names.push(name);
+      } catch { return []; }
+      return names;
+    },
     async readPhoto(path) {
       try {
         const pd = await dir.getDirectoryHandle(PHOTO_DIR);
@@ -151,5 +161,32 @@ export async function loadPackage(src, { lib, known, profile, onProgress }) {
     const bm = r.project.photos.find((p) => p.id === m.id);
     if (bm?.name) m.name = bm.name;
   }
-  return { ok: true, project: r.project, readOnly: r.readOnly, note: r.note, added: res.added, counts: res.counts };
+  const extra = await loadExtras(src, { lib, known, onProgress });
+  return { ok: true, project: r.project, readOnly: r.readOnly, note: r.note, added: [...res.added, ...extra.added], counts: res.counts, extra: { added: extra.added.length, failed: extra.failed } };
+}
+
+// Фото, которые положили в photos/ вручную и которых нет в манифесте (ЛОГИКА §20.3). Только в список фото, в развороты не ставятся.
+// Сбой чтения такого файла не отменяет открытие: он считается в failed. Всего с манифестными не больше MAX_PACKAGE_PHOTOS.
+async function loadExtras(src, { lib, known, onProgress }) {
+  const none = { added: [], failed: 0 };
+  if (!src.listPhotos) return none;
+  let names;
+  try { names = await src.listPhotos(); } catch { return none; }
+  const inManifest = new Set(Object.values(src.manifest.photos));
+  const fresh = names
+    .filter((n) => !n.startsWith('.') && !inManifest.has(`${PHOTO_DIR}/${n}`) && classifyFile(n, 0) !== 'skip')
+    .sort((a, b) => a.localeCompare(b, 'ru', { numeric: true }));
+  if (!fresh.length) return none;
+  const room = Math.max(0, MAX_PACKAGE_PHOTOS - Object.keys(src.manifest.photos).length);
+  let failed = Math.max(0, fresh.length - room);
+  const list = [];
+  for (const n of fresh.slice(0, room)) {
+    let file = null;
+    try { file = await src.readPhoto(`${PHOTO_DIR}/${n}`); } catch { /* считаем ниже */ }
+    if (file) list.push({ file, path: `${PHOTO_DIR}/${n}` }); else failed++;
+  }
+  const res = await lib.add(list, known, (k, n) => onProgress?.(k, n));
+  const c = res.counts || {};
+  failed += (c.heic || 0) + (c.big || 0) + (c.huge || 0) + (c.broken || 0) + (c.noPreview?.length || 0);
+  return { added: res.added, failed };
 }

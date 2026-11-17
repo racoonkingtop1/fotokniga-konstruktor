@@ -1352,9 +1352,11 @@ async function boot() {
     ui.photos.push(...r.added);
     ui.dialog = null; ui.crop = false; ui.first = false;
     const miss = missingPhotos();
-    const lead = `Готовая книга открыта: ${r.project.title}`;
+    const ex = r.extra || { added: 0, failed: 0 };
+    const lead = `Готовая книга открыта: ${r.project.title}${ex.added ? `. Новых фото: ${ex.added}` : ''}${ex.failed ? `. Не удалось добавить ${ex.failed} новых фото` : ''}`;
     ui.banner = miss
       ? { kind: 'warn', text: `${lead}. Не найдено ${miss} фото`, action: { act: 'add-photos', label: 'Указать папку' } }
+      : ex.failed ? { kind: 'warn', text: lead }
       : { kind: r.readOnly ? 'info' : 'ok', text: r.readOnly && r.note ? `${lead}. ${r.note}` : lead };
     render();
   }

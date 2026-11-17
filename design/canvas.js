@@ -820,6 +820,8 @@ board('K1','Пакет книги: поделиться и открыть','Ло
  frame('Главная: «Открыть пакет»',1440,520,homeScreen(1440,520)),
  frame('Чтение пакета',1000,200,pkgShot(`<div class="banner info top" style="border-radius:var(--r2)">${ic('info')}<span class="t">Читаю пакет: 12 из 35</span>${btn('close','close')}</div>`)),
  frame('Открыт: всё на месте',1000,200,pkgShot(bn('ok','Готовая книга открыта: Осенний Зарайск'))),
+ frame('Открыт: найдены новые фото',1000,200,pkgShot(bn('ok','Готовая книга открыта: Осенний Зарайск. Новых фото: 2'))),
+ frame('Открыт: новые фото не добавились',1000,200,pkgShot(`<div class="banner warn top" style="border-radius:var(--r2)">${ic('warn')}<span class="t">Готовая книга открыта: Осенний Зарайск. Новых фото: 1. Не удалось добавить 1 новых фото</span>${btn('close','close')}</div>`)),
  frame('Открыт: не хватает фото',1000,200,pkgShot(`<div class="banner warn top" style="border-radius:var(--r2)">${ic('warn')}<span class="t">Готовая книга открыта: Осенний Зарайск. Не найдено 2 фото</span><button class="btn">Указать папку</button>${btn('close','close')}</div>`)),
  frame('Ошибки открытия',1000,420,plain(1000,420,`<div style="max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:var(--s3)">
  <div class="banner bad">${ic('warn')}<span class="t">Это не пакет книги. Выберите папку, в которой лежит пакет.json</span><button class="btn">Выбрать папку</button></div>
