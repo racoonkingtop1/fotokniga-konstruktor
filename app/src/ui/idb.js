@@ -2,8 +2,8 @@
 // пока новая не записана целиком, старая на месте (ЛОГИКА §11). Ошибки приходят кодом, а не исключением.
 
 const DB_NAME = 'fotokniga';
-const STORES = ['autosave', 'handles', 'recent', 'snapshots'];   // snapshots — с версии 2 (ЛОГИКА §25.1)
-const VERSION = 2;
+const STORES = ['autosave', 'handles', 'recent', 'snapshots', 'secrets', 'photocache', 'outbox'];   // snapshots — с версии 2 (ЛОГИКА §25.1), secrets — с версии 3 (§51.13), photocache — с версии 4 (§51.16.1), outbox — с версии 5 (§51.17.1)
+const VERSION = 5;
 
 let opening = null;
 function open() {
@@ -58,6 +58,20 @@ export function createIdb() {
     deleteAutosave: (id) => wrap(tx('autosave', 'readwrite', (s) => { s.delete(id); })),
     putHandle: (id, handle) => wrap(tx('handles', 'readwrite', (s) => { s.put({ id, handle }); })),
     getHandle: (id) => wrap(read('handles', (s) => s.get(id))).then((r) => (r.ok ? r.value?.handle ?? null : null)),
+    deleteHandle: (id) => wrap(tx('handles', 'readwrite', (s) => { s.delete(id); })),
+    // Секреты (токен хранилища, §51.13): одна запись на ключ, наружу только по явному запросу.
+    putSecret: (id, value) => wrap(tx('secrets', 'readwrite', (s) => { s.put({ id, value }); })),
+    getSecret: (id) => wrap(read('secrets', (s) => s.get(id))).then((r) => (r.ok ? r.value?.value ?? null : null)),
+    deleteSecret: (id) => wrap(tx('secrets', 'readwrite', (s) => { s.delete(id); })),
+    // Индекс кеша фото (§51.16.1): ключ, размер, время последнего использования. Ошибка чтения — пустой список.
+    cacheAll: () => wrap(read('photocache', (s) => s.getAll())).then((r) => (r.ok ? r.value : [])),
+    cacheGet: (id) => wrap(read('photocache', (s) => s.get(id))).then((r) => (r.ok ? r.value ?? null : null)),
+    cachePut: (rec) => wrap(tx('photocache', 'readwrite', (s) => { s.put(rec); })),
+    cacheDel: (id) => wrap(tx('photocache', 'readwrite', (s) => { s.delete(id); })),
+    // Очередь отправки (§51.17.1): одна запись на проект.
+    outboxAll: () => wrap(read('outbox', (s) => s.getAll())).then((r) => (r.ok ? r.value : [])),
+    outboxPut: (rec) => wrap(tx('outbox', 'readwrite', (s) => { s.put(rec); })),
+    outboxDel: (id) => wrap(tx('outbox', 'readwrite', (s) => { s.delete(id); })),
     allRecent: () => wrap(read('recent', (s) => s.getAll())),
     putRecent: (rec) => wrap(tx('recent', 'readwrite', (s) => { s.put(rec); })),
     deleteRecent: (id) => wrap(tx('recent', 'readwrite', (s) => { s.delete(id); })),

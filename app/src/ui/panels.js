@@ -58,7 +58,7 @@ export function myOf(grid, my) {
 // my — свои раскладки (§32); ro — режим «только чтение»: свои видны, но отключены.
 export function layoutCards(sp, my = [], ro = false) {
   const pages = sp.gridMode === 'pages';
-  const L = pages ? PRESETS.filter((p) => !p.spreadOnly) : PRESETS;
+  const L = PRESETS;   // «Одна на разворот» в списке всегда (§52): в режиме «По страницам» нажатие переключает режим
   const cur = presetOf(sp.grid);
   const curMy = cur ? undefined : myOf(sp.grid, my);
   const cards = `<div class="cards">${L.map((p) => `<button class="card" data-preset="${p.id}" data-fid="pr-${p.id}" aria-pressed="${p.id === cur}"><span class="pv">${previewBoxes(p)}</span><span class="t">${p.title}</span></button>`).join('')}</div>`;
@@ -219,6 +219,9 @@ function photoBody(cx) {
   if (!cell || cell.state === 'empty') {
     return `<div class="empty-state">${ic('image')}<b>${cell ? 'Ячейка пустая' : 'Выберите ячейку с фото'}</b><span>${cell ? 'Нажмите фото в ленте слева или перетащите его сюда' : 'Здесь появятся кадр, поворот и качество'}</span></div>`;
   }
+  if (cell.state === 'missing' && cx.loading?.(cell.photo)) {
+    return `<div class="empty-state">${ic('cloud')}<b>Загружается…</b><span>Фото скачивается из Яндекс.Диска и скоро появится</span></div>`;
+  }
   if (cell.state === 'missing') {
     return `<div class="empty-state">${ic('q')}<b>Фото не найдено</b><span>${esc(cx.meta(cell.photo)?.name ?? '')}</span></div>`;
   }
@@ -332,7 +335,7 @@ function bookBody(cx) {
     <div class="field">${lblh('Прослойка', 'layer')}${seg('layer', project.layer, [['none', 'Без'], ['1mm', '1 мм'], ['2mm', '2 мм', ...(profile.spineMmByPages.maxSpreads['2mm'] === undefined ? ['layer-na', true] : [])]], 'Прослойка')}</div>
     <div class="field">${lblh('Разворотов', 'spreads')}${stepper('count', n, 'Число разворотов', { min: range.min, max: range.max })}</div>
     <div class="banner info">${ic('info')}<span class="t">${spineIn}</span>${help('spine')}</div>
-    <button class="btn" data-act="export-open" data-fid="export-open"${tip('export-open')}>${ic('download')}Экспорт…</button><span class="hint">Для заказа печати: кнопка «Для печати» вверху</span>
+    <button class="btn" data-act="export-open" data-fid="export-open"${tip('export-open')}>${ic('download')}Экспорт…</button><span class="hint">Для заказа печати: «Сохранить…» → «Для печати»</span>
     ${snapsAcc(cx)}${trialAcc(cx)}`;
 }
 

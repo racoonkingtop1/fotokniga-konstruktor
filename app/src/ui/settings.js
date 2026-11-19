@@ -3,6 +3,8 @@
 
 import { esc, ic, tip, seg, plural } from './html.js';
 import { setField as setSetting, checkField, resetSection, isDefaultSection, writeSettings, RANGES } from '../core/settings.js';
+import { freeLine, usedLine, clearedText, cacheLine, bytesText } from '../core/storages.js';
+import { CAPS_GB, capBytes, readCapGb, writeCapGb } from '../core/photocache.js';
 import { writePresets, renamePreset, replacePreset, unreplacePreset, movePreset, removePreset, restorePreset, exportPresets, importPresets, newPresetId, PRESETS_MAX, NAME_MAX, IMPORT_MAX_BYTES } from '../core/presets.js';
 
 const FILE_NAME = 'fotokniga-presets.json';
@@ -19,14 +21,42 @@ const NUM = {
 };
 
 // deps: { ui, storage, render, shell, readOnly(), source() → { photo, label } | null, valuesOf(photo) → значения цвета | null, summary(values) → { count, text } }
-export function createSettings({ ui, storage, render, shell, readOnly, source, valuesOf, summary }) {
+// onConnected() — Диск подключён: дом проекта в облаке перечитывается сам (§51.14.4)
+// outbox — очередь отправки (§51.17.1); sendNow() — «Отправить сейчас» для открытого проекта; openId() — номер открытой книги | null
+// openYd() — окно «Из Яндекс.Диска…» изнутри проекта (§51.17.2, §51.18.3)
+// cache() → кеш фото | null (нет OPFS); projectsSize() → { ok, bytes, count, over } | { ok:false, message } — «Занято проектами» (§51.16.4)
+export function createSettings({ ui, storage, render, shell, readOnly, source, valuesOf, summary, cloud, onConnected = () => {}, cache = () => null, projectsSize = null, outbox = null, sendNow = async () => {}, openId = () => null, openYd = () => {} }) {
   const dlg = () => (ui.dialog?.kind === 'settings' ? ui.dialog : null);
   const say = (d, kind, text, action = null) => { d.msg = text ? { kind, text, action } : null; };
 
-  function open() {
-    ui.dialog = { kind: 'settings', tab: ui.setTab ?? 'presets', src: source(), msg: null, res: null, edit: null, editName: '', editErr: null, raw: {}, errs: {} };
+  // opts.tab — сразу на этот раздел; opts.back — окно, в которое вернуться после «Готово» и после входа в Яндекс.Диск (§51.14.4).
+  function open({ tab, back } = {}) {
+    if (tab) ui.setTab = tab;
+    ui.dialog = { kind: 'settings', back: back ?? null, drop: false, tab: ui.setTab ?? 'presets', src: source(), msg: null, res: null, edit: null, editName: '', editErr: null, raw: {}, errs: {}, cacheSt: null, used: null };
     ui.focusFid = `settings-tab-${ui.dialog.tab}`;
     render();
+    if (ui.dialog.tab === 'storage') void loadStorage(ui.dialog);
+  }
+
+  // Кеш и «Занято проектами» читаются при входе в раздел (§51.16.4); окно могло закрыться — тогда результат не нужен.
+  async function readCache(d) {
+    const c = cache();
+    if (!c) { d.cacheSt = null; return; }
+    try { d.cacheSt = await c.status(); } catch { d.cacheSt = null; }
+  }
+  async function loadUsed(d) {
+    if (!projectsSize || !ui.cloud.connected || ui.cloud.expired) { d.used = null; return; }
+    d.used = { phase: 'run' }; render();
+    const r = await projectsSize();
+    if (dlg() !== d) return;
+    d.used = r.ok ? { phase: 'ok', ...r } : { phase: 'bad', message: r.message };
+    render();
+  }
+  async function loadStorage(d) {
+    await readCache(d);
+    if (dlg() !== d) return;
+    render();
+    await loadUsed(d);
   }
 
   // Запись настроек и пресетов; «не получилось» — полоса в окне, значения живут в памяти страницы (§48.4).
@@ -57,7 +87,17 @@ export function createSettings({ ui, storage, render, shell, readOnly, source, v
     const ro = readOnly();
     const id = data.v;
     switch (name) {
-      case 'settings-tab': ui.setTab = data.v; d.tab = data.v; d.edit = null; d.msg = null; d.res = null; ui.focusFid = `settings-tab-${data.v}`; render(); return true;
+      case 'settings-tab': ui.setTab = data.v; d.tab = data.v; d.edit = null; d.msg = null; d.res = null; ui.focusFid = `settings-tab-${data.v}`; render(); if (data.v === 'storage') void loadStorage(d); return true;
+      case 'cache-clear': void clearCache(d); return true;
+      case 'queue-send': void sendNow().then(() => { if (dlg() === d) render(); }); return true;
+      case 'cache-cap': void setCap(d, Number(data.v)); return true;
+      case 'cache-used-retry': void loadUsed(d); return true;
+      case 'cloud-go': { const el = document.getElementById('yd-token'); const v = el?.value ?? ''; if (el) el.value = ''; if (ui.cloud.phase !== 'check') void cloud.connect(v).then(() => { if (!ui.cloud.connected || ui.cloud.expired) return; onConnected(); if (ui.dialog === d && d.back) { ui.dialog = d.back; ui.banner = { kind: 'ok', text: 'Яндекс.Диск подключён' }; render(); } }); return true; }
+      case 'cloud-check': void cloud.refresh(); return true;
+      case 'cloud-browse': ui.dialog = null; render(); openYd(); return true;
+      case 'cloud-drop': d.drop = true; ui.focusFid = 'cloud-drop-no'; render(); return true;
+      case 'cloud-drop-no': d.drop = false; ui.focusFid = 'cloud-drop'; render(); return true;
+      case 'cloud-drop-ok': d.drop = false; void cloud.disconnect(); return true;
       case 'set-flag': {
         const r = setSetting(ui.settings, 'keepExpWb', !ui.settings.keepExpWb);
         ui.settings = r.settings; saveSettings(); d.msg = null; render(); return true;
@@ -131,6 +171,26 @@ export function createSettings({ ui, storage, render, shell, readOnly, source, v
     }
   }
 
+  async function clearCache(d) {
+    const c = cache(); if (!c) return;
+    let r;
+    try { r = await c.clear(); } catch { say(d, 'warn', 'Не удалось очистить кеш'); return render(); }
+    await readCache(d);
+    if (dlg() !== d) return;
+    say(d, r.removed > 0 ? 'ok' : 'info', clearedText(r));
+    render();
+  }
+  async function setCap(d, gb) {
+    const c = cache();
+    if (!CAPS_GB.includes(gb)) return;
+    const saved = writeCapGb(storage, gb);
+    if (c) { try { await c.setCap(capBytes(gb)); } catch { /* вытеснение не вышло: потолок всё равно запомнен */ } }
+    await readCache(d);
+    if (dlg() !== d) return;
+    say(d, saved ? null : 'warn', saved ? '' : 'Браузер не даёт запомнить потолок. Он действует, пока открыта вкладка');
+    render();
+  }
+
   async function readFile(file) {
     const d = dlg(); if (!d || !file) return;
     d.res = null;
@@ -150,6 +210,7 @@ export function createSettings({ ui, storage, render, shell, readOnly, source, v
   // Ввод в поля: число применяется, как только допустимо; недопустимое остаётся красным (§48.3).
   function input(el) {
     const d = dlg(); if (!d) return false;
+    if (el.matches('[data-yd-token]')) { document.getElementById('yd-go')?.setAttribute('aria-disabled', el.value.trim() ? 'false' : 'true'); return true; }
     if (el.matches('[data-set-name]')) { d.editName = el.value; d.editErr = null; return true; }
     if (el.matches('[data-set]')) { applyField(d, el.dataset.set, el.value); return true; }
     return false;
@@ -215,12 +276,52 @@ export function createSettings({ ui, storage, render, shell, readOnly, source, v
       <div class="row"><button class="btn" data-act="set-reset" data-v="check" data-fid="set-reset"${tip('set-reset')}${isDefaultSection(ui.settings, 'check') && !Object.keys(d.errs).length ? ' aria-disabled="true"' : ''}>Вернуть по умолчанию</button></div>`;
   }
 
+  // Раздел «Хранилища» (§51.13.3): подключение Яндекс.Диска токеном.
+  function storageTab(d) {
+    const c = ui.cloud;
+    const row = (title, sub, extra = '') => `<div class="storrow">${ic('cloud')}<div class="tx"><b>${esc(title)}</b><small>${esc(sub)}</small></div>${extra}</div>`;
+    if (c.phase === 'check') return `<div class="bar"><i style="width:100%;opacity:.4"></i></div><p style="margin:0" role="status">Проверяю токен…</p>`;
+    const fail = c.storeFail ? banner('warn', 'Браузер не даёт сохранить токен. Подключение пропадёт после закрытия вкладки') : '';
+    if (c.connected && !c.expired) {
+      if (d.drop) return `${banner('warn', 'Токен будет стёрт из этого браузера. Проекты в Яндекс.Диске останутся, но открыть их отсюда будет нельзя, пока вы не подключитесь снова')}<span class="hint">Сам токен мы отозвать не можем: его отзывают на id.yandex.ru → «Доступ к данным»</span><div class="row"><button class="btn" data-act="cloud-drop-no" data-fid="cloud-drop-no">Отмена</button><button class="btn danger" data-act="cloud-drop-ok" data-fid="cloud-drop-ok">Отключить</button></div>`;
+      const u = d.used;
+      const usedText = !u ? '—' : u.phase === 'run' ? 'Считаю…' : u.phase === 'ok' ? usedLine(u) : '—';
+      const kv = [['Владелец', c.user || '—'], ['Свободно', c.total ? freeLine(c.total, c.used) : '—'], ['Папка', 'app:/ (папка приложения)'], ['Занято проектами', usedText], ['Кеш фото на этом компьютере', cacheText(d)], ['Не отправлено', outbox ? outbox.summary() : 'Всё отправлено']];
+      const bad = u?.phase === 'bad' ? banner('warn', u.message, { act: 'cache-used-retry', label: 'Повторить' }) : '';
+      return `${fail}${c.err ? banner('warn', c.err) : ''}${c.note ? banner('ok', c.note) : ''}${bad}${queueBanner()}${overBanner(d)}${row('Яндекс.Диск', 'Подключено · папка приложения', '<span class="badge ok txt">Подключено</span>')}<dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${queueList()}${capField()}
+        <div class="row" style="flex-wrap:wrap">${clearBtn(d)}<button class="btn" data-act="cloud-browse" data-fid="cloud-browse">Проекты в Яндекс.Диске…</button><button class="btn" data-act="cloud-check" data-fid="cloud-check">Проверить связь</button><button class="btn danger" data-act="cloud-drop" data-fid="cloud-drop">Отключить</button></div>`;
+    }
+    const head = c.expired ? banner('bad', `${c.err || 'Нужно войти в Яндекс.Диск снова'}${outbox?.count() ? '. Правки ждут в очереди и не потеряются' : ''}`) : (c.err ? banner('bad', c.err) : '');
+    const left = d.cacheSt?.count ? `<dl class="kv"><dt>Кеш фото на этом компьютере</dt><dd>${esc(cacheText(d))}</dd></dl><div class="row">${clearBtn(d)}</div>` : '';   // Диск отключён, кеш остался (§51.16.1, п. 9)
+    return `${fail}${head}${queueList()}${row(c.expired ? 'Яндекс.Диск: вход истёк' : 'Яндекс.Диск не подключён', 'Доступ только к папке приложения. Остальной диск мы не видим')}
+      <ol class="hint" style="margin:0;padding-left:var(--s5);display:flex;flex-direction:column;gap:var(--s1)"><li>Откройте oauth.yandex.ru и создайте приложение с правом «Доступ к папке приложения»</li><li>Получите для него токен</li><li>Вставьте токен сюда: вы вводите его сами, мы его не показываем</li></ol>
+      <div class="field"><label for="yd-token">Токен</label><div class="row"><input class="inp${c.err ? ' err' : ''}" id="yd-token" type="password" autocomplete="off" spellcheck="false" placeholder="Вставьте токен" data-yd-token data-fid="yd-token" style="flex:1"><button class="btn primary" id="yd-go" data-act="cloud-go" data-fid="cloud-go" aria-disabled="true">Подключить</button></div></div>${left}`;
+  }
+
+  // Очередь отправки (§51.17.1): баннер и список проектов; «Отправить сейчас» — у открытого проекта, у остальных подсказка.
+  const queueBanner = () => {
+    const n = outbox?.count() ?? 0;
+    return n ? banner('warn', `Не отправлено: ${outbox.summary()}. ${n === 1 ? 'Он лежит в этом браузере и уйдёт' : 'Они лежат в этом браузере и уйдут'}, когда появится связь`) : '';
+  };
+  const queueList = () => {
+    const rows = outbox?.rows() ?? [];
+    if (!rows.length) return '';
+    const open = openId();
+    return `<ul class="list" style="gap:var(--s2)">${rows.map((r) => `<li class="storrow">${ic('book')}<div class="tx"><b>${esc(r.title)}</b><small>${esc(r.text)}${r.id === open ? ' · открыт сейчас' : ''}</small></div><span class="badge warn txt">Не отправлено</span>${r.id === open ? `<button class="btn" data-act="queue-send" data-fid="queue-send"${tip('yd-send')}>Отправить сейчас</button>` : '<span class="hint">Откройте проект, чтобы отправить</span>'}</li>`).join('')}</ul>`;
+  };
+
+  // Кеш фото: «1,2 из 3 ГБ»; браузер кеш не даёт — так и пишем.
+  const cacheText = (d) => (!cache() ? 'недоступен в этом браузере' : d.cacheSt ? cacheLine(d.cacheSt.total, d.cacheSt.cap) : '—');
+  const overBanner = (d) => (d.cacheSt?.over ? banner('warn', `Открытая книга занимает ${bytesText(d.cacheSt.kept)}, это больше потолка в ${bytesText(d.cacheSt.cap)}. Её фото остаются в кеше, остальное вытеснено`) : '');
+  const capField = () => (cache() ? `<div class="field"><span class="lbl">Потолок кеша</span>${seg('cache-cap', String(readCapGb(storage)), CAPS_GB.map((g) => [String(g), `${g} ГБ`, 'cache-cap']), 'Потолок кеша')}</div>` : '');
+  const clearBtn = (d) => (cache() ? `<button class="btn" data-act="cache-clear" data-fid="cache-clear"${tip('cache-clear')}>Очистить кеш</button>` : '');
+
   function html() {
     const d = dlg(); if (!d) return '';
     const fail = ui.setStoreFail || ui.presetErr;
-    const body = `${seg('settings-tab', d.tab, [['presets', 'Пресеты цвета'], ['check', 'Проверка книги']], 'Раздел настроек', { stretch: true })}
+    const body = `${seg('settings-tab', d.tab, [['presets', 'Пресеты цвета'], ['check', 'Проверка книги'], ['storage', 'Хранилища']], 'Раздел настроек', { stretch: true })}
       ${fail ? banner('bad', STORE_FAIL) : ''}${d.msg ? banner(d.msg.kind, d.msg.text, d.msg.action) : ''}
-      ${d.tab === 'check' ? checkTab(d) : presetsTab(d)}`;
+      ${d.tab === 'check' ? checkTab(d) : d.tab === 'storage' ? storageTab(d) : presetsTab(d)}`;
     return shell('Настройки', body, '<button class="btn primary" data-act="dlg-cancel" data-fid="dlg-ok" data-primary>Готово</button>', true);
   }
 

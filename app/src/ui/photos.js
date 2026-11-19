@@ -21,6 +21,9 @@ async function hashHead(file) {
   return hex(await crypto.subtle.digest('SHA-256', await file.slice(0, 65536).arrayBuffer()));
 }
 
+// Ключ фото по файлу и пути (для итога «Добавить фото из папки»: сравнить с уже известными без чтения целиком).
+export const keyOfFile = async (file, path) => photoKey(path, file.size, await hashHead(file));
+
 // Дата съёмки из EXIF (§31): «ГГГГ-ММ-ДД» или '' (не JPG, нет метки, неверная дата, сбой чтения).
 async function shotOf(file) {
   try { return readExifDate(new Uint8Array(await file.slice(0, EXIF_READ_BYTES).arrayBuffer())); } catch { return ''; }
@@ -147,6 +150,8 @@ export function createLibrary() {
     previewOf: (id) => previews.get(id),
     has: (id) => files.has(id),
     fileOf: (id) => files.get(id),
+    // Забыть фото в памяти (его файл остаётся в папке проекта и вернётся при открытии проекта).
+    forget(ids) { for (const id of ids) { files.delete(id); thumbs.get(id)?.close?.(); thumbs.delete(id); previews.get(id)?.close?.(); previews.delete(id); prints.delete(id); dark.delete(id); } },
 
     // Добавить файлы. Возвращает { added: [meta], counts, text }. known — множество уже известных ключей.
     async add(list, known, onProgress) {

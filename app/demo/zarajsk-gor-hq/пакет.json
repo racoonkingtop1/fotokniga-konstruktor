@@ -1,0 +1,22 @@
+{
+ "kind": "fotokniga-package",
+ "v": 1,
+ "book": "zarajsk-gor-hq.fotokniga.json",
+ "photos": {
+  "zarajsk-gor-hq/cover.jpg|8236273|941bebeccc820bff": "photos/cover.jpg",
+  "zarajsk-gor-hq/01.jpg|225867|02593ed8e6609090": "photos/01.jpg",
+  "zarajsk-gor-hq/02.jpg|219946|82a7f411fa3b4bf4": "photos/02.jpg",
+  "zarajsk-gor-hq/03.jpg|232166|487a773a719b5b62": "photos/03.jpg",
+  "zarajsk-gor-hq/04.jpg|335954|06e8693a551a75d9": "photos/04.jpg",
+  "zarajsk-gor-hq/05.jpg|187089|2d852e59fd91ee61": "photos/05.jpg",
+  "zarajsk-gor-hq/06.jpg|322654|e1e2d4ffb02b48cb": "photos/06.jpg",
+  "zarajsk-gor-hq/07.jpg|267176|2a02367dd32217ce": "photos/07.jpg",
+  "zarajsk-gor-hq/08.jpg|181235|34a36132d69b9578": "photos/08.jpg",
+  "zarajsk-gor-hq/09.jpg|398419|20407ff67d28c0ca": "photos/09.jpg",
+  "zarajsk-gor-hq/10.jpg|188410|c62bc06547da5c32": "photos/10.jpg",
+  "zarajsk-gor-hq/11.jpg|370509|8d312176516b8f10": "photos/11.jpg",
+  "zarajsk-gor-hq/12.jpg|350014|82457bb5f1bab198": "photos/12.jpg",
+  "zarajsk-gor-hq/13.jpg|157981|f1c26b01f8af52a1": "photos/13.jpg",
+  "zarajsk-gor-hq/14.jpg|447158|100e223faf9a3c67": "photos/14.jpg"
+ }
+}

@@ -168,3 +168,16 @@ test('свои раскладки: окно, действия и кнопки е
   for (const k of ["'my-save'", "'my-ok'", "'my-del'", "'my-restore'", "'mylayout'", 'chooseMyLayout', 'readLayouts', 'writeLayouts', 'Браузер не даёт сохранить раскладку']) assert.ok(main.includes(k), k);
   for (const k of ['data-act="my-save"', 'data-act="my-del"', 'data-my=', "tip('my-save')", "tip('my-del')"]) assert.ok(panels.includes(k), k);
 });
+
+test('«Одна на разворот» в списке готовых раскладок в любом режиме сетки, вторым номером (§52)', () => {
+  const { project } = createProject(profile, { id: 'p52', now: '2026-11-19T00:00:00Z' });
+  for (const mode of ['pages', 'spread']) {
+    const sp = structuredClone(project.spreads[0]);
+    sp.gridMode = mode;
+    const html = layoutCards(sp).html;
+    const ids = [...html.matchAll(/data-preset="([^"]+)"/g)].map((m) => m[1]);
+    assert.equal(ids.length, PRESETS.length, mode);
+    assert.equal(ids[1], 'panorama', mode);
+    assert.ok(!html.includes('data-preset="panorama" data-fid="pr-panorama" aria-disabled'), 'карточка не отключена');
+  }
+});

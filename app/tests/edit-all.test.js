@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { profile } from './helpers.js';
 import { createProject } from '../src/core/project.js';
-import { chooseLayout, chooseLayoutAll, setSpacing, setSpacingAll, fillGrid, fillGridAll, setGridModeAll, setBookBg } from '../src/core/edit.js';
+import { chooseLayout, chooseLayoutAll, setGridMode, setSpacing, setSpacingAll, fillGrid, fillGridAll, setGridModeAll, setBookBg } from '../src/core/edit.js';
 
 const NOW = '2026-11-15T12:00:00Z';
 // три разворота: на каждом раскладка «four», на втором и третьем стоят фото
@@ -82,11 +82,23 @@ test('раскладка на всех: у каждого разворота т�
   assert.equal(r.freed.length, 4, 'по две лишних ячейки на втором и третьем');
 });
 
-test('панорама на всех при «по страницам»: отказ с номерами и причиной', () => {
-  const r = chooseLayoutAll(three(), profile, 'panorama', NOW);
-  assert.equal(r.ok, false);
-  assert.deepEqual(r.bad, [1, 2, 3]);
-  assert.match(r.message, /^Не получилось: на разворотах 1, 2 и 3/);
+test('панорама на всех при «по страницам» (§52): режим у всех разворотов и у книги, одна ревизия', () => {
+  const p = three();
+  const r = chooseLayoutAll(p, profile, 'panorama', NOW);
+  assert.ok(r.ok);
+  assert.equal(r.switched, 3);
+  assert.ok(r.project.spreads.every((s) => s.gridMode === 'spread' && s.grid.cells.length === 1));
+  assert.equal(r.project.book.gridMode, 'spread');
+  assert.equal(r.freed.length, 6, 'со второго и третьего разворота уходят по три фото');
+  assert.equal(r.project.revision, p.revision + 1);
+  assert.equal(p.book.gridMode === 'spread', false, 'исходный проект не тронут');
+});
+
+test('панорама на всех, часть разворотов уже «на весь разворот»: switched считает только переключённые', () => {
+  const p = setGridMode(three(), profile, 0, 'spread', NOW).project;
+  const r = chooseLayoutAll(p, profile, 'panorama', NOW);
+  assert.ok(r.ok);
+  assert.equal(r.switched, 2);
 });
 
 test('режим сетки на всех: меняется у всех и у книги; повтор — «ничего нового»', () => {

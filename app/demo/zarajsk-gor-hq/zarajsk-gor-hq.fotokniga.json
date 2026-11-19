@@ -1,0 +1,535 @@
+{
+ "app": "fotokniga",
+ "schema": 6,
+ "id": "zarajsk-gor-hq-2026",
+ "title": "Осенний Зарайск",
+ "name": "Осенний Зарайск",
+ "createdAt": "2026-11-12T12:00:00.000Z",
+ "updatedAt": "2026-11-12T12:00:00.000Z",
+ "revision": 22,
+ "profile": {
+  "id": "fabrika",
+  "version": 1
+ },
+ "format": "30x20",
+ "layer": "none",
+ "book": {
+  "bg": "#FFFFFF",
+  "marginMm": 0,
+  "gapMm": 1,
+  "gutterMm": 1,
+  "gridMode": "pages"
+ },
+ "spreads": [
+  {
+   "id": "smwky1wru0",
+   "bg": null,
+   "marginMm": 0,
+   "gapMm": 1,
+   "gutterMm": 1,
+   "gridMode": "pages",
+   "grid": {
+    "rows": [
+     1
+    ],
+    "cols": [
+     0.5,
+     0.5
+    ],
+    "cells": [
+     {
+      "id": "c1",
+      "r": 0,
+      "c": 0,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk-gor-hq/01.jpg|225867|02593ed8e6609090",
+       "fit": "cover",
+       "rot": 0
+      }
+     },
+     {
+      "id": "c2",
+      "r": 0,
+      "c": 1,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk-gor-hq/02.jpg|219946|82a7f411fa3b4bf4",
+       "fit": "cover",
+       "rot": 0
+      }
+     }
+    ],
+    "nextId": 3
+   },
+   "texts": [],
+   "awareFold": []
+  },
+  {
+   "id": "smwky1wru1",
+   "bg": null,
+   "marginMm": 0,
+   "gapMm": 1,
+   "gutterMm": 1,
+   "gridMode": "pages",
+   "grid": {
+    "rows": [
+     1
+    ],
+    "cols": [
+     0.5,
+     0.5
+    ],
+    "cells": [
+     {
+      "id": "c1",
+      "r": 0,
+      "c": 0,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk-gor-hq/03.jpg|232166|487a773a719b5b62",
+       "fit": "cover",
+       "rot": 0
+      }
+     },
+     {
+      "id": "c2",
+      "r": 0,
+      "c": 1,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk-gor-hq/04.jpg|335954|06e8693a551a75d9",
+       "fit": "cover",
+       "rot": 0
+      }
+     }
+    ],
+    "nextId": 3
+   },
+   "texts": [],
+   "awareFold": []
+  },
+  {
+   "id": "smwky1wru2",
+   "bg": null,
+   "marginMm": 0,
+   "gapMm": 1,
+   "gutterMm": 1,
+   "gridMode": "pages",
+   "grid": {
+    "rows": [
+     1
+    ],
+    "cols": [
+     0.5,
+     0.5
+    ],
+    "cells": [
+     {
+      "id": "c1",
+      "r": 0,
+      "c": 0,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk-gor-hq/05.jpg|187089|2d852e59fd91ee61",
+       "fit": "cover",
+       "rot": 0
+      }
+     },
+     {
+      "id": "c2",
+      "r": 0,
+      "c": 1,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk-gor-hq/06.jpg|322654|e1e2d4ffb02b48cb",
+       "fit": "cover",
+       "rot": 0
+      }
+     }
+    ],
+    "nextId": 3
+   },
+   "texts": [],
+   "awareFold": []
+  },
+  {
+   "id": "smwky1wru3",
+   "bg": null,
+   "marginMm": 0,
+   "gapMm": 1,
+   "gutterMm": 1,
+   "gridMode": "pages",
+   "grid": {
+    "rows": [
+     1
+    ],
+    "cols": [
+     0.5,
+     0.5
+    ],
+    "cells": [
+     {
+      "id": "c1",
+      "r": 0,
+      "c": 0,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk-gor-hq/07.jpg|267176|2a02367dd32217ce",
+       "fit": "cover",
+       "rot": 0
+      }
+     },
+     {
+      "id": "c2",
+      "r": 0,
+      "c": 1,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk-gor-hq/08.jpg|181235|34a36132d69b9578",
+       "fit": "cover",
+       "rot": 0
+      }
+     }
+    ],
+    "nextId": 3
+   },
+   "texts": [],
+   "awareFold": []
+  },
+  {
+   "id": "smwky1wru4",
+   "bg": null,
+   "marginMm": 0,
+   "gapMm": 1,
+   "gutterMm": 1,
+   "gridMode": "pages",
+   "grid": {
+    "rows": [
+     1
+    ],
+    "cols": [
+     0.5,
+     0.5
+    ],
+    "cells": [
+     {
+      "id": "c1",
+      "r": 0,
+      "c": 0,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk-gor-hq/09.jpg|398419|20407ff67d28c0ca",
+       "fit": "cover",
+       "rot": 0
+      }
+     },
+     {
+      "id": "c2",
+      "r": 0,
+      "c": 1,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk-gor-hq/10.jpg|188410|c62bc06547da5c32",
+       "fit": "cover",
+       "rot": 0
+      }
+     }
+    ],
+    "nextId": 3
+   },
+   "texts": [],
+   "awareFold": []
+  },
+  {
+   "id": "smwky1wru5",
+   "bg": null,
+   "marginMm": 0,
+   "gapMm": 1,
+   "gutterMm": 1,
+   "gridMode": "pages",
+   "grid": {
+    "rows": [
+     1
+    ],
+    "cols": [
+     0.5,
+     0.5
+    ],
+    "cells": [
+     {
+      "id": "c1",
+      "r": 0,
+      "c": 0,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk-gor-hq/11.jpg|370509|8d312176516b8f10",
+       "fit": "cover",
+       "rot": 0
+      }
+     },
+     {
+      "id": "c2",
+      "r": 0,
+      "c": 1,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk-gor-hq/12.jpg|350014|82457bb5f1bab198",
+       "fit": "cover",
+       "rot": 0
+      }
+     }
+    ],
+    "nextId": 3
+   },
+   "texts": [],
+   "awareFold": []
+  },
+  {
+   "id": "smwky1wru6",
+   "bg": null,
+   "marginMm": 0,
+   "gapMm": 1,
+   "gutterMm": 1,
+   "gridMode": "pages",
+   "grid": {
+    "rows": [
+     1
+    ],
+    "cols": [
+     0.5,
+     0.5
+    ],
+    "cells": [
+     {
+      "id": "c1",
+      "r": 0,
+      "c": 0,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk-gor-hq/13.jpg|157981|f1c26b01f8af52a1",
+       "fit": "cover",
+       "rot": 0
+      }
+     },
+     {
+      "id": "c2",
+      "r": 0,
+      "c": 1,
+      "rs": 1,
+      "cs": 1,
+      "content": {
+       "photo": "zarajsk-gor-hq/14.jpg|447158|100e223faf9a3c67",
+       "fit": "cover",
+       "rot": 0
+      }
+     }
+    ],
+    "nextId": 3
+   },
+   "texts": [],
+   "awareFold": []
+  }
+ ],
+ "cover": {
+  "template": "ready",
+  "spineMm": 8,
+  "bg": "#EFE6D4",
+  "plate": "#5B2D14",
+  "frame": false,
+  "slots": {
+   "full": {
+    "photo": "zarajsk-gor-hq/cover.jpg|8236273|941bebeccc820bff",
+    "fit": "cover"
+   }
+  },
+  "texts": {
+   "title": {
+    "id": "tmwky1ws30",
+    "role": "title",
+    "text": "Осенний Зарайск",
+    "line": 1.15,
+    "tracking": 0,
+    "font": "Cormorant Garamond",
+    "sizePt": 40,
+    "color": "#FFFFFF",
+    "align": "center",
+    "follow": true
+   },
+   "year": {
+    "id": "tmwky1ws41",
+    "role": "year",
+    "text": "2026",
+    "line": 1.15,
+    "tracking": 200,
+    "font": "Jost",
+    "sizePt": 20,
+    "color": "#5B2D14",
+    "align": "center",
+    "follow": false
+   },
+   "spine": {
+    "id": "tmwky1ws42",
+    "role": "spine",
+    "text": "Осенний Зарайск",
+    "line": 1.15,
+    "tracking": 80,
+    "font": "Jost",
+    "sizePt": 16,
+    "color": "#5B2D14",
+    "align": "center",
+    "follow": true
+   }
+  }
+ },
+ "photos": [
+  {
+   "id": "zarajsk-gor-hq/cover.jpg|8236273|941bebeccc820bff",
+   "name": "cover.jpg",
+   "path": "zarajsk-gor-hq/cover.jpg",
+   "w": 7819,
+   "h": 2835,
+   "size": 8236273,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk-gor-hq/01.jpg|225867|02593ed8e6609090",
+   "name": "01.jpg",
+   "path": "zarajsk-gor-hq/01.jpg",
+   "w": 1920,
+   "h": 1282,
+   "size": 225867,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk-gor-hq/02.jpg|219946|82a7f411fa3b4bf4",
+   "name": "02.jpg",
+   "path": "zarajsk-gor-hq/02.jpg",
+   "w": 1920,
+   "h": 1282,
+   "size": 219946,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk-gor-hq/03.jpg|232166|487a773a719b5b62",
+   "name": "03.jpg",
+   "path": "zarajsk-gor-hq/03.jpg",
+   "w": 1920,
+   "h": 1282,
+   "size": 232166,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk-gor-hq/04.jpg|335954|06e8693a551a75d9",
+   "name": "04.jpg",
+   "path": "zarajsk-gor-hq/04.jpg",
+   "w": 1920,
+   "h": 1282,
+   "size": 335954,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk-gor-hq/05.jpg|187089|2d852e59fd91ee61",
+   "name": "05.jpg",
+   "path": "zarajsk-gor-hq/05.jpg",
+   "w": 1920,
+   "h": 1282,
+   "size": 187089,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk-gor-hq/06.jpg|322654|e1e2d4ffb02b48cb",
+   "name": "06.jpg",
+   "path": "zarajsk-gor-hq/06.jpg",
+   "w": 1920,
+   "h": 1282,
+   "size": 322654,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk-gor-hq/07.jpg|267176|2a02367dd32217ce",
+   "name": "07.jpg",
+   "path": "zarajsk-gor-hq/07.jpg",
+   "w": 1920,
+   "h": 1282,
+   "size": 267176,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk-gor-hq/08.jpg|181235|34a36132d69b9578",
+   "name": "08.jpg",
+   "path": "zarajsk-gor-hq/08.jpg",
+   "w": 1920,
+   "h": 1282,
+   "size": 181235,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk-gor-hq/09.jpg|398419|20407ff67d28c0ca",
+   "name": "09.jpg",
+   "path": "zarajsk-gor-hq/09.jpg",
+   "w": 1920,
+   "h": 1282,
+   "size": 398419,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk-gor-hq/10.jpg|188410|c62bc06547da5c32",
+   "name": "10.jpg",
+   "path": "zarajsk-gor-hq/10.jpg",
+   "w": 1920,
+   "h": 1282,
+   "size": 188410,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk-gor-hq/11.jpg|370509|8d312176516b8f10",
+   "name": "11.jpg",
+   "path": "zarajsk-gor-hq/11.jpg",
+   "w": 1920,
+   "h": 1282,
+   "size": 370509,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk-gor-hq/12.jpg|350014|82457bb5f1bab198",
+   "name": "12.jpg",
+   "path": "zarajsk-gor-hq/12.jpg",
+   "w": 1920,
+   "h": 1282,
+   "size": 350014,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk-gor-hq/13.jpg|157981|f1c26b01f8af52a1",
+   "name": "13.jpg",
+   "path": "zarajsk-gor-hq/13.jpg",
+   "w": 1920,
+   "h": 1282,
+   "size": 157981,
+   "taken": 1793383200000
+  },
+  {
+   "id": "zarajsk-gor-hq/14.jpg|447158|100e223faf9a3c67",
+   "name": "14.jpg",
+   "path": "zarajsk-gor-hq/14.jpg",
+   "w": 1920,
+   "h": 1282,
+   "size": 447158,
+   "taken": 1793383200000
+  }
+ ]
+}

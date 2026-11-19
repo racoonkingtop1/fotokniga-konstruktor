@@ -100,3 +100,18 @@ test('самопроверка: сводка и итог (§10.2)', () => {
   assert.equal(printOutcome({ code: 'ok', way: 'folder', total: 3, folder: 'X', ...u }).text, 'Сохранено 3 файла в папку X. Не удалось проверить 007.jpg: не хватило памяти');
   assert.equal(checkSummary([]).line, '');
 });
+
+test('запись в Яндекс.Диск: причины и действия (§51.14.5)', async () => {
+  const { writeReason, printOutcome } = await import('../src/core/printplan.js');
+  assert.equal(writeReason({ ydCode: 'auth' }), 'access');
+  assert.equal(writeReason({ ydCode: 'space' }), 'space');
+  assert.equal(writeReason({ ydCode: 'net' }), 'net');
+  assert.equal(writeReason({ ydCode: 'server' }), 'write');
+  const base = { cloud: true, way: 'folder', done: 6, total: 17, name: '007.jpg' };
+  assert.deepEqual(printOutcome({ ...base, code: 'access' }), { kind: 'bad', text: 'Яндекс.Диск не принял запись: войдите в него снова. Сохранено 6 из 17', action: 'connect' });
+  assert.deepEqual(printOutcome({ ...base, code: 'net' }), { kind: 'bad', text: 'Нет сети. Проверьте подключение. Сохранено 6 из 17', action: 'resume' });
+  assert.equal(printOutcome({ ...base, code: 'space' }).action, 'resume');
+  assert.match(printOutcome({ ...base, code: 'write' }).text, /Яндекс.Диск не отвечает или отклонил запись 007.jpg/);
+  assert.equal(printOutcome({ ...base, code: 'cancel' }).action, 'resume', 'остановка — как у папки');
+  assert.equal(printOutcome({ ...base, cloud: false, code: 'space' }).action, 'other-folder', 'у папки всё по-прежнему');
+});

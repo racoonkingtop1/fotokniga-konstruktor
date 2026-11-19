@@ -2,7 +2,7 @@
 // вместе со списком освобождённых фото. Сетку и её правила ведёт grid.js; здесь только привязка к развороту.
 
 import { workArea } from './profile.js';
-import { cellRects, applyPreset, applyShape, setContent, movePhoto, validateGrid, findCell, fillRegion, mergeCells, moveBorder, removeCell, compact, regionOfCell, splitAtFold, PAGE_REGIONS, MIN_CELL_MM } from './grid.js';
+import { cellRects, PRESETS, applyPreset, applyShape, setContent, movePhoto, validateGrid, findCell, fillRegion, mergeCells, moveBorder, removeCell, compact, regionOfCell, splitAtFold, PAGE_REGIONS, MIN_CELL_MM } from './grid.js';
 import { LIMITS, isHalfStep } from './project.js';
 import { normalizeText, textId } from './text.js';
 
@@ -25,7 +25,7 @@ function onSpread(project, index, fn, now) {
   const r = fn(p.spreads[index]);
   if (!r.ok) return r;
   if (r.grid) p.spreads[index].grid = r.grid;
-  return { ok: true, project: touch(p, now), freed: r.freed ?? [] };
+  return { ok: true, project: touch(p, now), freed: r.freed ?? [], ...(r.switched ? { switched: 1 } : {}) };
 }
 
 // На все развороты сразу (§37): fn(sp, index) как в onSpread. Всё или ничего: если хоть один отказал, проект не меняется,
@@ -37,9 +37,11 @@ function onAll(project, fn, now, post) {
   const bad = [];
   let first = null;
   const freed = [];
+  let switched = 0;
   p.spreads.forEach((sp, i) => {
     const r = fn(sp, i);
     if (!r.ok) { bad.push(i + 1); first ??= r; return; }
+    if (r.switched) switched += 1;
     if (r.grid) sp.grid = r.grid;
     freed.push(...(r.freed ?? []));
   });
@@ -50,7 +52,7 @@ function onAll(project, fn, now, post) {
     return { ...fail(why ?? 'all', `Не получилось: ${tail}. Ничего не изменено`), bad };
   }
   post?.(p);
-  return { ok: true, project: touch(p, now), freed };
+  return { ok: true, project: touch(p, now), freed, ...(switched ? { switched } : {}) };
 }
 
 // Поставить фото в ячейку. Фото, которое там было, возвращается в ленту (freed).
@@ -62,13 +64,26 @@ export function clearCellAt(project, index, cellId, now) {
   return onSpread(project, index, (sp) => setContent(sp.grid, cellId, null), now);
 }
 
-export function chooseLayout(project, profile, index, presetId, now) {
-  return onSpread(project, index, (sp) => applyPreset(sp.grid, presetId, gridCtx(profile, sp)), now);
+// Готовая раскладка «на весь разворот» в режиме «По страницам» (§52): режим переключается в той же правке,
+// ячейки при этом не делятся (переход pages → spread их не трогает). switched — режим поменялся.
+function presetFn(profile, presetId) {
+  return (sp) => {
+    const wide = PRESETS.find((x) => x.id === presetId)?.spreadOnly;
+    const sw = wide && sp.gridMode === 'pages';
+    if (sw) sp.gridMode = 'spread';
+    const r = applyPreset(sp.grid, presetId, gridCtx(profile, sp));
+    return r.ok && sw ? { ...r, switched: true } : r;
+  };
 }
 
-// Та же раскладка на всех разворотах (§37).
+export function chooseLayout(project, profile, index, presetId, now) {
+  return onSpread(project, index, presetFn(profile, presetId), now);
+}
+
+// Та же раскладка на всех разворотах (§37). Для «на весь разворот» режим сетки ставится и у книги.
 export function chooseLayoutAll(project, profile, presetId, now) {
-  return onAll(project, (sp) => applyPreset(sp.grid, presetId, gridCtx(profile, sp)), now);
+  const wide = PRESETS.find((x) => x.id === presetId)?.spreadOnly;
+  return onAll(project, presetFn(profile, presetId), now, wide ? (p) => { p.book.gridMode = 'spread'; } : undefined);
 }
 
 // Своя раскладка на всех разворотах (§37).

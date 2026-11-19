@@ -82,6 +82,22 @@ export function safePhotoPath(p) {
 
 export const safeBookFile = (n) => typeof n === 'string' && n.length <= 200 && n.endsWith(FILE_EXT) && !/[\\/:*?"<>|\u0000-\u001f]/.test(n) && !n.startsWith('.');
 
+// Дополнительные поля манифеста дома (ЛОГИКА §51.10.2) (недопустимое отбрасывается, а не отклоняет пакет).
+export function extraFields(o) {
+  const out = {};
+  if (o?.sizes && typeof o.sizes === 'object' && !Array.isArray(o.sizes)) {
+    out.sizes = Object.fromEntries(Object.entries(o.sizes).filter(([, v]) => Number.isFinite(v) && v >= 0));
+  }
+  if (o?.names && typeof o.names === 'object' && !Array.isArray(o.names)) {
+    out.names = Object.fromEntries(Object.entries(o.names).filter(([, v]) => typeof v === 'string' && v.length <= 200));
+  }
+  if (Number.isInteger(o?.next) && o.next >= 1 && o.next < 1e7) out.next = o.next;
+  if (typeof o?.bookHash === 'string' && o.bookHash.length <= 40) out.bookHash = o.bookHash;
+  if (Number.isInteger(o?.revision) && o.revision >= 0) out.revision = o.revision;
+  if (Number.isFinite(o?.savedAt) && o.savedAt >= 0) out.savedAt = o.savedAt;
+  return out;
+}
+
 // Разбор манифеста. Исходы: { ok:true, manifest } | { ok:false, why:'json'|'kind'|'broken'|'path', message }.
 export function readManifest(text) {
   let o;
@@ -94,7 +110,7 @@ export function readManifest(text) {
   const keys = Object.keys(o.photos);
   if (keys.length > MAX_PACKAGE_PHOTOS) return { ok: false, why: 'broken', message: `Пакет повреждён: больше ${MAX_PACKAGE_PHOTOS} фото` };
   for (const k of keys) if (!safePhotoPath(o.photos[k])) return { ok: false, why: 'path', message: 'Пакет отклонён: недопустимый путь. Открывайте только пакеты, которым доверяете' };
-  return { ok: true, manifest: { kind: o.kind, v: o.v, book: o.book, photos: { ...o.photos } } };
+  return { ok: true, manifest: { kind: o.kind, v: o.v, book: o.book, photos: { ...o.photos }, ...extraFields(o) } };
 }
 
 export const fitsLimit = (size) => size <= MAX_FILE_BYTES;

@@ -11,7 +11,7 @@ export const fsSupported = () => 'showSaveFilePicker' in window && 'showOpenFile
 let uidN = 0;
 const newId = () => `p${Date.now().toString(36)}${(uidN++).toString(36)}`;
 
-export function createPersist({ store, profile, idb, thumb = () => null, onChange = () => {}, onFirstSave = () => {} }) {
+export function createPersist({ store, profile, idb, thumb = () => null, label = () => '', onChange = () => {}, onFirstSave = () => {}, onAdopt = () => {} }) {
   const st = {
     id: store.get().project.id, handle: null, fileAt: null, fileName: null,
     rev: 0, autoRev: 0, fileRev: 0, last: store.get().project,
@@ -38,7 +38,7 @@ export function createPersist({ store, profile, idb, thumb = () => null, onChang
     st.saving = false;
     if (r.ok) {
       st.autoRev = rev; st.failed = null;
-      await idb.putRecent({ id: st.id, title: project.title, savedAt, spreads: project.spreads.length, thumb: thumb(), hasFile: !!st.handle });
+      await idb.putRecent({ id: st.id, title: project.title, savedAt, spreads: project.spreads.length, thumb: thumb(), fmt: label(), hasFile: !!st.handle });
       if (!st.firstNote) { st.firstNote = true; navigator.storage?.persist?.().catch(() => {}); onFirstSave(); }
     } else {
       st.failed = r.code;   // quota → баннер «не хватает места», автосохранение выключено до успешной записи в файл
@@ -75,11 +75,13 @@ export function createPersist({ store, profile, idb, thumb = () => null, onChang
   // Сделать книгу рабочей. opts: handle, fileAt, dirty (есть правки новее файла), readOnly, why, id (иначе из проекта).
   async function adopt(project, opts = {}) {
     clearTimeout(timer);
+    const prevId = st.id;
     st.id = opts.id ?? project.id;
     st.handle = opts.handle ?? null; st.fileAt = opts.fileAt ?? null; st.fileName = opts.fileName ?? null;
     st.readOnly = !!opts.readOnly; st.readOnlyWhy = opts.why ?? '';
     st.failed = null;
     if (!st.readOnly && !(await claim(st.id))) { st.readOnly = true; st.readOnlyWhy = 'tab'; }
+    if (prevId !== st.id) onAdopt(prevId, st.id);   // список фото у каждой книги свой (ЛОГИКА §51.11.3)
     store.reset(project);
     store.lock(st.readOnly);
     st.last = store.get().project;
@@ -245,8 +247,9 @@ export function createPersist({ store, profile, idb, thumb = () => null, onChang
   return {
     status, flush, saveFile, openFile, choose, openLink, openRecent, openAsCopy, openNew, start,
     info: () => ({ id: st.id, hasFile: !!st.handle, fileName: st.fileName, fileAt: st.fileAt, failed: st.failed, idbOk: st.idbOk, readOnly: st.readOnly, why: st.readOnlyWhy, dirtyFile: dirtyFile(), rev: st.rev }),
-    recent: async () => ((await idb.allRecent()).value ?? []).sort((a, b) => b.savedAt - a.savedAt).slice(0, 10),
-    removeRecent: async (id) => { await idb.deleteRecent(id); await idb.deleteAutosave(id); await idb.deleteSnapshotsOf?.(id); },   // снимки книги удаляются вместе с ней (§25.3)
+    recent: async () => ((await idb.allRecent()).value ?? []).sort((a, b) => b.savedAt - a.savedAt),   // лимит 10 снят (ЛОГИКА §51.11.1)
+    // Убрать из списка: запись, автосохранение, снимки и запомненные папки; файлы на диске не трогаются.
+    removeRecent: async (id) => { await idb.deleteRecent(id); await idb.deleteAutosave(id); await idb.deleteSnapshotsOf?.(id); await idb.deleteHandle(`home:${id}`); await idb.deleteHandle(`yhome:${id}`); await idb.deleteHandle(id); },   // снимки книги удаляются вместе с ней (§25.3)
     ext: FILE_EXT,
   };
 }

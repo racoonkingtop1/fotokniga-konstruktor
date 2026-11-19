@@ -51,8 +51,33 @@ test('смена раскладки: лишние фото уходят в ле�
   assert.deepEqual(r.project.spreads[0].grid.cells.map((c) => c.content.photo), ['f0', 'f1']);
 });
 
-test('панорама при «по страницам» — отказ', () => {
-  assert.equal(chooseLayout(fresh(), profile, 0, 'panorama', NOW).reason, 'spread-only');
+test('панорама при «по страницам» (§52): режим переключается в той же правке, одна ревизия', () => {
+  const p = fresh();
+  assert.equal(p.spreads[0].gridMode, 'pages');
+  p.spreads[0].grid.cells.forEach((c, i) => { c.content = { photo: 'f' + i }; });
+  const r = chooseLayout(p, profile, 0, 'panorama', NOW);
+  assert.ok(r.ok);
+  assert.equal(r.switched, 1);
+  assert.equal(r.project.spreads[0].gridMode, 'spread');
+  assert.equal(r.project.spreads[0].grid.cells.length, 1);
+  assert.equal(r.project.spreads[0].grid.cells[0].content.photo, 'f0');
+  assert.deepEqual(r.freed, ['f1', 'f2', 'f3']);
+  assert.equal(r.project.revision, p.revision + 1);
+  assert.equal(p.spreads[0].gridMode, 'pages', 'исходный проект не тронут');
+});
+
+test('панорама при «на весь разворот»: режим не меняется, switched нет', () => {
+  const p = setGridMode(fresh(), profile, 0, 'spread', NOW).project;
+  const r = chooseLayout(p, profile, 0, 'panorama', NOW);
+  assert.ok(r.ok);
+  assert.equal(r.switched, undefined);
+});
+
+test('обычная раскладка при «по страницам» режим не трогает', () => {
+  const r = chooseLayout(fresh(), profile, 0, 'six', NOW);
+  assert.ok(r.ok);
+  assert.equal(r.switched, undefined);
+  assert.equal(r.project.spreads[0].gridMode, 'pages');
 });
 
 test('поля и зазор: в пределах 0…30 и 0…20; вне — отказ без изменений', () => {

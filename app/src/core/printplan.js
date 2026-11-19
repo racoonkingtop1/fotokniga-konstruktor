@@ -50,6 +50,7 @@ const files = (n) => `${n} ${plural(n, 'файл', 'файла', 'файлов')
 
 // Причина сбоя записи по имени исключения браузера.
 export function writeReason(err) {
+  if (err?.ydCode) return err.ydCode === 'auth' ? 'access' : err.ydCode === 'space' ? 'space' : err.ydCode === 'net' ? 'net' : 'write';   // Яндекс.Диск (§51.14.5)
   const name = err?.name ?? '';
   if (name === 'QuotaExceededError' || /space|quota|ENOSPC/i.test(err?.message ?? '')) return 'space';
   if (name === 'NotAllowedError' || name === 'SecurityError') return 'access';
@@ -85,6 +86,15 @@ export function printOutcome(r) {
   const whole = r.way === 'zip' || r.way === 'file';
   const noun = r.way === 'zip' ? 'архив' : 'файл';
   const none = `${noun[0].toUpperCase()}${noun.slice(1)} не создан`;
+  if (r.cloud && r.code !== 'ok' && r.code !== 'cancel') {   // запись в Яндекс.Диск: «другая папка» не при чём, повторяем с того же места
+    switch (r.code) {
+      case 'access': return { kind: 'bad', text: `Яндекс.Диск не принял запись: войдите в него снова. ${of}`, action: 'connect' };
+      case 'net': return { kind: 'bad', text: `Нет сети. Проверьте подключение. ${of}`, action: 'resume' };
+      case 'space': return { kind: 'bad', text: `В хранилище не хватает места. ${of}`, action: 'resume' };
+      case 'write': return { kind: 'bad', text: `Яндекс.Диск не отвечает или отклонил запись ${r.name ?? ''}. ${of}`.replace('  ', ' '), action: 'resume' };
+      default: break;
+    }
+  }
   if (whole && r.code !== 'ok') {
     switch (r.code) {
       case 'cancel': return { kind: 'warn', text: `Остановлено. ${none}`, action: 'restart' };

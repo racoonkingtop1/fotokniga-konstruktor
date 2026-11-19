@@ -28,21 +28,22 @@ const journal = {
   clear() { try { localStorage.removeItem(JOURNAL); } catch { /* то же */ } },
 };
 
-export function createPrint({ profile, store, exporter, layoutOf, checksOf, listHtml, refresh, closeDialog, openChecks }) {
+// cloud: { connected(), root() → «папка» «Печать» в Яндекс.Диске | null, openStorage() } — запись «В Яндекс.Диск» (§51.14.5)
+export function createPrint({ profile, store, exporter, layoutOf, checksOf, listHtml, refresh, closeDialog, openChecks, cloud = { connected: () => false, root: () => null, openStorage() {} } }) {
   let p = null;      // состояние диалога; null — закрыт
 
   const project = () => store.get().project;
   const picked = () => (p.mode === 'all' ? 'all' : [...p.sel].sort((a, b) => a - b));
   const plan = () => printJobs(project(), profile, { spreads: picked(), cover: p.cover, name: p.name });
   // Способ записи: файл всего один — просто файл; иначе то, что выбрано (папкой или ZIP).
-  const wayOf = () => { const r = plan(); return r.ok && r.jobs.length === 1 ? 'file' : p.way; };
-  const whole = () => wayOf() !== 'folder';   // ZIP и один файл пишутся целиком: при сбое их нет
+  const wayOf = () => { if (p.way === 'cloud') return 'cloud'; const r = plan(); return r.ok && r.jobs.length === 1 ? 'file' : p.way; };
+  const whole = () => wayOf() !== 'folder' && wayOf() !== 'cloud';   // ZIP и один файл пишутся целиком: при сбое их нет
   const inScope = (at) => at == null || (at === 'cover' ? p.cover : p.mode === 'all' || p.sel.has(Number(at)));
   const scoped = () => checksOf().filter((it) => inScope(it.where?.at));
 
   function fresh() {
     const name = rawNameOf(project());
-    return { step: 0, mode: 'all', sel: new Set(), cover: true, ack: false, name, way: 'folder', root: null, sub: null, folder: baseName(name, profile), existing: new Set(), conflict: 'skip', run: null, done: [], checks: new Map(), result: null, passport: null, pp: null };
+    return { step: 0, mode: 'all', sel: new Set(), cover: true, ack: false, name, way: 'folder', root: null, cloudRoot: false, sub: null, folder: baseName(name, profile), existing: new Set(), conflict: 'skip', run: null, done: [], checks: new Map(), result: null, passport: null, pp: null };
   }
 
   // ---------- запись ----------
@@ -62,9 +63,23 @@ export function createPrint({ profile, store, exporter, layoutOf, checksOf, list
       if (e?.name !== 'AbortError') p.result = { code: 'access', done: p.done.length, total: 0 };
       return refresh();
     }
+    p.cloudRoot = false;
     p.folder = baseName(p.name, profile);
     p.result = null;
     await scan();
+    refresh();
+  }
+
+  // Способ записи: папка, ZIP или Яндекс.Диск. Корень чужого вида сбрасывается, чтобы файлы не ушли не туда.
+  async function setWay(v) {
+    p.way = v; p.result = null;
+    if (v === 'cloud') {
+      p.cloudRoot = true; p.root = cloud.connected() ? cloud.root() : null; p.sub = null; p.folder = baseName(p.name, profile);
+      refresh();
+      await scan();
+      return refresh();
+    }
+    if (p.cloudRoot) { p.cloudRoot = false; p.root = null; p.sub = null; p.existing = new Set(); }
     refresh();
   }
 
@@ -208,7 +223,7 @@ export function createPrint({ profile, store, exporter, layoutOf, checksOf, list
     }
     exporter.release();
     p.run = null;
-    p.result = { ...(outcome ?? { code: 'ok' }), way: 'folder', done: p.done.length, total, folder: p.folder, ...(outcome ? {} : summaryOf()) };
+    p.result = { ...(outcome ?? { code: 'ok' }), way: 'folder', cloud: p.cloudRoot, done: p.done.length, total, folder: p.folder, ...(outcome ? {} : summaryOf()) };
     p.passport = outcome ? null : snapPassport('folder'); p.pp = null;
     journal.clear();   // итог увидел человек; журнал нужен, только если вкладку закрыли посреди записи
     refresh();
@@ -250,9 +265,9 @@ export function createPrint({ profile, store, exporter, layoutOf, checksOf, list
       const base = baseName(p.name, profile);
       const empty = !p.name.trim();
       const field = `<div class="field"><label>Имя проекта</label><input class="inp" value="${esc(p.name)}" maxlength="60" aria-label="Имя проекта" data-pt-name data-fid="pt-name"><small class="hint">${empty ? NAME_EMPTY : NAME_HINT}</small></div>`;
-      const seg = t.ok && t.all.length > 1
-        ? `<div class="seg" role="group" aria-label="Как сохранить"><button data-act="pt-way" data-v="folder" data-fid="pt-way-folder" aria-pressed="${way === 'folder'}">Папкой</button><button data-act="pt-way" data-v="zip" data-fid="pt-way-zip" aria-pressed="${way === 'zip'}">Одним ZIP-архивом</button></div>`
-        : '';
+      const many = t.ok && t.all.length > 1;
+      const ways = [['folder', many ? 'Папкой' : 'Файлом на диск', way === 'folder' || way === 'file'], ...(many ? [['zip', 'Одним ZIP-архивом', way === 'zip']] : []), ['cloud', 'В Яндекс.Диск', way === 'cloud']];
+      const seg = t.ok ? `<div class="seg" role="group" aria-label="Как сохранить">${ways.map(([v, label, on]) => `<button data-act="pt-way" data-v="${v}" data-fid="pt-way-${v}" aria-pressed="${on}">${label}</button>`).join('')}</div>` : '';
       const note = nameNote(p.name, profile);
       const noteHtml = note ? ` <b>(${esc(note)})</b>` : '';
       const unconfirmed = '<p class="hint" style="margin:0">Имена файлов пока не подтверждены Фабрикой</p>';
@@ -264,9 +279,13 @@ export function createPrint({ profile, store, exporter, layoutOf, checksOf, list
         main = `<p class="hint" style="margin:0">Будет сохранён один файл: ${esc(t.ok ? t.all[0].name : '')}. Место выберете в следующем окне.${noteHtml}</p>`;
       } else {
         const conflicts = p.existing.size && t.ok ? t.all.filter((j) => p.existing.has(j.name)).length : 0;
-        const where = p.root
-          ? `<div class="banner ok">${ic('check')}<span class="t">Папка «${esc(p.root.name)}»: файлы лягут в подпапку «${esc(p.folder)}»</span></div>`
-          : `<p style="margin:0">Выберите папку. В ней создастся подпапка «${esc(base)}».</p>`;
+        const where = way === 'cloud'
+          ? (cloud.connected()
+            ? `<div class="banner ok">${ic('check')}<span class="t">Яндекс.Диск: файлы лягут в папку «Печать», подпапка «${esc(p.folder)}»</span></div>`
+            : `<div class="banner warn" style="flex-wrap:wrap">${ic('warn')}<span class="t" style="flex:1 1 160px">Яндекс.Диск не подключён</span><button class="btn" data-act="pt-connect" data-fid="pt-connect"${tip('storage-connect', 'top')}>Подключить в настройках</button></div>`)
+          : p.root
+            ? `<div class="banner ok">${ic('check')}<span class="t">Папка «${esc(p.root.name)}»: файлы лягут в подпапку «${esc(p.folder)}»</span></div>`
+            : `<p style="margin:0">Выберите папку. В ней создастся подпапка «${esc(base)}».</p>`;
         const conf = conflicts
           ? `<div class="banner warn">${ic('warn')}<span class="t">В подпапке уже есть ${files(conflicts)} с такими именами</span></div><div class="seg" role="group" aria-label="Что делать с ними"><button data-act="pt-conf" data-v="skip" data-fid="pt-skip" aria-pressed="${p.conflict === 'skip'}">Дописать недостающие</button><button data-act="pt-conf" data-v="replace" data-fid="pt-replace" aria-pressed="${p.conflict === 'replace'}">Заменить ${conflicts === t.all.length ? 'все' : files(conflicts)}</button></div>`
           : '';
@@ -313,14 +332,15 @@ export function createPrint({ profile, store, exporter, layoutOf, checksOf, list
         const ok = t.ok && fsSupported();
         return `<button class="btn" data-act="pt-back" data-fid="pt-back">Назад</button><button class="btn primary${ok ? '' : ' disabled'}" data-act="pt-start" data-fid="pt-start" ${ok ? 'data-primary' : 'aria-disabled="true"'}>${wayOf() === 'zip' ? 'Сохранить архив' : 'Сохранить файл'}</button>`;
       }
-      const ready = p.root && t.ok && t.jobs.length > 0 && fsSupported();
-      return `<button class="btn" data-act="pt-back" data-fid="pt-back">Назад</button><button class="btn" data-act="pt-pick" data-fid="pt-pick" ${fsSupported() ? '' : 'aria-disabled="true"'}>${ic('folder')}${p.root ? 'Другая папка' : 'Выбрать папку'}</button><button class="btn primary${ready ? '' : ' disabled'}" data-act="pt-start" data-fid="pt-start" ${ready ? 'data-primary' : 'aria-disabled="true"'}>Сохранить${ready ? ` ${files(t.jobs.length)}` : ''}</button>`;
+      const cl = wayOf() === 'cloud';
+      const ready = p.root && t.ok && t.jobs.length > 0 && (cl || fsSupported());
+      return `<button class="btn" data-act="pt-back" data-fid="pt-back">Назад</button>${cl ? '' : `<button class="btn" data-act="pt-pick" data-fid="pt-pick" ${fsSupported() ? '' : 'aria-disabled="true"'}>${ic('folder')}${p.root ? 'Другая папка' : 'Выбрать папку'}</button>`}<button class="btn primary${ready ? '' : ' disabled'}" data-act="pt-start" data-fid="pt-start" ${ready ? 'data-primary' : 'aria-disabled="true"'}>Сохранить${ready ? ` ${files(t.jobs.length)}` : ''}</button>`;
     }
     if (p.run) return `<button class="btn" data-act="pt-stop" data-fid="pt-stop">Остановить</button>`;
     const o = printOutcome(p.result);
     const more = {
       resume: ['pt-resume', 'Продолжить'], retry: ['pt-resume', 'Повторить'], 'other-folder': ['pt-repick', 'Выбрать папку и продолжить'], 'to-checks': ['pt-checks', 'К списку проблем'],
-      restart: ['pt-restart', 'Начать заново'], redo: ['pt-redo', p.result?.badNames?.length > 1 ? `Повторить эти (${p.result.badNames.length})` : 'Повторить только этот'], 'restart-place': ['pt-restart', 'Выбрать место и повторить'],
+      connect: ['pt-connect', 'Подключить в настройках'], restart: ['pt-restart', 'Начать заново'], redo: ['pt-redo', p.result?.badNames?.length > 1 ? `Повторить эти (${p.result.badNames.length})` : 'Повторить только этот'], 'restart-place': ['pt-restart', 'Выбрать место и повторить'],
     }[o.action];
     return `<button class="btn" data-act="dlg-cancel" data-fid="pt-x">Закрыть</button>${more ? `<button class="btn primary" data-act="${more[0]}" data-fid="pt-more" data-primary>${more[1]}</button>` : ''}`;
   }
@@ -330,8 +350,9 @@ export function createPrint({ profile, store, exporter, layoutOf, checksOf, list
     busy: () => !!p?.run,
     html() {
       if (!p) return '';
+      if (p.cloudRoot && !p.root && cloud.connected()) { p.root = cloud.root(); void scan().then(refresh); }   // вернулись из «Настроек» после подключения
       const busy = !!p.run;
-      const title = busy ? 'Сохранение…' : p.step === 3 && p.result?.code === 'ok' ? 'Сохранено' : p.step === 3 ? 'Сохранение остановлено' : 'Сохранить для печати';
+      const title = busy ? 'Сохранение…' : p.step === 3 && p.result?.code === 'ok' ? 'Сохранено' : p.step === 3 ? 'Сохранение остановлено' : 'Сохранить: для печати';
       return `<div class="scrim"${busy ? '' : ' data-act="dlg-cancel-bg"'}><div class="dialog wide" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="dh"><h3>${esc(title)}</h3>${busy ? '' : btn('close', 'close', { id: 'dlg-cancel' })}</div><div class="db">${body()}</div><div class="df">${foot()}</div></div></div>`;
     },
     // Прерванная запись прошлого сеанса (вкладку закрыли посреди работы).
@@ -350,8 +371,9 @@ export function createPrint({ profile, store, exporter, layoutOf, checksOf, list
         case 'pt-cover': p.cover = e.target.checked; break;
         case 'pt-ack': p.ack = e.target.checked; break;
         case 'pt-conf': p.conflict = d.v; break;
-        case 'pt-way': p.way = d.v; break;
-        case 'pt-name': p.name = d.v; p.folder = baseName(p.name, profile); scan().then(refresh); break;
+        case 'pt-way': await setWay(d.v); return true;
+        case 'pt-connect': cloud.openStorage(); return true;
+        case 'pt-name': p.name = d.v; p.folder = baseName(p.name, profile); if (p.cloudRoot) { clearTimeout(p.timer); p.timer = setTimeout(() => scan().then(refresh), 500); } else scan().then(refresh); break;
         case 'pt-next': if (p.step === 0) { p.step = 1; p.ack = false; } else if (p.step === 1) { p.step = 2; p.result = null; await scan(); } break;
         case 'pt-back': p.step = Math.max(0, p.step - 1); p.result = null; break;
         case 'pt-pick': await pickFolder(); return true;
@@ -387,6 +409,7 @@ export function createPrint({ profile, store, exporter, layoutOf, checksOf, list
         case 'pt-repick': {
           const before = p.root;
           try { p.root = await window.showDirectoryPicker({ mode: 'readwrite', id: 'fotokniga-print' }); } catch { p.root = before; refresh(); return true; }
+          p.cloudRoot = false;
           p.existing = new Set();
           const all = plan();
           const todo = all.ok ? remaining(all.jobs, p.done) : [];

@@ -70,7 +70,10 @@ test('каталог подсказок: короткие, без «Нажмит
 test('холст: каждый ключ каталога где-то использован, а используемые ключи существуют', () => {
   const used = new Set([...canvas.matchAll(/(?:tip|help|btn|lblh)\(\s*(?:'[\w-]+'\s*,\s*)?'([\w-]+)'/g)].map((m) => m[1]));
   for (const m of canvas.matchAll(/\['(?:tab-\w+)'\]|'(tab-\w+)'/g)) if (m[1]) used.add(m[1]);
-  for (const k of ['lv-error', 'lv-warn', 'lv-tip', 'q-good', 'q-mid', 'q-low', 'q-blur', 'save-state', 'save-state-file', 'save-state-err', 'dot-warn', 'dot-bad']) used.add(k);
+  for (const k of ['lv-error', 'lv-warn', 'lv-tip', 'q-good', 'q-mid', 'q-low', 'q-blur', 'save-state', 'save-state-file', 'save-state-err', 'dot-warn', 'dot-bad',
+    // ключи, которые холст собирает из шаблона (дом проекта, ЛОГИКА §51)
+    'save-quick-folder', 'save-quick-browser', 'save-quick-cloud', 'save-quick-download', 'save-state-folder', 'save-state-access', 'save-state-cloud',
+    ]) used.add(k);
   const missing = Object.keys(TIPS).filter((k) => !used.has(k) && !canvas.includes(`'${k}'`) && !canvas.includes(`"${k}"`));
   assert.deepEqual(missing, [], 'ключи каталога, которых нет на холсте');
   for (const m of canvas.matchAll(/\btip\('([\w-]+)'/g)) assert.ok(TIPS[m[1]], `на холсте нет в каталоге: ${m[1]}`);

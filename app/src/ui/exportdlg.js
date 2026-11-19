@@ -19,7 +19,7 @@ export function createExport({ profile, store, exporter, layoutOf, refresh, clos
 
   const fresh = () => ({ scope: 'all', fmt: 'jpg', size: 'full', phase: 'form', k: 0, total: 0, result: null, stop: false, conflict: null });
 
-  const open = () => { x = fresh(); };
+  const open = (o = {}) => { x = { ...fresh(), ...o }; };
   const close = () => { x = null; };
   const busy = () => x?.phase === 'run';
 
@@ -138,18 +138,18 @@ export function createExport({ profile, store, exporter, layoutOf, refresh, clos
       return shell('Экспорт…', `<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}"><i style="width:${pc}%"></i></div><p style="margin:0">Лист ${x.k} из ${x.total}</p>${Object.keys(project().devs ?? {}).length ? '<span class="hint">Фото из NEF проявляются в полном размере: около 6 секунд на кадр</span>' : ''}`, `<button class="btn" data-act="ex-stop" data-fid="ex-stop"${x.stop ? ' aria-disabled="true"' : ''}>${x.stop ? 'Останавливаю…' : 'Остановить'}</button>`, true, false);
     }
     if (x.phase === 'conflict') {
-      return shell('Экспорт книги', banner('warn', `В папке уже есть такие файлы (${x.conflict}). Заменить их или пропустить?`), `<button class="btn" data-act="ex-back" data-fid="ex-back">Отмена</button><button class="btn" data-act="ex-skip" data-fid="ex-skip">Пропустить</button><button class="btn primary" data-act="ex-replace" data-fid="ex-replace" data-primary>Заменить</button>`, true);
+      return shell('Сохранить: для экрана', banner('warn', `В папке уже есть такие файлы (${x.conflict}). Заменить их или пропустить?`), `<button class="btn" data-act="ex-back" data-fid="ex-back">Отмена</button><button class="btn" data-act="ex-skip" data-fid="ex-skip">Пропустить</button><button class="btn primary" data-act="ex-replace" data-fid="ex-replace" data-primary>Заменить</button>`, true);
     }
     if (x.phase === 'done') {
       const o = exportOutcome(x.result);
-      return shell('Экспорт книги', banner(o.kind, o.text) + (x.result?.devNote ? banner('warn', x.result.devNote) : ''), `<button class="btn primary" data-act="dlg-cancel" data-fid="dlg-ok" data-primary>Готово</button>`, true);
+      return shell('Сохранить: для экрана', banner(o.kind, o.text) + (x.result?.devNote ? banner('warn', x.result.devNote) : ''), `<button class="btn primary" data-act="dlg-cancel" data-fid="dlg-ok" data-primary>Готово</button>`, true);
     }
     const fail = x.result ? banner('bad', exportOutcome(x.result).text) : '';
-    const warn = needsWarning(x.fmt, x.size) ? banner('warn', 'Фабрика принимает только JPG 300 dpi. Для заказа печати используйте «Для печати»') : '';
+    const warn = needsWarning(x.fmt, x.size) ? banner('warn', 'Фабрика принимает только JPG 300 dpi. Для заказа печати выберите «Для печати» в окне «Сохранить…»') : '';
     const body = `${seg('ex-scope', 'Что', 'export-scope', [['all', 'Вся книга'], ['one', 'Этот разворот']], x.scope)}<span class="hint">${esc(scopeNote(project(), x.scope, cur()))}</span>
       <div class="field"><span class="lbl">Формат</span></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--s2)">${FORMATS.map(tile).join('')}</div>
       ${seg('ex-size', 'Размер', 'export-size', [['full', 'Полный, 300 dpi'], ['screen', 'Для экрана, 2400 px']], x.size)}${warn}${fail}`;
-    return shell('Экспорт книги', body, `<button class="btn" data-act="dlg-cancel" data-fid="dlg-cancel2">Отмена</button><button class="btn primary" data-act="ex-save" data-fid="ex-save" data-primary${r.ok ? '' : ' aria-disabled="true"'}>${ic('download')}Сохранить</button>`, true);
+    return shell('Сохранить: для экрана', body, `<button class="btn" data-act="dlg-cancel" data-fid="dlg-cancel2">Отмена</button><button class="btn primary" data-act="ex-save" data-fid="ex-save" data-primary${r.ok ? '' : ' aria-disabled="true"'}>${ic('download')}Сохранить</button>`, true);
   }
 
   function act(a, d) {

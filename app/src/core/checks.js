@@ -66,6 +66,7 @@ export function runChecks(project, profile, ctx) {
     const where = { at, cell: cell.id };
     const loc = at === 'cover' ? 'обложка' : `${place(at)}, ячейка ${cellNo(layout, cell.id)}`;
     if (cell.state === 'empty') return add('W01', 'warn', `Пустая ячейка: ${loc}`, where);
+    if (cell.state === 'missing' && ctx.waiting?.(cell.photo)) return add('I04', 'tip', `Фото ещё загружается: ${loc}`, where);
     if (cell.state === 'missing') return add('P04', 'error', `Фото не найдено: ${loc}`, where);
     const quality = qualityLevel(cell.dpi, ctx.dpi);   // границы из «Настроек» (§48.3); без них — 200 / 150 / 100
     if (quality === 'blurry') add('W02', 'warn', `Фото заметно размыто (${dpiText(cell.dpi)} dpi): ${loc}`, where);
