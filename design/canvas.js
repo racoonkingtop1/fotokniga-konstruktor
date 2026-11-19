@@ -129,6 +129,8 @@ function txt2(style,text,font,size,color){return `<div class="txt" style="${styl
 
 /* ---------- блоки приложения ---------- */
 const HOME_TXT={folder:'Сохранено в папку «Зарайск» · 14:20',browser:'Сохранено в браузере · 14:20',cloud:'Сохранено в Яндекс.Диск «Зарайск» · 14:20',download:'Сохранено в браузере · 14:20'};
+const VER='1.1';
+const vplate=()=>`<button class="btn ghost vplate" data-fid="version" aria-label="Версия ${VER}. Что нового"${tip('version')}>v${VER}</button>`;
 function topbar({title='Осенний Зарайск 2026',fmt='30×20 · корешок 12 мм · 16 разворотов',save,home='folder',state,access=false,act,checks=3,narrow=false,bad=false}={}){
  /* дом проекта (ЛОГИКА §51.1): folder | browser | cloud | download (Firefox/Safari); состояние: ok | busy | dirty | access | cloud | err */
  let text=save??HOME_TXT[home];
@@ -143,7 +145,7 @@ function topbar({title='Осенний Зарайск 2026',fmt='30×20 · ко�
  ${btn('undo','undo')}${btn('redo','redo')}
  ${chk}
  <button class="btn" data-tour="flip" aria-label="${TP.flip[0]}"${tip('flip')}>${ic('flip')}</button>
- ${btn('link','copy-link')}${btn('keys','keys','','','keys')}${btn('settings','settings','','','settings')}<button class="btn icon ghost" data-tour="help" aria-label="${TP.tour[0]}"${tip('tour')}>${ic('q')}</button>
+ ${btn('link','copy-link')}${btn('keys','keys','','','keys')}${btn('settings','settings','','','settings')}<button class="btn icon ghost" data-tour="help" aria-label="${TP.tour[0]}"${tip('tour')}>${ic('q')}</button>${vplate()}
  <button class="btn" data-tour="save"${tip(quick)}>${ic('save')}Сохранить</button><span class="split"><button class="btn primary" data-tour="print"${tip('save-as')}>${ic('download')}Сохранить…</button><button class="btn primary" aria-label="${TP['save-as-more'][0]}"${tip('save-as-more')}>${ic('chev')}</button></span></header>`;
 }
 function photoItems({n=12,used=[0,1,2,4,5,7,8],bad=[],miss=[],long=false,ser=[]}){
@@ -443,7 +445,7 @@ function hubTop({compact=false,menu=null,narrow=false}={}){
  const ob=(compact?`<button class="btn icon" aria-label="${TP['hub-open'][0]}"${tip('hub-open','bottom')}>${ic('folder')}</button>`:`<button class="btn"${tip('hub-open','bottom')}>${ic('folder')}Открыть проект${ic('chev')}</button>`);
  const open=`<span style="position:relative;display:inline-flex">${ob}${menu?openMenu(menu==='ff'):''}</span>`;
  const nw=compact?`<button class="btn icon primary" aria-label="${TP['hub-new'][0]}"${tip('hub-new','bottom')}>${ic('plus')}</button>`:`<button class="btn primary"${tip('hub-new','bottom')}>${ic('plus')}Новая фотокнига</button>`;
- return `<header class="topbar"><div class="title"><b>${narrow?'Фотокниги':'Конструктор фотокниг'}</b></div><span class="sp"></span>${nw}${open}${btn('settings','hub-settings','','bottom')}</header>`;
+ return `<header class="topbar"><div class="title"><b>${narrow?'Фотокниги':'Конструктор фотокниг'}</b></div><span class="sp"></span>${nw}${open}${btn('settings','hub-settings','','bottom')}${vplate()}</header>`;
 }
 const noFound=()=>`<div class="empty-state">${ic('search')}<b>Ничего не найдено</b><span>Попробуйте другое слово или очистите поиск</span><button class="btn">Очистить поиск</button></div>`;
 const homeScreen=(w,h,{theme='dark',narrow=false,compact=narrow,books=BOOKS,ask=-1,hover=-1,idb=true,banner='',menu=null,q='',sort='edit',sample=true,none=false}={})=>`<div class="app first${narrow?' narrow':''}" data-theme="${theme}" style="width:${w}px;height:${h}px">${hubTop({compact,menu,narrow})}${idb?'':homeNoDb()}${banner}<section class="home" aria-label="Все проекты"><div class="wrap"><div class="home-head"><h1>Все проекты</h1></div>${books.length||none?`<div class="hub-tools"><div class="field-s">${ic('search')}<input class="inp" value="${q}" placeholder="Поиск по названию" aria-label="${TP['hub-search'][0]}"${tip('hub-search')}></div><div class="seg" role="group" aria-label="Сортировка"><button aria-pressed="${sort==='edit'}">По правке</button><button aria-pressed="${sort==='name'}">По названию</button></div></div>`:''}${none?noFound():books.length?'':homeEmpty()}<ul class="bookgrid">${books.map((b,k)=>bookCard(b,{ask:k===ask,hover:k===hover})).join('')}${books.length&&sample?bookCard(SAMPLE):''}</ul></div></section></div>`;
@@ -1037,6 +1039,27 @@ const askFoot=`<button class="btn">Не сейчас</button><button class="btn 
 const askDlg=()=>dlg('Хотите пройти обучение?',askBody,askFoot);
 const tourDesk=(i,o={})=>desktop({overlay:tourLayer(TD,i,o),theme:o.theme,...(o.d||{})});
 const tourPhone=(over,tab=0)=>app({w:390,h:844,narrow:true,tabAt:tab,mainH:`<section class="main" style="padding:var(--s3)"><div style="width:100%">${spread({layout:'three',items:[1,2,3]})}</div></section>`,filmH:film({count:16,cur:3,cap:2}),overlay:over});
+/* N1 (Логика §53): номер версии и окно «Что нового» */
+const REL={
+ '1.3':{d:'05.12.2026',i:['Пример: новая возможность из версии 1.3','Пример: ещё одно изменение']},
+ '1.2':{d:'28.11.2026',i:['Пример: возможность из версии 1.2']},
+ '1.1':{d:'19.11.2026',i:['Проекты можно хранить в Яндекс.Диске: «Сохранить» отправляет только новое','Нет сети или места: правки ждут в очереди и уходят, когда связь вернётся','«Все проекты»: книги из браузера, папки и Яндекс.Диска в одном списке','«Перенести проект…» между браузером, папкой и Яндекс.Диском','Раскладка «Одна на разворот» всегда в списке: из «По страницам» она сама включает режим на весь разворот','Плашка с номером версии и это окно «Что нового»']},
+ '1.0':{d:'12.11.2026',i:['Пример: первый выпуск']},
+};
+const relBlock=(v,{head=true,cur=false}={})=>`<section class="rel">${head?`<h4><b>Версия ${v}</b><span class="d">${REL[v].d}</span>${cur?'<span class="badge info txt">У вас</span>':''}</h4>`:`<span class="rel-date">${REL[v].d}</span>`}<ul>${REL[v].i.map(t=>`<li>${t}</li>`).join('')}</ul></section>`;
+const newsFoot=`<button class="btn primary" data-primary>Понятно</button>`;
+const newsOne=`<div class="rels">${relBlock('1.1',{cur:true})}</div>`;
+const newsAll=`<div class="rels">${['1.3','1.2','1.1','1.0'].map(v=>relBlock(v,{cur:v==='1.3'})).join('')}</div>`;
+const withOver=(html,over)=>html.replace(/<\/div>$/,over+'</div>');
+board('N1','Номер версии и «Что нового»','Логика §53 (`whatsnew`)','Плашка «v1.1» в шапке редактора (справа от «?») и страницы «Все проекты» (справа от «Настройки»); на телефоне только на странице «Все проекты». После обновления при первом открытии один раз появляется окно «Что нового в версии …» со всеми версиями списком, новая сверху, у текущей метка «У вас». Нажатие на плашку открывает тот же список. Окно не появляется на самом первом входе (там вопрос об обучении), при занятом экране оно ждёт.',[
+ frame('После обновления сейчас: версия одна, 1.1',1440,900,desktop({overlay:dlg('Что нового в версии 1.1',newsOne,newsFoot,{wide:true})})),
+ frame('Когда версий станет несколько: все сверху вниз, без «Все версии» (тексты 1.0, 1.2 и 1.3 для примера)',1440,900,desktop({overlay:dlg('Что нового в версии 1.3',newsAll,newsFoot,{wide:true})})),
+ frame('Из плашки: тот же список, кнопка «Закрыть»',1440,720,withOver(homeScreen(1440,720),dlg('Что нового',newsAll,'<button class="btn primary" data-primary>Закрыть</button>',{wide:true}))),
+ frame('Плашка в шапке редактора: справа от «?»',1440,300,plain(1440,300,`<div class="app" style="display:block;width:100%;height:52px;position:relative">${topbar()}</div><div style="display:flex;justify-content:flex-end;padding:var(--s4) 330px 0 0"><div class="tip static" role="presentation">${TP.version[0]}</div></div>`)),
+ frame('Страница «Все проекты»: плашка справа от «Настройки»',1440,560,homeScreen(1440,560)),
+ frame('Телефон 390, тёмная: плашка и окно нижним листом',390,760,withOver(homeScreen(390,760,{narrow:true}),drawer('Что нового в версии 1.1',`<div style="padding:0 var(--s4) var(--s3)">${newsOne}</div><div class="row" style="padding:0 var(--s4) var(--s4);gap:var(--s2)"><button class="btn primary" style="flex:1" data-primary>Понятно</button></div>`))),
+ frame('Светлая тема: «Что нового в версии 1.1»',1440,900,desktop({overlay:dlg('Что нового в версии 1.1',newsOne,newsFoot,{wide:true}),theme:'light'})),
+]);
 board('O1','Обучение при первом входе','Логика §24, §17.3 (`tour`)','Первый вход в редактор: окно «Хотите пройти обучение?». Согласие запускает тур из шести шагов: блок подсвечивается (затемнение с вырезом и кольцом), рядом окошко с шагом, подсказками (до четырёх, у разных блоков они помечены номерами), полосой прогресса и кнопками. «Пропустить» и Esc выходят в любой момент; ответ запоминается в этом браузере. Повторно тур запускает кнопка «?» в шапке (на телефоне — «Показать обучение» в «Книга»). Тур ничего не меняет в книге.',[
  frame('Первый вход: вопрос «Хотите пройти обучение?»',1440,900,desktop({overlay:askDlg()})),
  ...TD.map((s,i)=>frame(`Шаг ${i+1} из ${TD.length}: ${s.t}`,1440,900,tourDesk(i))),

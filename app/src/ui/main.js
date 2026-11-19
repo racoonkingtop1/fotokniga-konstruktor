@@ -68,6 +68,7 @@ import { planPackage, packageFolderName, parseBookHash, mbText, MSG as PKG_MSG, 
 import { canWriteDir, writePackage, openPackageDir, openPackageHttp, loadPackage } from './share.js';
 import { createReorder } from './reorder.js';
 import { createTour } from './tour.js';
+import { createWhatsNew, newsHtml, versionPlate } from './whatsnew.js';
 import * as pane from './panesize.js';
 import { shouldAsk, writeTour } from '../core/tour.js';
 import { newBookDefaults, checkNewBook, buildNewBook, layerFor } from '../core/newbook.js';
@@ -151,6 +152,8 @@ async function boot() {
     onEnd: (how) => { if (how !== 'done') say('info', isNarrow() ? 'Обучение закрыто. Его можно запустить в «Книга» → «Показать обучение»' : 'Обучение закрыто. Вернуться к нему можно кнопкой «?» в шапке'); else render(); },
   });
   const tourBusy = () => !!ui.dialog || !!ui.viewer?.open || print.busy() || ui.first || !!ui.preview;
+  const newsBusy = () => !!ui.dialog || !!ui.viewer?.open || print.busy() || !!ui.preview || tour.active();
+  const whatsNew = createWhatsNew({ ui, storage: tourStorage, render: () => render(), busy: newsBusy });
   const fonts = createFonts(() => { ui.fontsV += 1; render(); });
 
   const metaOf = (id) => ui.photos.find((p) => p.id === id);
@@ -483,7 +486,7 @@ async function boot() {
     ${isNarrow() ? '' : saveStateHtml()}
     <span class="sp"></span>
     ${btn('undo', 'undo', { id: 'undo', off: !store.canUndo() })}${btn('redo', 'redo', { id: 'redo', off: !store.canRedo() })}${chk}
-    ${isNarrow() ? '' : `${btn('flip', 'flip', { id: 'flip', tour: 'flip' })}${btn('link', 'copy-link', { id: 'copy-link' })}${btn('keys', 'keys', { id: 'keys-open', tour: 'keys' })}${btn('settings', 'settings', { id: 'settings-open', off: settingsBusy(), tour: 'settings' })}<button class="btn icon ghost" data-act="tour-start" data-fid="tour-start" data-tour="help" aria-label="${esc(TP.tour[0])}"${tourBusy() || tour.active() ? ' aria-disabled="true"' : ''}${tip('tour')}>${ic('q')}</button>`}
+    ${isNarrow() ? '' : `${btn('flip', 'flip', { id: 'flip', tour: 'flip' })}${btn('link', 'copy-link', { id: 'copy-link' })}${btn('keys', 'keys', { id: 'keys-open', tour: 'keys' })}${btn('settings', 'settings', { id: 'settings-open', off: settingsBusy(), tour: 'settings' })}<button class="btn icon ghost" data-act="tour-start" data-fid="tour-start" data-tour="help" aria-label="${esc(TP.tour[0])}"${tourBusy() || tour.active() ? ' aria-disabled="true"' : ''}${tip('tour')}>${ic('q')}</button>${versionPlate(newsBusy())}`}
     ${isNarrow() ? `${btn('save', quickTip(), { id: 'save-file', tour: 'save' })}${btn('download', 'save-as', { id: 'save-open', cls: 'primary', tour: 'print' })}` : `<button class="btn" data-act="save-file" data-fid="save-file" data-tour="save"${tip(quickTip())}>${ic('save')}Сохранить</button>${saveUi.splitHtml()}`}</header>`;
   }
 
@@ -924,6 +927,7 @@ async function boot() {
         <div class="db"><span style="font-size:var(--fs-sm)">Покажем за минуту, где что лежит. Книга при этом не меняется</span><div class="tour-ask-steps"><span>Фото</span><span>Разворот</span><span>Инструменты</span><span>Лента</span><span>Проверка и печать</span></div><span class="hint">Позже обучение можно запустить ${isNarrow() ? 'в «Книга» → «Показать обучение»' : 'кнопкой «?» в шапке'}</span></div>
         <div class="df"><button class="btn" data-act="tour-no" data-fid="dlg-cancel2">Не сейчас</button><button class="btn primary" data-act="tour-yes" data-fid="dlg-ok" data-primary>Пройти обучение</button></div></div></div>`;
     }
+    if (d.kind === 'news') return newsHtml(d, isNarrow());
     if (d.kind === 'confirm') return confirmHtml(d);
     if (d.kind === 'keys') return dlgShell('Клавиши', keysBodyHtml(), '<button class="btn primary" data-act="dlg-cancel" data-fid="dlg-ok" data-primary>Закрыть</button>', true);
     if (d.kind === 'format') return formatHtml(d);
@@ -1189,6 +1193,7 @@ async function boot() {
   function render() {
     // Первый вход (§24.1): вопрос один раз, когда нет другого окна, экран «Первый запуск» уже позади и нет записи в хранилище.
     if (ui.booted && shouldAsk({ storage: tourStorage, first: ui.first, busy: tourBusy(), tourOn: tour.active(), asked: ui.tourAsked })) { ui.tourAsked = true; ui.dialog = { kind: 'tour-ask' }; }
+    if (ui.booted) whatsNew.check();   // «Что нового» после обновления (§53.4): один раз, когда экран свободен
     const hideAt = `${store.get().cur}|${store.get().sel}`;
     if (ui.colorHideAt !== hideAt) { ui.colorHideAt = hideAt; ui.colorHide = null; }   // «Скрыть» действует, пока выбрано то же фото на том же развороте
     homeUi.sync();
@@ -1513,6 +1518,7 @@ async function boot() {
 
   const closeDialog = () => {
     if (ui.dialog?.kind === 'tour-ask') return tourNo();   // Esc и ✕ = «Не сейчас» (§24.2)
+    if (ui.dialog?.kind === 'news') return whatsNew.close();   // везде одинаково: запись «видели» (§53.1)
     if (print.busy() || exp.busy() || ui.dialog?.phase === 'run') return;
     if (ui.dialog?.kind === 'settings' && ui.dialog.back) { ui.dialog = ui.dialog.back; return render(); }   // настройки открыты из другого окна: возвращаемся в него (§51.14.4)
     if (ui.dialog?.kind === 'settings') ui.focusFid = isNarrow() ? 'settings-m' : 'settings-open';
@@ -2088,6 +2094,8 @@ async function boot() {
       case 'tour-yes': return tourYes();
       case 'tour-no': return tourNo();
       case 'tour-start': return tourAgain();
+      case 'news-open': return whatsNew.open();
+      case 'news-close': return whatsNew.close();
       case 'keys-open': return openKeys();
       case 'settings-open': if (settingsBusy()) return; return settings.open();
       case 'settings-storage': if (settingsBusy()) return; return settings.open({ tab: 'storage' });

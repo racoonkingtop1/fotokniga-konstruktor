@@ -2,6 +2,7 @@
 // «Указать место заново», выход из проекта. Решения — core/projects.js; здесь браузер (IndexedDB, File System Access) и разметка.
 
 import { esc, ic, tip, btn, plural, seg } from './html.js';
+import { versionPlate } from './whatsnew.js';
 import { whenText, openText } from '../core/savefile.js';
 import { MANIFEST } from '../core/package.js';
 import { yhomeKey } from '../core/storages.js';
@@ -292,7 +293,7 @@ export function createProjects({ ui, idb, persist, homeUi, outbox = null, render
     const nw = compact
       ? `<button class="btn icon primary" data-act="new-book" data-fid="hub-new" aria-label="Новая фотокнига"${tip('hub-new', 'bottom')}>${ic('plus')}</button>`
       : `<button class="btn primary" data-act="new-book" data-fid="hub-new"${tip('hub-new', 'bottom')}>${ic('plus')}Новая фотокнига</button>`;
-    return `<header class="topbar"><div class="title"><b>${compact ? 'Фотокниги' : 'Конструктор фотокниг'}</b></div><span class="sp"></span>${nw}<span class="hub-open" style="position:relative;display:inline-flex">${ob}${h.menu ? menuHtml() : ''}</span>${btn('settings', 'hub-settings', { id: 'settings-open', pos: 'bottom' })}</header>`;
+    return `<header class="topbar"><div class="title"><b>${compact ? 'Фотокниги' : 'Конструктор фотокниг'}</b></div><span class="sp"></span>${nw}<span class="hub-open" style="position:relative;display:inline-flex">${ob}${h.menu ? menuHtml() : ''}</span>${btn('settings', 'hub-settings', { id: 'settings-open', pos: 'bottom' })}${versionPlate()}</header>`;
   }
 
   function pageHtml() {

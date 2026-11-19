@@ -670,3 +670,14 @@ svg.ic{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-wid
 .topbar .fmt{flex-shrink:8}
 .topbar .savestate{flex-shrink:1}
 .topbar .savestate:has(.btn){overflow:visible}
+
+/* Плашка версии и окно «Что нового» (Логика §53) */
+.vplate{color:var(--text-muted);font-weight:600;font-variant-numeric:tabular-nums}
+.rels{display:flex;flex-direction:column;gap:var(--s4)}
+.rel h4{display:flex;align-items:center;gap:var(--s2);margin:0 0 var(--s2);font-size:var(--fs-md);font-weight:700}
+.rel h4 .d{color:var(--text-muted);font-weight:400}
+.rel ul{margin:0;padding-left:var(--s4);display:flex;flex-direction:column;gap:var(--s2);font-size:var(--fs-md);line-height:1.45}
+.rel+.rel{border-top:1px solid var(--line);padding-top:var(--s4)}
+.rel-date{display:block;margin:0 0 var(--s3);color:var(--text-muted);font-size:var(--fs-sm)}
+.scrim.sheet{place-items:end stretch;padding:0}
+.scrim.sheet .dialog{width:100%;max-height:85%;border-radius:var(--r4) var(--r4) 0 0}
