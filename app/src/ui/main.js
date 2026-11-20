@@ -68,6 +68,7 @@ import { createSnaps } from './snaps.js';
 import { planPackage, packageFolderName, parseBookHash, mbText, MSG as PKG_MSG, MANIFEST, readManifest } from '../core/package.js';
 import { canWriteDir, writePackage, openPackageDir, openPackageHttp, openPackageYd, loadPackage } from './share.js';
 import { createYandexPublic } from '../core/yandex.js';
+import { openHelp, HELP_MSG } from '../core/help.js';
 import { parseYdLink, parseYdHash, ydAppLink, YD_MSG, sizeText } from '../core/ydpublic.js';
 import { createReorder } from './reorder.js';
 import { createTour } from './tour.js';
@@ -1524,6 +1525,13 @@ async function boot() {
     d.cl.url = r.url;
     return clCopy(d);
   }
+  // Инструкция (§57): страница на месте → новая вкладка; нет или заблокирована → сообщение под шапкой.
+  async function helpOpen() {
+    const r = await openHelp({ base: location.href });
+    if (r === 'ok') return;
+    if (ui.dialog?.kind === 'settings') { ui.dialog = null; ui.focusFid = null; render(); }
+    say('warn', HELP_MSG[r]);
+  }
   async function clCopyApp(d) {
     try { await navigator.clipboard.writeText(ydAppLink(location.href, d.cl.url)); d.cl.appMsg = 'Ссылка скопирована'; } catch { d.cl.appMsg = 'Не удалось записать в буфер. Скопируйте адрес папки из поля: его можно вставить в «Открыть по ссылке Яндекс.Диска»'; }
     render();
@@ -2271,6 +2279,7 @@ async function boot() {
       case 'tour-yes': return tourYes();
       case 'tour-no': return tourNo();
       case 'tour-start': if (ui.dialog?.kind === 'settings') { if (tour.active() || print.busy() || ui.viewer?.open || ui.first || ui.preview) return; ui.dialog = null; ui.focusFid = null; } return tourAgain();
+      case 'help-open': return void helpOpen();
       case 'news-open': if (ui.dialog?.kind === 'settings') { ui.dialog = null; } return whatsNew.open();
       case 'news-close': return whatsNew.close();
       case 'settings-open': if (settingsBusy()) return; return settings.open();

@@ -1,10 +1,14 @@
-// Карта + темы → одна страница сборка/инструкция.html (читается в браузере, печатается в PDF).
+// Карта + темы → app/help/index.html: страница инструкции внутри приложения (ЛОГИКА §57). Читается без сети, печатается в PDF.
 // Запуск: node инструкция/инструменты/собрать.mjs
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, load } from './читать.mjs';
+import { fileURLToPath } from 'node:url';
+import { ROOT, PROJECT, load } from './читать.mjs';
 
+export function build() {
 const { map, dict, topics, errors } = load();
+const relSrc = fs.readFileSync(path.join(PROJECT, 'app', 'src', 'core', 'releases.js'), 'utf8');
+const VERSION = relSrc.match(/v:\s*'([^']+)'/)[1];
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -88,6 +92,8 @@ const css = `:root{--bg:#fff;--fg:#1a1c20;--mut:#5b6068;--line:#d9dce1;--acc:#3E
 @media (prefers-color-scheme:dark){:root{--bg:#16181c;--fg:#e6e8ec;--mut:#9aa0aa;--line:#2c3036;--acc:#9EB1FF;--code:#22252a}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,'Segoe UI',sans-serif}
 main{max-width:46rem;margin:0 auto;padding:1rem}
+@media (max-width:999px){nav ol ol{display:none}nav{padding:0 1rem}}
+@media (min-width:1000px){body{display:grid;grid-template-columns:19rem 1fr}nav{position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;padding:1rem;border-right:1px solid var(--line)}body>main{margin:0;max-width:50rem;padding:1rem 2rem}}
 h1{font-size:1.8rem;margin:1.5rem 0 .5rem}h2{font-size:1.4rem;margin:3rem 0 1rem;padding-top:1rem;border-top:2px solid var(--line)}
 .tt{font-size:1.15rem;margin:2rem 0 .5rem}h3{font-size:1.05rem;margin:1.2rem 0 .3rem}
 a{color:var(--acc)}code{background:var(--code);padding:0 .3em;border-radius:4px}
@@ -100,13 +106,22 @@ ol,ul{padding-left:1.4rem}li{margin:.2rem 0}nav ol{list-style:none;padding-left:
 dt{font-weight:600;margin-top:.6rem}dd{margin:0;color:var(--mut)}small{color:var(--mut)}
 @media print{body{font-size:11pt}h2{break-before:page}article{break-inside:avoid-page}a{color:inherit;text-decoration:none}}`;
 
-const html = `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Инструкция: конструктор фотокниг</title><style>${css}</style></head><body><main>
-<h1>Инструкция: конструктор фотокниг</h1><small>Собрано из тем автоматически. Номера ставит сборка.</small>
-<nav aria-label="Содержание"><ol>${toc}<li><a href="#slovar">Приложение. Словарь</a></li></ol></nav>
+const html = `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Инструкция · версия ${VERSION}</title><style>${css}</style></head><body>
+<nav aria-label="Содержание"><ol>${toc}<li><a href="#slovar">Приложение. Словарь</a></li></ol></nav><main>
+<h1>Инструкция: конструктор фотокниг</h1><small>Версия приложения ${VERSION}. Страница собрана из тем автоматически.</small>
 ${body}
 <section class="ch"><h2 id="slovar">Приложение. Словарь</h2><dl>${gl}</dl></section>
 </main></body></html>`;
 
-fs.mkdirSync(path.join(ROOT, 'сборка'), { recursive: true });
-fs.writeFileSync(path.join(ROOT, 'сборка', 'инструкция.html'), html, 'utf8');
-console.log(`Собрано: ${num.size} тем, ${map.chapters.length} глав → инструкция/сборка/инструкция.html`);
+return { html, topics: num.size, chapters: map.chapters.length, version: VERSION };
+}
+
+const OUT = path.join(PROJECT, 'app', 'help', 'index.html');
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
+  try {
+    const r = build();
+    fs.mkdirSync(path.dirname(OUT), { recursive: true });
+    fs.writeFileSync(OUT, r.html, 'utf8');
+    console.log(`Собрано: ${r.topics} тем, ${r.chapters} глав → app/help/index.html (версия ${r.version})`);
+  } catch (e) { console.error(e.message); process.exit(1); }
+}

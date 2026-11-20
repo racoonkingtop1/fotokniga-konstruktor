@@ -164,6 +164,14 @@
    "clip": ".dialog"
   },
   {
+   "click": "[data-act=settings-tab]",
+   "text": "О приложении"
+  },
+  {
+   "shot": "nastrojki-o-prilozhenii",
+   "clip": ".dialog"
+  },
+  {
    "click": "[data-act=dlg-cancel]"
   },
   {

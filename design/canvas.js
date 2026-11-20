@@ -132,7 +132,7 @@ function txt2(style,text,font,size,color){return `<div class="txt" style="${styl
 
 /* ---------- блоки приложения ---------- */
 const HOME_TXT={folder:'Сохранено в папку «Зарайск» · 14:20',browser:'Есть в браузере, в файл не сохранено',cloud:'Сохранено в Яндекс.Диск «Зарайск» · 14:20',download:'Сохранено в браузере · 14:20'};
-const VER='1.3';
+const VER='1.4';
 function topbar({title='Осенний Зарайск 2026',fmt='30×20 · корешок 12 мм',save,home='folder',state,access=false,act,checks=3,narrow=false,bad=false}={}){
  /* дом проекта (ЛОГИКА §51.1): folder | browser | cloud | download (Firefox/Safari); состояние: ok | busy | dirty | access | cloud | err */
  let text=save??HOME_TXT[home];
@@ -1043,7 +1043,8 @@ const tourDesk=(i,o={})=>desktop({overlay:tourLayer(TD,i,o),theme:o.theme,...(o.
 const tourPhone=(over,tab=0)=>app({w:390,h:844,narrow:true,tabAt:tab,mainH:`<section class="main" style="padding:var(--s3)"><div style="width:100%">${spread({layout:'three',items:[1,2,3]})}</div></section>`,filmH:film({count:16,cur:3,cap:2}),overlay:over});
 /* W1 (Логика §53): номер версии и окно «Что нового» */
 const REL={
- '1.4':{d:'05.12.2026',i:['Пример: новая возможность из версии 1.4','Пример: ещё одно изменение']},
+ '1.5':{d:'05.12.2026',i:['Пример: новая возможность из версии 1.5','Пример: ещё одно изменение']},
+ '1.4':{d:'20.11.2026',i:['Появилась инструкция: «Настройки» → «О приложении» → «Инструкция»','Инструкция открывается в новой вкладке и работает без сети']},
  '1.3':{d:'20.11.2026',i:['Книгу, которой поделились ссылкой на папку Яндекс.Диска, можно открыть по ссылке, без входа в Яндекс','В «Поделиться» у открытого доступа появилась «Ссылка для конструктора»: она открывает книгу прямо в приложении']},
  '1.2':{d:'20.11.2026',i:['Автосохранение: в «Настройки» выбирается, как часто сохранять; кружок у названия показывает несохранённое','«Поделиться»: ссылка на проект в Яндекс.Диске — открыть доступ, скопировать, закрыть','В шапке две кнопки: «Сохранить» и «Печать и экспорт»; снимок и копия проекта — в меню «Сохранить»','Название книги меняется карандашом рядом с ним; «О приложении» — в «Настройки»']},
  '1.1':{d:'19.11.2026',i:['Проекты можно хранить в Яндекс.Диске: «Сохранить» отправляет только новое','Нет сети или места: правки ждут в очереди и уходят, когда связь вернётся','«Все проекты»: книги из браузера, папки и Яндекс.Диска в одном списке','«Перенести проект…» между браузером, папкой и Яндекс.Диском','Раскладка «Одна на разворот» всегда в списке: из «По страницам» она сама включает режим на весь разворот','Плашка с номером версии и это окно «Что нового»']},
@@ -1051,17 +1052,17 @@ const REL={
 };
 const relBlock=(v,{head=true,cur=false}={})=>`<section class="rel">${head?`<h4><b>Версия ${v}</b><span class="d">${REL[v].d}</span>${cur?'<span class="badge info txt">У вас</span>':''}</h4>`:`<span class="rel-date">${REL[v].d}</span>`}<ul>${REL[v].i.map(t=>`<li>${t}</li>`).join('')}</ul></section>`;
 const newsFoot=`<button class="btn primary" data-primary>Понятно</button>`;
-const newsOne=`<div class="rels">${['1.3','1.2'].map(v=>relBlock(v,{cur:v==='1.3'})).join('')}</div>`;
-const newsAll=`<div class="rels">${['1.4','1.3','1.2','1.1'].map(v=>relBlock(v,{cur:v==='1.3'})).join('')}</div>`;
+const newsOne=`<div class="rels">${['1.4','1.3'].map(v=>relBlock(v,{cur:v==='1.4'})).join('')}</div>`;
+const newsAll=`<div class="rels">${['1.5','1.4','1.3','1.2'].map(v=>relBlock(v,{cur:v==='1.4'})).join('')}</div>`;
 const withOver=(html,over)=>html.replace(/<\/div>$/,over+'</div>');
-board('W1','Номер версии и «Что нового»','Логика §53 (`whatsnew`)','Номер версии: в редакторе — «Настройки» → «О приложении» (строка «Версия 1.3» с кнопкой «Что нового»; из шапки редактора плашка убрана 20.11.2026, §54.8); на странице «Все проекты» плашка «v1.3» справа от «Настройки» остаётся; на телефоне только на странице «Все проекты». После обновления при первом открытии один раз появляется окно «Что нового в версии …» со всеми версиями списком, новая сверху, у текущей метка «У вас». Нажатие на плашку открывает тот же список. Окно не появляется на самом первом входе (там вопрос об обучении), при занятом экране оно ждёт.',[
- frame('После обновления сейчас: две версии, 1.3 и 1.2',1440,900,desktop({overlay:dlg('Что нового в версии 1.3',newsOne,newsFoot,{wide:true})})),
- frame('Когда версий станет несколько: все сверху вниз, без «Все версии» (текст 1.4 для примера)',1440,900,desktop({overlay:dlg('Что нового в версии 1.4',newsAll,newsFoot,{wide:true})})),
+board('W1','Номер версии и «Что нового»','Логика §53 (`whatsnew`)','Номер версии: в редакторе — «Настройки» → «О приложении» (строка «Версия 1.4» с кнопкой «Что нового»; из шапки редактора плашка убрана 20.11.2026, §54.8); на странице «Все проекты» плашка «v1.4» справа от «Настройки» остаётся; на телефоне только на странице «Все проекты». После обновления при первом открытии один раз появляется окно «Что нового в версии …» со всеми версиями списком, новая сверху, у текущей метка «У вас». Нажатие на плашку открывает тот же список. Окно не появляется на самом первом входе (там вопрос об обучении), при занятом экране оно ждёт.',[
+ frame('После обновления сейчас: две версии, 1.4 и 1.3',1440,900,desktop({overlay:dlg('Что нового в версии 1.4',newsOne,newsFoot,{wide:true})})),
+ frame('Когда версий станет несколько: все сверху вниз, без «Все версии» (текст 1.5 для примера)',1440,900,desktop({overlay:dlg('Что нового в версии 1.5',newsAll,newsFoot,{wide:true})})),
  frame('Из плашки: тот же список, кнопка «Закрыть»',1440,720,withOver(homeScreen(1440,720),dlg('Что нового',newsAll,'<button class="btn primary" data-primary>Закрыть</button>',{wide:true}))),
  frame('Плашка в шапке редактора: справа от «?»',1440,300,plain(1440,300,`<div class="app" style="display:block;width:100%;height:52px;position:relative">${topbar()}</div><div style="display:flex;justify-content:flex-end;padding:var(--s4) 330px 0 0"><div class="tip static" role="presentation">${TP.version[0]}</div></div>`)),
  frame('Страница «Все проекты»: плашка справа от «Настройки»',1440,560,homeScreen(1440,560)),
- frame('Телефон 390, тёмная: плашка и окно нижним листом',390,760,withOver(homeScreen(390,760,{narrow:true}),drawer('Что нового в версии 1.3',`<div style="padding:0 var(--s4) var(--s3)">${newsOne}</div><div class="row" style="padding:0 var(--s4) var(--s4);gap:var(--s2)"><button class="btn primary" style="flex:1" data-primary>Понятно</button></div>`))),
- frame('Светлая тема: «Что нового в версии 1.3»',1440,900,desktop({overlay:dlg('Что нового в версии 1.3',newsOne,newsFoot,{wide:true}),theme:'light'})),
+ frame('Телефон 390, тёмная: плашка и окно нижним листом',390,760,withOver(homeScreen(390,760,{narrow:true}),drawer('Что нового в версии 1.4',`<div style="padding:0 var(--s4) var(--s3)">${newsOne}</div><div class="row" style="padding:0 var(--s4) var(--s4);gap:var(--s2)"><button class="btn primary" style="flex:1" data-primary>Понятно</button></div>`))),
+ frame('Светлая тема: «Что нового в версии 1.4»',1440,900,desktop({overlay:dlg('Что нового в версии 1.4',newsOne,newsFoot,{wide:true}),theme:'light'})),
 ]);
 board('O1','Обучение при первом входе','Логика §24, §17.3 (`tour`)','Первый вход в редактор: окно «Хотите пройти обучение?». Согласие запускает тур из шести шагов: блок подсвечивается (затемнение с вырезом и кольцом), рядом окошко с шагом, подсказками (до четырёх, у разных блоков они помечены номерами), полосой прогресса и кнопками. «Пропустить» и Esc выходят в любой момент; ответ запоминается в этом браузере. Повторно тур запускает кнопка «?» в шапке (на телефоне — «Показать обучение» в «Книга»). Тур ничего не меняет в книге.',[
  frame('Первый вход: вопрос «Хотите пройти обучение?»',1440,900,desktop({overlay:askDlg()})),
@@ -1356,6 +1357,7 @@ const SET_PR=[['Золотой час',8,'Экспозиция +0,28, Контр
 const setSeg=(a)=>`<div class="seg" role="group" aria-label="Раздел настроек"><button aria-pressed="${a===0}">Пресеты цвета</button><button aria-pressed="${a===1}">Проверка книги</button><button aria-pressed="${a===2}">Хранилища</button><button aria-pressed="${a===3}">О приложении</button></div>`;
 const setAbout=({mac=false,phone=false,busy=false}={})=>`${setSeg(3)}
  ${phone?'':`<div class="field"><span class="lbl" style="font-size:var(--fs-sm);color:var(--text)">Горячие клавиши</span></div><div class="keys" style="max-height:340px;overflow:auto;padding-right:var(--s2)">${keysBody(mac)}</div>`}
+ <div class="storrow">${ic('book')}<div class="tx"><b>Инструкция</b><small>Все возможности с картинками. Откроется в новой вкладке</small></div><button class="btn"${tip('help')}>Открыть</button></div>
  <div class="storrow">${ic('q')}<div class="tx"><b>Обучение</b><small>Короткий показ: где что лежит. Книга при этом не меняется</small></div><button class="btn"${busy?' aria-disabled="true"':''}${tip('tour')}>Показать заново</button></div>
  <div class="storrow">${ic('info')}<div class="tx"><b>Версия ${VER}</b><small>Что изменилось в каждой версии</small></div><button class="btn"${tip('version')}>Что нового</button></div>`;
 const setBn=(kind,t,act)=>`<div class="banner ${kind}" role="status">${ic(kind==='ok'?'check':kind==='bad'?'warn':'info')}<span class="t">${t}</span>${act?`<button class="btn">${act}</button>`:''}</div>`;
@@ -1725,7 +1727,7 @@ board('V5','Фото и папка проекта; Яндекс.Диск как 
  frame('Телефон 390: итог перед добавлением',390,844,addDlg(addSummary([['Новых','24'],['Уже в проекте','3'],['Скопируется','0,9 ГБ']]),`<button class="btn">Отмена</button><button class="btn primary">Добавить 24</button>`,'Добавить фото',{w:390,h:844})),
  frame('Светлая тема',1440,720,addDlg(addSummary([['Новых','24'],['Уже в проекте','3 · пропускаем'],['Скопируется','0,9 ГБ']]),`<button class="btn">Отмена</button><button class="btn primary">Добавить 24</button>`).replace('data-theme="dark"','data-theme="light"')),
 ]);
-const GROUPS=[['Сохранение и проекты',['V1','V2','V3','V4','V5','V6','V7','V8']],['Рабочий экран',['A1','A2','A3','A4','A5','A7','A6','O1','U1']],['Обложка',['B1','B2','J2']],['Книга и файлы',['C1','C2','N1','S1','P1','P2','P3','P4','C3','C4','C5','C6','K1']],['Панели и холст',['H1','H2','J1','L1','M1','K2','T1','T2','T3','Q1','Q2','Q3']],['Фото и экспорт',['R1','R2','R3']],['Листалка и форматы',['I2','I1']],['Система',['D2','D1','E1','F1','G1','W1']]];
+const GROUPS=[['Сохранение и проекты',['V1','V2','V3','V4','V5','V6','V7','V8']],['Рабочий экран',['A1','A2','A3','A4','A5','A7','A6','O1','U1']],['Обложка',['B1','B2','J2']],['Книга и файлы',['C1','C2','N1','S1','P1','P2','P3','P4','C3','C4','C5','C6','K1']],['Панели и холст',['H1','H2','J1','L1','M1','K2','T1','T2','T3','Q1','Q2','Q3']],['Фото и экспорт',['R1','R2','R3']],['Листалка и форматы',['I2','I1']],['Система',['D2','D1','E1','F1','G1','W1','X1']]];
 /* ---------- §55: автосохранение, кружок, доступ к проекту в облаке ---------- */
 const autoBlock=({on=true,min='2',err='',dis=''}={})=>`<div class="field"><span class="lbl" style="font-size:var(--fs-sm);color:var(--text)"${tip('set-autosave')}>Автосохранение</span></div>
  <label class="check"${dis?' aria-disabled="true"':''}><input type="checkbox"${on&&!dis?' checked':''}${dis?' disabled':''}>Сохранять проект автоматически</label>
@@ -1823,6 +1825,23 @@ board('V8','Открыть книгу по ссылке на папку в Ян�
  frame('Телефон 390: ошибка',390,844,ydDlg(ydErr('Нет связи с Яндекс.Диском. Ничего не открыто',true),ydFoot(),{w:390,h:844})),
  frame('Светлая тема: согласие',1440,720,ydDlg(ydAsk(),ydFoot('Скачать и открыть'),{theme:'light'})),
  frame('«Поделиться»: строка «Ссылка для конструктора» при открытом доступе',1440,860,shDlg('open')),
+]);
+/* ---------- §57: инструкция внутри приложения ---------- */
+const HELP_TOC=[['0','Начало',['Что это за программа','Из чего состоит рабочий экран','Первый запуск и обучение']],['1','Книга',['Создать новую книгу','Форматы и число разворотов']],['3','Разворот',['Выбрать раскладку разворота','Поля и зазоры между фото','Подвинуть кадр и повернуть фото']],['8','Печать',['Сохранить книгу для печати']]];
+const helpPage=({w=1440,h=900,theme='dark',phone=false}={})=>{
+ const toc=`<nav aria-label="Содержание" style="${phone?'padding:var(--s3);border-bottom:1px solid var(--line)':'width:280px;flex:none;padding:var(--s4);border-right:1px solid var(--line);overflow:hidden'}">${HELP_TOC.map(([n,t,items])=>`<div style="font-weight:600;margin:var(--s3) 0 var(--s1)">${n}. ${t}</div>${phone&&n!=='0'?'':items.map((x,i)=>`<div style="padding:2px 0 2px var(--s3);font-size:var(--fs-sm);${n==='3'&&i===0?'color:var(--accent);font-weight:600':'color:var(--text-muted)'}">${n}.${i+1} ${x}</div>`).join('')}`).join('')}</nav>`;
+ const shot=`<div style="position:relative;border:1px solid var(--line);border-radius:var(--r1);background:var(--surface);height:${phone?150:260}px;margin:var(--s3) 0;display:grid;place-items:center;color:var(--text-muted);font-size:var(--fs-sm)">Снимок экрана: вкладка «Макеты»<span style="position:absolute;left:30%;top:32%;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--text-on-accent);display:grid;place-items:center;font-weight:700">1</span></div>`;
+ const art=`<article style="flex:1;padding:${phone?'var(--s3)':'var(--s5) var(--s6)'};max-width:46rem;overflow:hidden"><h1 style="font-size:${phone?'1.3rem':'1.6rem'};margin:0 0 var(--s2)">3.1 Выбрать раскладку разворота</h1><p style="color:var(--text-muted);margin:0">Раскладка — расположение ячеек на развороте.</p><h3 style="margin:var(--s4) 0 var(--s2)">Шаги</h3><ol style="padding-left:1.3rem;line-height:1.6"><li>Откройте вкладку «Макеты».</li><li>Нажмите раскладку, которая подходит.</li><li>Перетащите фото из колонки «Фото» в ячейку.</li></ol>${shot}<div style="color:var(--text-muted);font-size:var(--fs-sm)">Рисунок 1. Вкладка «Макеты»: раскладки</div></article>`;
+ return `<div data-theme="${theme}" style="width:${w}px;height:${h}px;background:var(--bg);color:var(--text);font-family:var(--font-ui);display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box"><header style="display:flex;align-items:center;gap:var(--s3);padding:0 var(--s4);height:var(--topbar-h);border-bottom:1px solid var(--line);flex:none"><b>Инструкция</b><span style="color:var(--text-muted);font-size:var(--fs-sm)">версия ${VER}</span></header><div style="display:flex;flex:1;min-height:0;${phone?'flex-direction:column':''}">${toc}${art}</div></div>`;
+};
+board('X1','Инструкция внутри приложения','Логика §57','Кнопка «Открыть» в «Настройки» → «О приложении» открывает инструкцию отдельной страницей в новой вкладке. Страница лежит в приложении, работает без сети и совпадает с его версией. Вид: содержание слева (на телефоне сверху), тема справа, тема оформления по системе. Если страница не нашлась или браузер не дал открыть вкладку, под шапкой появляется сообщение.',[
+ frame('«Настройки» → «О приложении»: строка «Инструкция»',900,820,setDlg(setAbout(),{h:820})),
+ frame('Страница инструкции, 1440, тёмная',1440,900,helpPage()),
+ frame('Страница инструкции, светлая',1440,900,helpPage({theme:'light'})),
+ frame('Телефон 390: содержание сверху, тема ниже',390,844,helpPage({w:390,h:844,phone:true})),
+ frame('Телефон 390: «О приложении»',390,844,setPhone(setAbout({phone:true}))),
+ frame('Страница не нашлась: сообщение под шапкой',1440,900,desktop({banner:bn('warn','Инструкция не нашлась. Обновите приложение')})),
+ frame('Браузер не дал открыть вкладку',1440,900,desktop({banner:bn('warn','Браузер не дал открыть вкладку. Разрешите всплывающие окна для этого сайта')})),
 ]);
 function render(){
  const nav=document.getElementById('nav'),root=document.getElementById('boards');

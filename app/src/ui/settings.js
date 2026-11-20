@@ -346,7 +346,8 @@ export function createSettings({ narrow = () => false, tourOff = () => false, ui
     const keys = narrow() ? '' : `<div class="field"><span class="lbl">Горячие клавиши</span></div><div class="keys" style="max-height:340px;overflow:auto;padding-right:var(--s2)">${keysBodyHtml()}</div>`;
     const tour = `<div class="storrow">${ic('q')}<div class="tx"><b>Обучение</b><small>Короткий показ: где что лежит. Книга при этом не меняется</small></div><button class="btn" data-act="tour-start" data-fid="tour-start"${tourOff() ? ' aria-disabled="true"' : ''}${tip('tour')}>Показать заново</button></div>`;
     const ver = `<div class="storrow">${ic('info')}<div class="tx"><b>Версия ${esc(CURRENT)}</b><small>Что изменилось в каждой версии</small></div><button class="btn" data-act="news-open" data-fid="news-open"${tip('version')}>Что нового</button></div>`;
-    return `${keys}${tour}${ver}`;
+    const help = `<div class="storrow">${ic('book')}<div class="tx"><b>Инструкция</b><small>Все возможности с картинками. Откроется в новой вкладке</small></div><button class="btn" data-act="help-open" data-fid="help-open"${tip('help')}>Открыть</button></div>`;
+    return `${keys}${help}${tour}${ver}`;
   }
 
   function html() {
