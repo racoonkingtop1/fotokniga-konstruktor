@@ -44,8 +44,23 @@ for (const [id, t] of topics) {
 
 // 3. Ссылки между темами
 for (const [id, t] of topics) {
-  for (const m of t.body.matchAll(/\]\(([^)]+)\)/g)) if (!topics.has(m[1])) err.push(`${id}: ссылка на несуществующую тему ${m[1]}`);
+  for (const m of t.body.matchAll(/\]\(([^):]+)\)/g)) if (!topics.has(m[1])) err.push(`${id}: ссылка на несуществующую тему ${m[1]}`);
 }
+
+// 3б. Рисунки: файл есть; снимок не старше правок в приложении
+const newest = (d) => { let m = 0; for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); m = Math.max(m, e.isDirectory() ? (e.name === 'vendor' ? 0 : newest(p)) : fs.statSync(p).mtimeMs); } return m; };
+const appNewest = Math.max(newest(path.join(PROJECT, 'app', 'src')), newest(path.join(PROJECT, 'design')), fs.statSync(path.join(PROJECT, 'app', 'app.css')).mtimeMs);
+const used = new Set();
+for (const [id, t] of topics) {
+  for (const m of t.body.matchAll(/^!\[[^\]]*\]\((снимок|схема):([^)]+)\)\s*$/gm)) {
+    const f = path.join(ROOT, 'экраны', m[1] === 'снимок' ? 'снимки' : 'схемы', m[2] + (m[1] === 'снимок' ? '.png' : '.svg'));
+    used.add(f);
+    if (!fs.existsSync(f)) { err.push(`${id}: нет рисунка ${m[1]}:${m[2]}`); continue; }
+    if (m[1] === 'снимок' && fs.statSync(f).mtimeMs < appNewest) warn.push(`${id}: снимок ${m[2]} старше правок в приложении, пересними (снять.mjs)`);
+  }
+}
+for (const f of fs.readdirSync(path.join(ROOT, 'экраны', 'снимки'))) if (!used.has(path.join(ROOT, 'экраны', 'снимки', f))) warn.push(`снимок ${f} не используется ни в одной теме`);
+for (const f of fs.readdirSync(path.join(ROOT, 'экраны', 'схемы'))) if (!used.has(path.join(ROOT, 'экраны', 'схемы', f))) warn.push(`схема ${f} не используется ни в одной теме`);
 
 // 4. Язык (ЯЗЫК.md, раздел 3)
 const BAD = ['стоит отметить', 'важно понимать', 'давайте разберёмся', 'в современном мире', 'интуитивн', 'бесшовн', 'легко и быстро', 'мощный', 'таким образом', 'в заключение', 'подводя итог', 'осуществить', 'в рамках', 'данный ', 'не просто'];

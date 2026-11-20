@@ -16,6 +16,21 @@ const inline = (s, ctx) => esc(s)
     return `<a href="#${id}">${text}</a>`;
   });
 
+const B64 = (p) => fs.readFileSync(p).toString('base64');
+const callouts = fs.existsSync(path.join(ROOT, 'экраны', 'выноски.json')) ? JSON.parse(fs.readFileSync(path.join(ROOT, 'экраны', 'выноски.json'), 'utf8')) : {};
+function figure(alt, kind, name, ctx) {
+  const n = (ctx.figs = (ctx.figs ?? 0) + 1);
+  if (kind === 'схема') {
+    const svg = fs.readFileSync(path.join(ROOT, 'экраны', 'схемы', name + '.svg'), 'utf8').replace(/^<\?xml[^>]*>\s*/, '');
+    return `<figure class="fg">${svg}<figcaption>Схема ${n}. ${esc(alt)}</figcaption></figure>`;
+  }
+  const file = path.join(ROOT, 'экраны', 'снимки', name + '.png');
+  const c = callouts[name];
+  const dots = c ? c.точки.map((p) => `<span class="dot" style="left:${p.x * 100}%;top:${p.y * 100}%">${p.n}</span>`).join('') : '';
+  const legend = c ? `<ol class="lg">${c.точки.map((p) => `<li value="${p.n}">${esc(p.текст)}</li>`).join('')}</ol>` : '';
+  return `<figure class="fg"><div class="im"><img src="data:image/png;base64,${B64(file)}" alt="${esc(alt)}" loading="lazy">${dots}</div><figcaption>Рисунок ${n}. ${esc(alt)}</figcaption>${legend}</figure>`;
+}
+
 function md(body, ctx) {
   const out = [];
   const lines = body.split(/\r?\n/);
@@ -23,6 +38,8 @@ function md(body, ctx) {
   while (i < lines.length) {
     const l = lines[i];
     if (!l.trim()) { i++; continue; }
+    const fig = l.match(/^!\[([^\]]*)\]\((снимок|схема):([^)]+)\)\s*$/);
+    if (fig) { out.push(figure(fig[1], fig[2], fig[3], ctx)); i++; continue; }
     if (l.startsWith('## ')) { out.push(`<h3>${inline(l.slice(3), ctx)}</h3>`); i++; continue; }
     if (l.startsWith('|')) {
       const rows = [];
@@ -60,6 +77,7 @@ const toc = map.chapters.map((ch, ci) => `<li><a href="#ch${ci}">${ci}. ${esc(ch
 
 const body = map.chapters.map((ch, ci) => `<section class="ch"><h2 id="ch${ci}">${ci}. ${esc(ch.название)}</h2>${ch.темы.map((t) => {
   const tp = topics.get(t.id);
+  ctx.figs = 0;
   return `<article id="${t.id}"><h3 class="tt">${num.get(t.id)} ${esc(tp.meta['название'])}</h3>${md(tp.body, ctx)}</article>`;
 }).join('')}</section>`).join('');
 
@@ -75,6 +93,10 @@ h1{font-size:1.8rem;margin:1.5rem 0 .5rem}h2{font-size:1.4rem;margin:3rem 0 1rem
 a{color:var(--acc)}code{background:var(--code);padding:0 .3em;border-radius:4px}
 .tw{overflow-x:auto}table{border-collapse:collapse;margin:.6rem 0;width:100%}th,td{border:1px solid var(--line);padding:.35rem .6rem;text-align:left;vertical-align:top}th{background:var(--code)}
 ol,ul{padding-left:1.4rem}li{margin:.2rem 0}nav ol{list-style:none;padding-left:1rem}nav>ol{padding-left:0}nav>ol>li{margin:.5rem 0}
+.fg{margin:1rem 0}.fg svg{width:100%;height:auto;display:block;max-width:40rem}.fg figcaption{color:var(--mut);font-size:.9rem;margin:.3rem 0}
+.im{position:relative;display:inline-block;max-width:100%;border:1px solid var(--line);border-radius:6px;overflow:hidden}.im img{display:block;max-width:100%;height:auto}
+.dot{position:absolute;transform:translate(-50%,-50%);width:1.5rem;height:1.5rem;border-radius:50%;background:var(--acc);color:var(--bg);font-weight:700;font-size:.85rem;display:grid;place-items:center;box-shadow:0 0 0 2px var(--bg)}
+.lg{margin:.3rem 0;font-size:.95rem}
 dt{font-weight:600;margin-top:.6rem}dd{margin:0;color:var(--mut)}small{color:var(--mut)}
 @media print{body{font-size:11pt}h2{break-before:page}article{break-inside:avoid-page}a{color:inherit;text-decoration:none}}`;
 

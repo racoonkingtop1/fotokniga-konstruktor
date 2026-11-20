@@ -1,0 +1,254 @@
+{
+ "имя": "основа",
+ "шаги": [
+  {
+   "size": [
+    1440,
+    900
+   ]
+  },
+  {
+   "go": "/index.html"
+  },
+  {
+   "clearStorage": true
+  },
+  {
+   "go": "/index.html"
+  },
+  {
+   "shot": "glavnaya"
+  },
+  {
+   "click": "[data-act=new-book]"
+  },
+  {
+   "shot": "novaya-kniga-okno",
+   "clip": ".dialog"
+  },
+  {
+   "click": "[data-act=nb-create]",
+   "wait": 1500
+  },
+  {
+   "click": "[data-act=tour-no]"
+  },
+  {
+   "click": "[data-act=ltab]",
+   "text": "Фото"
+  },
+  {
+   "drop": {
+    "count": 12
+   }
+  },
+  {
+   "shot": "rabochij-ekran-pusto"
+  },
+  {
+   "shot": "foto-panel",
+   "box": [
+    5,
+    105,
+    296,
+    665
+   ]
+  },
+  {
+   "click": "[data-act=ltab]",
+   "text": "Макеты"
+  },
+  {
+   "shot": "makety-panel",
+   "box": [
+    5,
+    105,
+    296,
+    665
+   ]
+  },
+  {
+   "shot": "polya-zazory",
+   "box": [
+    1181,
+    105,
+    255,
+    420
+   ]
+  },
+  {
+   "click": "[data-act=ltab]",
+   "text": "Текст"
+  },
+  {
+   "shot": "tekst-panel",
+   "box": [
+    5,
+    105,
+    296,
+    665
+   ]
+  },
+  {
+   "click": "[data-act=ltab]",
+   "text": "Фон"
+  },
+  {
+   "shot": "fon-panel",
+   "box": [
+    5,
+    105,
+    296,
+    665
+   ]
+  },
+  {
+   "click": "[data-act=ltab]",
+   "text": "Книга"
+  },
+  {
+   "shot": "kniga-panel",
+   "box": [
+    5,
+    105,
+    296,
+    665
+   ]
+  },
+  {
+   "click": "[data-act=ltab]",
+   "text": "Фото"
+  },
+  {
+   "click": "[data-act=ab-open]"
+  },
+  {
+   "shot": "avtosborka-okno",
+   "clip": ".dialog"
+  },
+  {
+   "click": "[data-act=ab-run]",
+   "wait": 4000
+  },
+  {
+   "shot": "rabochij-ekran"
+  },
+  {
+   "click": ".cell[data-cell]",
+   "wait": 600
+  },
+  {
+   "shot": "yachejka-vybrana"
+  },
+  {
+   "click": "[data-act=checks]",
+   "wait": 600
+  },
+  {
+   "shot": "proverka",
+   "box": [
+    360,
+    15,
+    720,
+    330
+   ]
+  },
+  {
+   "click": "[data-act=dlg-cancel]"
+  },
+  {
+   "click": "[data-act=settings-open]"
+  },
+  {
+   "shot": "nastrojki-okno",
+   "clip": ".dialog"
+  },
+  {
+   "click": "[data-act=dlg-cancel]"
+  },
+  {
+   "click": "[data-act=save-open]"
+  },
+  {
+   "shot": "pechat-vybor",
+   "clip": ".dialog"
+  },
+  {
+   "click": "[data-act=sv-pick]",
+   "text": "Для печати"
+  },
+  {
+   "click": "[data-act=sv-next]",
+   "wait": 800
+  },
+  {
+   "shot": "pechat-okno-2",
+   "clip": ".dialog"
+  },
+  {
+   "click": "[data-act=dlg-cancel]"
+  },
+  {
+   "click": "[data-act=ltab]",
+   "text": "Книга"
+  },
+  {
+   "click": "[data-act=export-open]"
+  },
+  {
+   "shot": "eksport-okno",
+   "clip": ".dialog"
+  },
+  {
+   "click": "[data-act=dlg-cancel]"
+  },
+  {
+   "click": "[data-act=format-pick]",
+   "text": "25×25"
+  },
+  {
+   "shot": "smena-formata-okno",
+   "clip": ".dialog"
+  },
+  {
+   "click": "[data-act=dlg-cancel]"
+  },
+  {
+   "click": "[data-act=preview]",
+   "wait": 700
+  },
+  {
+   "shot": "predprosmotr"
+  },
+  {
+   "click": "[data-act=preview-close]"
+  },
+  {
+   "click": "[data-act=hub-show]",
+   "wait": 1000
+  },
+  {
+   "shot": "glavnaya-s-knigoj"
+  },
+  {
+   "click": "[data-act=hub-menu]"
+  },
+  {
+   "shot": "otkryt-menu",
+   "box": [
+    900,
+    0,
+    540,
+    300
+   ]
+  },
+  {
+   "click": "[data-act=hub-m-link]",
+   "wait": 500
+  },
+  {
+   "shot": "otkryt-po-ssylke-okno",
+   "clip": ".dialog"
+  }
+ ]
+}
