@@ -246,6 +246,11 @@ svg.ic{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-wid
 .list{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:var(--r2);overflow:hidden}
 .list li{display:flex;align-items:center;gap:var(--s3);min-height:calc(var(--hit) + 8px);padding:var(--s2) var(--s3);border-top:1px solid var(--line)}
 .list li:first-child{border-top:0}
+.dialog .seg{flex-wrap:wrap;max-width:100%}
+.dialog .seg button{flex:1 1 auto}
+.dialog .list li{flex-wrap:wrap;row-gap:var(--s1)}
+.dialog .list li .tx{flex:1 1 12rem}
+@media (max-width:520px){.dialog .list li .tx{flex-basis:100%}}
 .lv{flex:none;width:84px;font-size:var(--fs-xs);font-weight:700;padding:2px 8px;border-radius:var(--r-chip);text-align:center}
 .lv.p{background:var(--bad-bg);color:var(--bad)}
 .lv.w{background:var(--warn-bg);color:var(--warn)}
