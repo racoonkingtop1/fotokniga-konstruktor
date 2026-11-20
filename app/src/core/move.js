@@ -22,9 +22,6 @@ export function moveBlock(s) {
   return null;
 }
 
-// Окно ждёт загрузки фото, пока не все на странице: { text, bar } | null.
-export const moveWait = (wanted, load) => (wanted > 0 ? { wait: true, text: load && load.n ? `Догружаю фото: ${load.i} из ${load.n}` : 'Догружаю фото…', pc: load && load.n ? Math.round((100 * load.i) / load.n) : 0, stopped: !!load && load.st !== 'run' } : null);
-
 export const moveRunText = (dir) => (dir === 'cloud' ? 'Отправляю фото в Яндекс.Диск' : 'Копирую фото');
 export const moveRunTitle = 'Переношу проект…';
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { moveDir, moveBlock, moveFail, moveDone, movePubForm, movePubDone, moveWait, moveRunText, KEPT } from '../src/core/move.js';
+import { moveDir, moveBlock, moveFail, moveDone, movePubForm, movePubDone, moveRunText, KEPT } from '../src/core/move.js';
 import { createHome, folderSource } from '../src/ui/home.js';
 import { createHomeSwitch } from '../src/ui/homeswitch.js';
 import { createYdFs } from '../src/core/ydfs.js';
@@ -46,13 +46,6 @@ test('с Яндекс.Диска на диск: подключён не нуже
   const on = moveBlock({ ...yd, connected: true, access: 'offline' });
   assert.equal(on.text, 'Яндекс.Диск недоступен: не все фото на странице');
   assert.equal(on.action.label, 'Повторить');
-});
-
-test('ожидание загрузки: числа берутся из загрузчика', () => {
-  assert.equal(moveWait(0, null), null);
-  assert.deepEqual(moveWait(29, { i: 12, n: 41, st: 'run' }), { wait: true, text: 'Догружаю фото: 12 из 41', pc: 29, stopped: false });
-  assert.equal(moveWait(29, { i: 12, n: 41, st: 'stop' }).stopped, true);
-  assert.equal(moveWait(5, null).text, 'Догружаю фото…');
 });
 
 test('сбои: каждый говорит, что проект остался в прежнем месте', () => {
