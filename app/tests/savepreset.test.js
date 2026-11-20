@@ -2,10 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PRESETS, DEFAULT_PRESET, presetTitle, copyName, copyDecision, copyScope, copyOutcome, copyFolderOf, DRIVE_TIP } from '../src/core/savepreset.js';
 
-test('пресеты: четыре, по умолчанию печать, названия окон единые', () => {
-  assert.deepEqual(PRESETS.map((p) => p.id), ['print', 'screen', 'copy', 'share']);
+test('пресеты: три, по умолчанию печать, названия окон единые', () => {
+  assert.deepEqual(PRESETS.map((p) => p.id), ['print', 'screen', 'share']);
   assert.equal(DEFAULT_PRESET, 'print');
   for (const p of PRESETS) assert.ok(presetTitle(p.id).startsWith('Сохранить: '), p.id);
+  assert.equal(presetTitle('copy'), 'Сохранить: копия проекта');   // «Копия проекта» живёт в меню «Сохранить» (§54.7)
   assert.equal(presetTitle('нет'), 'Сохранить');
 });
 

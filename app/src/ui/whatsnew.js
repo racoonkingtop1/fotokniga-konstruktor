@@ -3,9 +3,6 @@ import { esc, btn, tip } from './html.js';
 import { RELEASES, CURRENT } from '../core/releases.js';
 import { decide, writeSeen } from '../core/whatsnew.js';
 
-export const versionPlate = (off = false) =>
-  `<button class="btn ghost vplate" data-act="news-open" data-fid="news-open" aria-label="Версия ${esc(CURRENT)}. Что нового"${off ? ' aria-disabled="true"' : ''}${tip('version')}>v${esc(CURRENT)}</button>`;
-
 const block = (r, { head = true, cur = false } = {}) =>
   `<section class="rel">${head
     ? `<h4><b>Версия ${esc(r.v)}</b><span class="d">${esc(r.date)}</span>${cur ? '<span class="badge info txt">У вас</span>' : ''}</h4>`

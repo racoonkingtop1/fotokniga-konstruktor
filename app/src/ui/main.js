@@ -23,7 +23,7 @@ import { normTilt } from '../core/tilt.js';
 import { findCell, crossingCells } from '../core/grid.js';
 import { sortPhotos } from '../core/photos.js';
 import { seriesOf, similarOrder, similarNote } from '../core/similar.js';
-import { keysBodyHtml, isHelpKey } from './keys.js';
+import { isHelpKey } from './keys.js';
 import { planBuild, runBuild, DENSITY, DENSITY_KEYS } from '../core/autobuild.js';
 import { nextLayout, relayoutState, emptyCells, fillEmpty, placesOf, nextPlace } from '../core/relayout.js';
 import { runChecks, summarize, LEVELS, crossesFold } from '../core/checks.js';
@@ -53,7 +53,7 @@ import { drawSpread, sizeCanvas } from './render.js';
 import { createLibrary, darkOf, filesFromDrop, filesFromDirectory } from './photos.js';
 import { createFonts, fitBlock } from './textdraw.js';
 import { leftPanelHtml, rightPanelHtml, ltabsHtml, layoutCards, snapsAcc } from './panels.js';
-import { esc, ic, tip, btn, pct, plural, lblh, seg } from './html.js';
+import { esc, ic, tip, tipText, btn, pct, plural, lblh, seg } from './html.js';
 import { createIdb } from './idb.js';
 import { createPersist, fsSupported, FILE_TYPES } from './persist.js';
 import { createExporter } from './exporter.js';
@@ -62,13 +62,13 @@ import { createPrint } from './printdlg.js';
 import { createTrial } from './trialprint.js';
 import { openViewer } from './viewer.js';
 import { toLink, whenText, FILE_EXT, openText } from '../core/savefile.js';
-import { reasonName, compare as snapCompare, missingPhotos, autoFailText, metaLine as snapMeta } from '../core/snapshots.js';
+import { LIMITS as SNAP, reasonName, compare as snapCompare, missingPhotos, autoFailText, metaLine as snapMeta } from '../core/snapshots.js';
 import { createSnaps } from './snaps.js';
 import { planPackage, packageFolderName, parseBookHash, mbText, MSG as PKG_MSG, MANIFEST, readManifest } from '../core/package.js';
 import { canWriteDir, writePackage, openPackageDir, openPackageHttp, loadPackage } from './share.js';
 import { createReorder } from './reorder.js';
 import { createTour } from './tour.js';
-import { createWhatsNew, newsHtml, versionPlate } from './whatsnew.js';
+import { createWhatsNew, newsHtml } from './whatsnew.js';
 import * as pane from './panesize.js';
 import { shouldAsk, writeTour } from '../core/tour.js';
 import { newBookDefaults, checkNewBook, buildNewBook, layerFor } from '../core/newbook.js';
@@ -149,7 +149,7 @@ async function boot() {
   const tour = createTour({
     root, isNarrow, storage: tourStorage,
     prepare: () => { ui.drawer = null; render(); },
-    onEnd: (how) => { if (how !== 'done') say('info', isNarrow() ? 'Обучение закрыто. Его можно запустить в «Книга» → «Показать обучение»' : 'Обучение закрыто. Вернуться к нему можно кнопкой «?» в шапке'); else render(); },
+    onEnd: (how) => { if (how !== 'done') say('info', isNarrow() ? 'Обучение закрыто. Его можно запустить в «Книга» → «Показать обучение»' : 'Обучение закрыто. Вернуться к нему можно в «Настройки» → «О приложении»'); else render(); },
   });
   const tourBusy = () => !!ui.dialog || !!ui.viewer?.open || print.busy() || ui.first || !!ui.preview;
   const newsBusy = () => !!ui.dialog || !!ui.viewer?.open || print.busy() || !!ui.preview || tour.active();
@@ -235,6 +235,7 @@ async function boot() {
   const cloud = createCloud({ idb, ui, render: () => render() });
   void cloud.load().then((on) => { if (on) render(); });
   const settings = createSettings({
+    narrow: () => isNarrow(), tourOff: () => tourBusy() && ui.dialog?.kind !== 'settings' || tour.active(),
     cloud, onConnected: () => homeUi.afterConnect(), cache: () => photoCache, projectsSize: () => projectsSize(), outbox, sendNow: () => homeUi.queueSend(), openId: () => (ui.first ? null : homeUi.queueOpen()), openYd: () => void ydb.open(),
     ui, storage: tourStorage, render: () => render(), shell: (...a) => dlgShell(...a), readOnly: () => persist.info().readOnly,
     source: settingsSource,
@@ -284,7 +285,9 @@ async function boot() {
     ui, store, lib, metaOf, render: () => render(), shell: (...a) => dlgShell(...a),
     copyHome: createHome({ idb, lib, metaOf }), homeInfo: () => home.info(), homeDir: () => home.dir(), blocked: () => waitText(),
     canDir: () => canWriteDir(), isNarrow: () => isNarrow(),
+    snapState: () => { const i = persist.info(); const full = ui.snaps.list.filter((x) => !x.bad && !x.auto).length >= SNAP.manual; return { dead: !i.idbOk || i.readOnly || full, why: tipText(full ? 'snap-limit' : !i.idbOk ? 'snap-no-idb' : 'snap-ro') }; },
     openers: {
+      snap: () => void snapSave(),
       print: () => { ui.saveMenu = false; print.open(); ui.dialog = { kind: 'print' }; render(); },
       screen: (scope) => { ui.saveMenu = false; exp.open(scope ? { scope } : {}); ui.dialog = { kind: 'export' }; render(); },
       share: () => { ui.saveMenu = false; ui.dialog = null; openShare(); },
@@ -486,8 +489,8 @@ async function boot() {
     ${isNarrow() ? '' : saveStateHtml()}
     <span class="sp"></span>
     ${btn('undo', 'undo', { id: 'undo', off: !store.canUndo() })}${btn('redo', 'redo', { id: 'redo', off: !store.canRedo() })}${chk}
-    ${isNarrow() ? '' : `${btn('flip', 'flip', { id: 'flip', tour: 'flip' })}${btn('link', 'copy-link', { id: 'copy-link' })}${btn('keys', 'keys', { id: 'keys-open', tour: 'keys' })}${btn('settings', 'settings', { id: 'settings-open', off: settingsBusy(), tour: 'settings' })}<button class="btn icon ghost" data-act="tour-start" data-fid="tour-start" data-tour="help" aria-label="${esc(TP.tour[0])}"${tourBusy() || tour.active() ? ' aria-disabled="true"' : ''}${tip('tour')}>${ic('q')}</button>${versionPlate(newsBusy())}`}
-    ${isNarrow() ? `${btn('save', quickTip(), { id: 'save-file', tour: 'save' })}${btn('download', 'save-as', { id: 'save-open', cls: 'primary', tour: 'print' })}` : `<button class="btn" data-act="save-file" data-fid="save-file" data-tour="save"${tip(quickTip())}>${ic('save')}Сохранить</button>${saveUi.splitHtml()}`}</header>`;
+    ${isNarrow() ? '' : `${btn('flip', 'flip', { id: 'flip', tour: 'flip' })}${btn('settings', 'settings', { id: 'settings-open', off: settingsBusy(), tour: 'settings' })}`}
+    ${isNarrow() ? `${btn('save', quickTip(), { id: 'save-file', tour: 'save' })}${btn('print', 'save-as', { id: 'save-open', cls: 'primary', tour: 'print' })}` : `${saveUi.saveSplitHtml(quickTip())}${saveUi.splitHtml()}`}</header>`;
   }
 
   function bannerHtml() {
@@ -656,6 +659,8 @@ async function boot() {
     const thin = !z.spineTextAllowed;
     return `<div class="g flap" style="${p(0, 0, flap, H)}"></div><div class="g flap" style="${p(W - flap, 0, flap, H)}"></div><div class="g flap" style="${p(flap, 0, W - 2 * flap, z.flapTopBottomMm)}"></div><div class="g flap" style="${p(flap, H - z.flapTopBottomMm, W - 2 * flap, z.flapTopBottomMm)}"></div>
     <div class="g safe" style="${p(z.safe.x[0], z.safe.y[0], z.safe.x[1] - z.safe.x[0], z.safe.y[1] - z.safe.y[0])}"></div>
+    <div class="g page" style="${p(flap, z.flapTopBottomMm, s0 - flap, H - 2 * z.flapTopBottomMm)}"></div><div class="g page" style="${p(s1, z.flapTopBottomMm, W - flap - s1, H - 2 * z.flapTopBottomMm)}"></div><div class="g spine" style="${p(s0, 0, s1 - s0, H)}"></div>
+    <div class="tag i z" style="left:${((flap + s0) / 2 / W) * 100}%;top:${((z.flapTopBottomMm + 1) / H) * 100}%;transform:translateX(-50%)">Задняя сторона</div><div class="tag i z" style="left:${((s1 + W - flap) / 2 / W) * 100}%;top:${((z.flapTopBottomMm + 1) / H) * 100}%;transform:translateX(-50%)">Передняя сторона</div>
     <div class="g vline" style="left:${(s0 / W) * 100}%"></div><div class="g vline" style="left:${(s1 / W) * 100}%"></div><div class="g vsafe" style="left:${((s0 + 2) / W) * 100}%"></div><div class="g vsafe" style="left:${((s1 - 2) / W) * 100}%"></div>
     <div class="g barcode" style="${p(bx0, by0, bx1 - bx0, by1 - by0)}"></div><div class="tag w" style="left:${(bx0 / W) * 100}%;top:${((by0 - 9) / H) * 100}%"${tip('barcode', 'top')}>Штрихкод Фабрики</div>
     <div class="tag i" style="left:${((s0 + s1) / 2 / W) * 100}%;top:${(0.8 / H) * 100}%;transform:translateX(-50%)">корешок ${z.spine[1] - z.spine[0]} мм</div>${thin ? `<div class="tag" style="left:${((s0 + s1) / 2 / W) * 100}%;top:45%;transform:translateX(-50%)">Текст на корешке не поместится</div>` : ''}`;
@@ -871,16 +876,15 @@ async function boot() {
     const cantDel = n - 1 < min;
     const label = cx.isCover ? 'Обложка' : `Разворот ${s.cur + 1} из ${n}`;
     const prog = cx.isCover ? 0 : ((s.cur + 1) / n) * 100;
-    const del = relayoutBtn(cx) + btn('eye', 'preview', { id: 'preview' }) + (cx.isCover ? '' : btn('copy', 'dup', { id: 'dup', tour: 'dup' }) + btn('trash', cantDel ? 'del-min' : 'del-spread', { cls: 'danger', id: 'del-spread', off: cantDel }));
+    const gk = (ui.guides ? 'guides-hide' : 'guides-show') + (cx.isCover ? '-cover' : '');
+    const del = `<button class="btn icon ghost" data-act="guides-toggle" data-fid="guides" aria-pressed="${ui.guides}" aria-label="${esc(TP[gk][0])}"${tip(gk)}>${ic(ui.guides ? 'grid' : 'gridoff')}</button>` + relayoutBtn(cx) + btn('eye', 'preview', { id: 'preview' }) + (cx.isCover ? '' : btn('copy', 'dup', { id: 'dup', tour: 'dup' }) + btn('trash', cantDel ? 'del-min' : 'del-spread', { cls: 'danger', id: 'del-spread', off: cantDel }));
     const c1 = s.cur + 1;
     const head = cx.isCover ? `<div class="sheadbar"><b>Обложка</b><small>корешок ${cx.project.cover.spineMm} мм</small></div>` : `<div class="sheadbar"><b>Разворот ${c1}</b><small>из ${n} · страницы ${c1 * 2 - 1}–${c1 * 2}</small></div>`;
     const arrows = `<button class="arrow l" data-act="prev" data-fid="prev" aria-label="${esc(TP.prev[0])}"${s.cur === COVER ? ' aria-disabled="true"' : ''}${tip('prev', 'right')}>${ic('back')}</button><button class="arrow r" data-act="next" data-fid="next" aria-label="${esc(TP.next[0])}"${s.cur === n - 1 ? ' aria-disabled="true"' : ''}${tip('next', 'left')}>${ic('forward')}</button>`;
     const top = isNarrow()
       ? `<div class="float top" role="toolbar" aria-label="Разворот">${btn('back', 'prev', { id: 'prev', off: s.cur === COVER })}<span class="cnt">${label}</span><span class="prog"><i style="width:${prog}%"></i></span>${btn('forward', 'next', { id: 'next', off: s.cur === n - 1 })}${del}</div>`
       : `${head}${arrows}<div class="float top" role="toolbar" aria-label="Разворот">${del}</div>`;
-    const addText = `<div class="float bc"><button class="btn primary round" data-act="add-text" data-fid="add-text" aria-label="${esc(TP['add-text'][0])}"${tip('add-text', 'top')}>${ic('text')}</button></div>`;
-    const bl = `<div class="float bl"><div class="seg" role="group" aria-label="${esc(TP.guides[0])}"${tip('guides', 'top')}><button data-act="guides-on" aria-pressed="${ui.guides}"${tip('guides-on', 'top')}>Линии</button><button data-act="guides-off" aria-pressed="${!ui.guides}"${tip('guides-off', 'top')}>Скрыть</button></div>${isNarrow() ? '' : `<span class="hintbar-in" tabindex="0"${tip('spread-move', 'top')}><kbd>Alt</kbd><kbd>←</kbd><kbd>→</kbd></span>`}</div>`;
-    return `<section class="main" aria-label="${cx.isCover ? 'Обложка' : 'Разворот'}">${top}${spreadHtml(cx)}${bl}${addText}</section>`;
+    return `<section class="main" aria-label="${cx.isCover ? 'Обложка' : 'Разворот'}">${top}${spreadHtml(cx)}</section>`;
   }
 
   // Предпросмотр (§2, §22.10): только чтение, без линий, рамок и подсказок; пустые ячейки не рисуются (как на печати).
@@ -908,7 +912,7 @@ async function boot() {
     const cover = `<button class="thumb cover" data-go="${COVER}" data-fid="go-cover"${s.cur === COVER ? ' aria-current="true"' : ''} aria-label="Обложка"><span class="box"><canvas data-film="${COVER}"></canvas>${dot('cover')}</span><span class="n">Обложка</span></button>`;
     const movable = s.project.spreads.length > 1;
     const thumbs = s.project.spreads.map((_, i) => `<button class="thumb" data-go="${i}" data-fid="go-${i}"${movable ? ` data-sort${tip('spread-move', 'top')}` : ''}${s.cur === i ? ' aria-current="true"' : ''} aria-label="Разворот ${i + 1}"><span class="box"><canvas data-film="${i}"></canvas>${dot(i)}</span><span class="n">${i + 1}</span></button>`).join('');
-    return `<nav class="film" aria-label="Развороты">${cover}${thumbs}<button class="btn add" data-act="add-spread" data-fid="add-spread"${tip('add-spread', 'top')}>${ic('plus')}Разворот</button>${isNarrow() ? '' : `<span class="fstat">Книга<b>${s.project.spreads.length} ${plural(s.project.spreads.length, 'разворот', 'разворота', 'разворотов')} · ${s.project.spreads.length * 2} стр.</b></span>`}</nav>`;
+    return `<nav class="film" aria-label="Развороты">${cover}${thumbs}<button class="thumb add" data-act="add-spread" data-fid="add-spread" aria-label="${esc(TP['add-spread'][0])}"${tip('add-spread', 'top')}><span class="box">${ic('plus')}</span><span class="n">&nbsp;</span></button>${isNarrow() ? '' : `<span class="fstat">Книга<b>${s.project.spreads.length} ${plural(s.project.spreads.length, 'разворот', 'разворота', 'разворотов')} · ${s.project.spreads.length * 2} стр.</b></span>`}</nav>`;
   }
 
   /* ---------- диалоги ---------- */
@@ -929,7 +933,6 @@ async function boot() {
     }
     if (d.kind === 'news') return newsHtml(d, isNarrow());
     if (d.kind === 'confirm') return confirmHtml(d);
-    if (d.kind === 'keys') return dlgShell('Клавиши', keysBodyHtml(), '<button class="btn primary" data-act="dlg-cancel" data-fid="dlg-ok" data-primary>Закрыть</button>', true);
     if (d.kind === 'format') return formatHtml(d);
     if (d.kind === 'autobuild') return autobuildHtml(d);
     if (d.kind === 'delspread') return delSpreadHtml(d);
@@ -1416,7 +1419,7 @@ async function boot() {
     }
     const warn = miss ? `<div class="banner warn">${ic('warn')}<span class="t">Для ${miss} фото нет файлов. В пакет они не войдут: у получателя на их местах будет пусто</span></div>` : '';
     const nm = esc(packageFolderName(d.name, []));
-    const body = `${err}${warn}<p style="margin:0">В пакет войдут: <b>${spreadsWord(plan.spreads)}, ${plan.entries.length} фото, ≈ ${esc(mbText(plan.bytes))}</b></p><div class="field"><label for="share-name">Имя папки</label><input class="inp" id="share-name" value="${esc(d.name)}" maxlength="60" autocomplete="off" data-share="name" data-fid="share-name" data-autofocus><small class="hint">Внутри выбранной папки появится «${nm}»: макет, фото и пакет.json. Папку можно заархивировать и передать</small></div><div class="storrow">${ic('link')}<div class="tx"><b>Ссылка на книгу</b><small>Только макет, без фото. В ссылку помещаются не все книги</small></div><button class="btn" data-act="copy-link" data-fid="share-link">Скопировать</button></div>`;
+    const body = `${err}${warn}<p style="margin:0">В пакет войдут: <b>${spreadsWord(plan.spreads)}, ${plan.entries.length} фото, ≈ ${esc(mbText(plan.bytes))}</b></p><div class="field"><label for="share-name">Имя папки</label><input class="inp" id="share-name" value="${esc(d.name)}" maxlength="60" autocomplete="off" data-share="name" data-fid="share-name" data-autofocus><small class="hint">Внутри выбранной папки появится «${nm}»: макет, фото и пакет.json. Папку можно заархивировать и передать</small></div><div class="storrow">${ic('link')}<div class="tx"><b>Ссылка на макет без фото</b><small>Для коротких книг (1–3 разворота). Фото по ссылке не передаются</small></div><button class="btn" data-act="copy-link" data-fid="share-link">Скопировать</button></div>`;
     const foot = miss
       ? `${left('Отмена')}<button class="btn" data-act="share-folder" data-fid="share-folder">Указать папку</button><button class="btn primary" data-act="share-go" data-fid="dlg-ok" data-primary>Записать без них</button>`
       : `${left('Отмена')}<button class="btn primary" data-act="share-go" data-fid="dlg-ok" data-primary>${ic('folder')}Выбрать место и записать</button>`;
@@ -1526,7 +1529,7 @@ async function boot() {
   };
   function tourNo() { writeTour(tourStorage, 'skipped'); ui.dialog = null; say('info', isNarrow() ? 'Обучение закрыто. Его можно запустить в «Книга» → «Показать обучение»' : 'Обучение закрыто. Вернуться к нему можно кнопкой «?» в шапке'); }
   function tourYes() { ui.dialog = null; render(); tour.start({ record: true }); }
-  function openKeys() { if (ui.dialog || tour.active() || ui.viewer?.open || ui.first) return; ui.dialog = { kind: 'keys' }; ui.focusFid = 'dlg-ok'; render(); }
+  function openKeys() { if (ui.dialog || tour.active() || ui.viewer?.open || ui.first || settingsBusy()) return; settings.open({ tab: 'about' }); }
   function tourAgain() { if (tour.active() || tourBusy()) return; tour.start({ record: false }); }
 
   const go = (i) => {
@@ -1592,12 +1595,14 @@ async function boot() {
     const sn = ui.snaps;
     if (!info.idbOk || info.readOnly) return;
     const r = await snaps.save({ project: store.get().project, bookId: info.id, thumb: spreadThumb() });
-    sn.msg = r.ok ? { kind: 'ok', text: `Снимок сохранён: «${r.snap.name}»` }
+    sn.msg = null;
+    const m = r.ok ? { kind: 'ok', text: `Снимок сохранён: «${r.snap.name}»` }
       : r.code === 'dup' ? { kind: 'info', text: `Такой снимок уже есть: «${r.dup.name}»` }
         : r.code === 'limit' ? { kind: 'warn', text: 'Лимит снимков — 20. Удалите ненужный' }
           : r.code === 'quota' ? { kind: 'bad', text: 'Не хватает места в браузере. Удалите старые снимки или сохраните книгу в файл' }
             : { kind: 'bad', text: 'Не удалось сохранить снимок' };
     await refreshSnaps();
+    say(m.kind, m.text);
   }
   async function snapRename(input) {
     const id = input.dataset.snapName;
@@ -2064,7 +2069,7 @@ async function boot() {
       case 'free-on': ui.free = true; return render();
       case 'free-off': ui.free = false; return render();
       case 'sort': ui.sort = SORT_NEXT[ui.sort] ?? 'date'; return render();
-      case 'guides-on': ui.guides = true; return render();
+      case 'guides-toggle': ui.guides = !ui.guides; ui.focusFid = 'guides'; return render();
       case 'color-tab': { ui.colorTab = d.v; return render(); }
       case 'color-style': { const c = selectedCell(); const st = STYLES.find((x) => x.id === d.v); if (!c || !st || persist.info().readOnly) return; ui.dd = false; ui.focusFid = 'dd-t-style'; return setPhotoValues(c.photo, { ...st.v }, false); }
       case 'color-bw': { const c = selectedCell(); if (!c || persist.info().readOnly) return; const cur = { ...(colorOf(store.get().project, c.photo) ?? {}) }; if (cur.bw) delete cur.bw; else cur.bw = 1; return setPhotoValues(c.photo, cur, false); }
@@ -2082,7 +2087,6 @@ async function boot() {
       case 'color-hide': { const c = selectedCell(); if (!c) return; ui.colorHide = ui.colorHide === c.photo ? null : c.photo; ui.colorErr = null; return render(); }
       case 'color-reset-one': { const c = selectedCell(); if (!c || persist.info().readOnly) return; const cur = { ...(colorOf(store.get().project, c.photo) ?? {}) }; delete cur[d.v]; return setPhotoValues(c.photo, cur, false); }
       case 'color-reset-all': { const c = selectedCell(); if (!c || persist.info().readOnly) return; return setPhotoValues(c.photo, {}, false); }
-      case 'guides-off': ui.guides = false; return render();
       case 'banner-close': return say(null, null);
       case 'narrow-ok': ui.narrowOk = true; return render();
       case 'tab': return ui.drawer === d.v ? closeDrawer() : openDrawer(d.v);
@@ -2093,10 +2097,9 @@ async function boot() {
       case 'swap-cancel': ui.swapFrom = null; return say(null, null);
       case 'tour-yes': return tourYes();
       case 'tour-no': return tourNo();
-      case 'tour-start': return tourAgain();
-      case 'news-open': return whatsNew.open();
+      case 'tour-start': if (ui.dialog?.kind === 'settings') { if (tour.active() || print.busy() || ui.viewer?.open || ui.first || ui.preview) return; ui.dialog = null; ui.focusFid = null; } return tourAgain();
+      case 'news-open': if (ui.dialog?.kind === 'settings') { ui.dialog = null; } return whatsNew.open();
       case 'news-close': return whatsNew.close();
-      case 'keys-open': return openKeys();
       case 'settings-open': if (settingsBusy()) return; return settings.open();
       case 'settings-storage': if (settingsBusy()) return; return settings.open({ tab: 'storage' });
       case 'checks': ui.dialog = { kind: 'checks' }; return render();
@@ -2157,7 +2160,6 @@ async function boot() {
       case 'goto': return gotoItem(d);
       case 'add-spread': return changeCount(1);
       case 'del-spread': return askDelSpread();
-      case 'snap-save': return void snapSave();
       case 'snap-edit': ui.snaps.edit = d.id; ui.snaps.ask = null; ui.focusFid = 'sn-edit'; render(); return void root.querySelector('[data-snap-name]')?.select();
       case 'snap-ask': ui.snaps.ask = d.id; ui.snaps.edit = null; return render();
       case 'snap-no': ui.snaps.ask = null; return render();
@@ -2214,8 +2216,8 @@ async function boot() {
       case 'aware-cell': { if (!s.sel) return; return void apply(setAwareFold(s.project, s.cur, s.sel, e.target.checked)); }
       case 'aware': { const cx = context(); if (!cx.selText) return; return void apply(setAwareFold(s.project, s.cur, cx.selText.id, e.target.checked)); }
       default:
-        if (/^(save-open|save-menu)$/.test(d.act ?? '') && waitText()) { ui.saveMenu = false; return say('info', waitText()); }
-        if (/^(save-open|save-menu|sv-|sm-|cp-)/.test(d.act ?? '') && saveUi.act(d.act, d)) return;
+        if (/^(save-open|save-menu|out-menu)$/.test(d.act ?? '') && waitText()) { ui.saveMenu = false; return say('info', waitText()); }
+        if (/^(save-open|save-menu|out-menu|sv-|sm-|cp-)/.test(d.act ?? '') && saveUi.act(d.act, d)) return;
         if (d.act?.startsWith('home-') && homeUi.act(d.act, d)) return;
         if (d.act?.startsWith('hub-') && projects.act(d.act, d)) return;
         if (d.act?.startsWith('ydb-') && ydb.act(d.act, d)) return;

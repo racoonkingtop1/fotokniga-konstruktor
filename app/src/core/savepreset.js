@@ -6,7 +6,6 @@ import { fileSafeName } from './filename.js';
 export const PRESETS = [
   { id: 'print', icon: 'print', title: 'Для печати в Фабрику', sub: 'JPG 300 dpi, проверки, паспорт заказа' },
   { id: 'screen', icon: 'image', title: 'Для экрана', sub: 'Показать родным: JPG, PNG, PDF, WebP' },
-  { id: 'copy', icon: 'folder', title: 'Копия проекта', sub: 'Данные и фото одной папкой: для архива и переезда' },
   { id: 'share', icon: 'share', title: 'Поделиться', sub: 'Пакет книги для другого человека или ссылка' },
 ];
 export const DEFAULT_PRESET = 'print';

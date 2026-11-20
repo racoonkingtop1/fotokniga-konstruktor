@@ -10,8 +10,8 @@ const msgOf = (kind, text) => `<div class="banner ${kind}">${ic(kind === 'ok' ? 
 const cancel = (t = 'Отмена') => `<button class="btn" data-act="dlg-cancel" data-fid="dlg-cancel2">${t}</button>`;
 
 // deps: ui, store, lib, metaOf, render, shell(title, body, foot, wide, close), copyHome (createHome),
-//       homeInfo() → { has, name }, homeDir() → дескриптор папки дома | null, canDir(), isNarrow(), openers { print, screen(scope), share }
-export function createSaveUi({ ui, store, lib, metaOf, render, shell, copyHome, homeInfo, homeDir, canDir, isNarrow, openers, blocked = () => '' }) {
+//       homeInfo() → { has, name }, homeDir() → дескриптор папки дома | null, canDir(), isNarrow(), openers { print, screen(scope), share, move, snap }
+export function createSaveUi({ ui, store, lib, metaOf, render, shell, copyHome, homeInfo, homeDir, canDir, isNarrow, openers, blocked = () => '', snapState = () => ({ dead: true, why: '' }) }) {
   const dlg = (kind) => (ui.dialog?.kind === kind ? ui.dialog : null);
   const project = () => store.get().project;
   const ids = () => ui.photos.map((p) => p.id);
@@ -35,7 +35,7 @@ export function createSaveUi({ ui, store, lib, metaOf, render, shell, copyHome, 
   function pickHtml(d) {
     const cols = isNarrow() ? 1 : 2;
     const body = `<div style="display:grid;grid-template-columns:repeat(${cols},1fr);gap:var(--s2)">${PRESETS.map((p) => tile(p, p.id === d.preset)).join('')}</div>`;
-    return shell('Сохранить', body, `<span class="hint" style="margin-right:auto">${esc(homeNote())} <button class="btn ghost" data-act="sv-move" data-fid="sv-move">${homeInfo().has ? 'Перенести проект…' : 'Где хранить проект…'}</button></span>${cancel()}<button class="btn primary" data-act="sv-next" data-fid="dlg-ok" data-primary>Далее</button>`, true);
+    return shell('Печать и экспорт', body, `<span class="hint" style="margin-right:auto">${esc(homeNote())} <button class="btn ghost" data-act="sv-move" data-fid="sv-move">${homeInfo().has ? 'Перенести проект…' : 'Где хранить проект…'}</button></span>${cancel()}<button class="btn primary" data-act="sv-next" data-fid="dlg-ok" data-primary>Далее</button>`, true);
   }
 
   function go(preset, extra) {
@@ -139,7 +139,10 @@ export function createSaveUi({ ui, store, lib, metaOf, render, shell, copyHome, 
   function act(name, d) {
     switch (name) {
       case 'save-open': open(); return true;
-      case 'save-menu': ui.saveMenu = !ui.saveMenu; render(); return true;
+      case 'save-menu': ui.saveMenu = ui.saveMenu === 'save' ? false : 'save'; render(); return true;
+      case 'out-menu': ui.saveMenu = ui.saveMenu === 'out' ? false : 'out'; render(); return true;
+      case 'sm-snap': ui.saveMenu = false; if (!snapState().dead) openers.snap(); else render(); return true;
+      case 'sm-screen-all': if (!ui.dialog) go('screen'); else ui.saveMenu = false; return true;
       case 'sv-pick': if (dlg('save')) { dlg('save').preset = d.v; render(); } return true;
       case 'sv-next': if (dlg('save')) go(dlg('save').preset); return true;
       case 'sm-print': if (!ui.dialog) go('print'); else ui.saveMenu = false; return true;
@@ -158,15 +161,24 @@ export function createSaveUi({ ui, store, lib, metaOf, render, shell, copyHome, 
 
   const input = (el) => { if (el.matches('[data-copy-name]') && dlg('copy')) { dlg('copy').name = el.value; return true; } return false; };
 
-  // Меню у стрелки «Сохранить…» (§51.12.1).
-  const mItem = (a, icon, t, sub) => `<div class="dd-o" role="menuitem" tabindex="0" data-act="${a}" data-fid="${a}">${ic(icon)}<span class="v">${t}<small>${sub}</small></span></div>`;
-  function menuHtml() {
-    return `<div class="menu-pop hub-menu" role="menu" style="top:calc(100% + 4px);right:0">${mItem('sm-print', 'print', 'Для печати…', 'JPG 300 dpi, проверки, паспорт')}${mItem('sm-screen', 'image', 'Экспорт этого разворота…', 'JPG, PNG, PDF, WebP')}${mItem('sm-share', 'share', 'Поделиться…', 'Пакет книги или ссылка')}${mItem('sm-copy', 'folder', 'Копия проекта…', 'Данные и фото одной папкой')}<div class="dd-sep"></div>${mItem('sm-move', homeInfo().has && homeInfo().kind === 'yandex' ? 'folder' : 'cloud', moveLabel(), homeInfo().has ? 'Проект переедет, прежняя копия останется' : 'Сейчас только в браузере')}</div>`;
+  // Меню у стрелок (§54.7): «Сохранить» — про проект, «Печать и экспорт» — результат наружу.
+  const mItem = (a, icon, t, sub, off = '') => `<div class="dd-o" role="menuitem" tabindex="0" data-act="${a}" data-fid="${a}"${off ? ` aria-disabled="true" data-tip="${esc(off)}"` : ''}>${ic(icon)}<span class="v">${t}<small>${sub}</small></span></div>`;
+  function saveMenuHtml() {
+    const sn = snapState();
+    return `<div class="menu-pop hub-menu" role="menu" style="top:calc(100% + 4px);right:0">${mItem('sm-snap', 'plus', 'Создать снимок…', 'Запомнить макет, чтобы потом к нему вернуться', sn.dead ? sn.why : '')}${mItem('sm-copy', 'folder', 'Копия проекта…', 'Проект и все фото одной папкой')}<div class="dd-sep"></div>${mItem('sm-move', homeInfo().has && homeInfo().kind === 'yandex' ? 'folder' : 'cloud', moveLabel(), homeInfo().has ? 'Проект переедет, прежняя копия останется' : 'Сейчас только в браузере')}</div>`;
   }
-  // Кнопки шапки: «Сохранить…» и стрелка.
+  function outMenuHtml() {
+    return `<div class="menu-pop hub-menu" role="menu" style="top:calc(100% + 4px);right:0">${mItem('sm-print', 'print', 'Для печати…', 'JPG 300 dpi, проверки, паспорт')}${mItem('sm-screen-all', 'image', 'Для экрана…', 'JPG, PNG, PDF, WebP')}${mItem('sm-screen', 'image', 'Этот разворот…', 'Один разворот файлом')}${mItem('sm-share', 'share', 'Поделиться…', 'Пакет книги или ссылка на макет')}</div>`;
+  }
+  const menuHtml = outMenuHtml;
+  // Кнопка «Сохранить» со стрелкой: быстрая запись (Ctrl+S) и меню о проекте. quick — подсказка, называющая дом.
+  function saveSplitHtml(quick) {
+    return `<span class="save-split" style="position:relative;display:inline-flex;flex-shrink:0"><span class="split"><button class="btn" data-act="save-file" data-fid="save-file" data-tour="save"${tip(quick)}>${ic('save')}Сохранить</button><button class="btn" data-act="save-menu" data-fid="save-menu" aria-haspopup="menu" aria-expanded="${ui.saveMenu === 'save'}" aria-label="${esc(tipText('save-more'))}"${tip('save-more')}>${ic('chev')}</button></span>${ui.saveMenu === 'save' ? saveMenuHtml() : ''}</span>`;
+  }
+  // Кнопка «Печать и экспорт» со стрелкой.
   function splitHtml() {
-    return `<span class="save-split" style="position:relative;display:inline-flex;flex-shrink:0"><span class="split"><button class="btn primary" data-act="save-open" data-fid="save-open" data-tour="print"${blocked() ? ` aria-disabled="true" data-tip="${esc(blocked())}"` : tip('save-as')}>${ic('download')}Сохранить…</button><button class="btn primary" data-act="save-menu" data-fid="save-menu" aria-haspopup="menu" aria-expanded="${!!ui.saveMenu}" aria-label="${esc(tipText('save-as-more'))}"${tip('save-as-more')}>${ic('chev')}</button></span>${ui.saveMenu ? menuHtml() : ''}</span>`;
+    return `<span class="save-split" style="position:relative;display:inline-flex;flex-shrink:0"><span class="split"><button class="btn primary" data-act="save-open" data-fid="save-open" data-tour="print"${blocked() ? ` aria-disabled="true" data-tip="${esc(blocked())}"` : tip('save-as')}>${ic('print')}Печать и экспорт</button><button class="btn primary" data-act="out-menu" data-fid="out-menu" aria-haspopup="menu" aria-expanded="${ui.saveMenu === 'out'}" aria-label="${esc(tipText('save-as-more'))}"${tip('save-as-more')}>${ic('chev')}</button></span>${ui.saveMenu === 'out' ? outMenuHtml() : ''}</span>`;
   }
 
-  return { open, openCopy, html, act, input, splitHtml, menuHtml };
+  return { open, openCopy, html, act, input, splitHtml, saveSplitHtml, menuHtml };
 }

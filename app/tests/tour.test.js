@@ -228,13 +228,13 @@ test('окошко: есть угол экрана без вырезов — о�
 
 test('§49: в шагах названы новые возможности', () => {
   const all = STEPS_DESKTOP.flatMap((s) => s.items.map((x) => x.t)).join(' | ');
-  for (const w of ['Собрать автоматически', 'Одна на разворот', 'потяните, чтобы переставить', 'дублирует', 'Листать книгу', 'поделиться', 'Настройки', 'Клавиши', 'RAW', 'Края панелей']) assert.ok(all.includes(w), w);
+  for (const w of ['Собрать автоматически', 'Одна на разворот', 'потяните, чтобы переставить', 'дублирует', 'Листать книгу', 'поделиться', 'Настройки', 'клавиши', 'RAW', 'Края панелей']) assert.ok(all.includes(w), w);
 });
 
 test('§49: у каждой цели с data-tour есть метка в разметке приложения', async () => {
   const { readFileSync } = await import('node:fs');
-  const src = ['../src/ui/main.js', '../src/ui/html.js'].map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')).join(' | ');
+  const src = ['../src/ui/main.js', '../src/ui/html.js', '../src/ui/savedlg.js'].map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')).join(' | ');
   const names = new Set(STEPS_DESKTOP.flatMap((s) => s.items.map((x) => x.target?.match(/data-tour=(\w+)/)?.[1]).filter(Boolean)));
-  assert.ok(names.size >= 9);
+  assert.ok(names.size >= 7);
   for (const n of names) assert.ok(src.includes(`data-tour="${n}"`) || src.includes(`tour: '${n}'`), `нет метки ${n}`);
 });

@@ -2,6 +2,8 @@
 // Решения — core/settings.js и core/presets.js; здесь состояние окна, шаги и разметка.
 
 import { esc, ic, tip, seg, plural } from './html.js';
+import { keysBodyHtml } from './keys.js';
+import { CURRENT } from '../core/releases.js';
 import { setField as setSetting, checkField, resetSection, isDefaultSection, writeSettings, RANGES } from '../core/settings.js';
 import { freeLine, usedLine, clearedText, cacheLine, bytesText } from '../core/storages.js';
 import { CAPS_GB, capBytes, readCapGb, writeCapGb } from '../core/photocache.js';
@@ -25,7 +27,7 @@ const NUM = {
 // outbox — очередь отправки (§51.17.1); sendNow() — «Отправить сейчас» для открытого проекта; openId() — номер открытой книги | null
 // openYd() — окно «Из Яндекс.Диска…» изнутри проекта (§51.17.2, §51.18.3)
 // cache() → кеш фото | null (нет OPFS); projectsSize() → { ok, bytes, count, over } | { ok:false, message } — «Занято проектами» (§51.16.4)
-export function createSettings({ ui, storage, render, shell, readOnly, source, valuesOf, summary, cloud, onConnected = () => {}, cache = () => null, projectsSize = null, outbox = null, sendNow = async () => {}, openId = () => null, openYd = () => {} }) {
+export function createSettings({ narrow = () => false, tourOff = () => false, ui, storage, render, shell, readOnly, source, valuesOf, summary, cloud, onConnected = () => {}, cache = () => null, projectsSize = null, outbox = null, sendNow = async () => {}, openId = () => null, openYd = () => {} }) {
   const dlg = () => (ui.dialog?.kind === 'settings' ? ui.dialog : null);
   const say = (d, kind, text, action = null) => { d.msg = text ? { kind, text, action } : null; };
 
@@ -316,12 +318,20 @@ export function createSettings({ ui, storage, render, shell, readOnly, source, v
   const capField = () => (cache() ? `<div class="field"><span class="lbl">Потолок кеша</span>${seg('cache-cap', String(readCapGb(storage)), CAPS_GB.map((g) => [String(g), `${g} ГБ`, 'cache-cap']), 'Потолок кеша')}</div>` : '');
   const clearBtn = (d) => (cache() ? `<button class="btn" data-act="cache-clear" data-fid="cache-clear"${tip('cache-clear')}>Очистить кеш</button>` : '');
 
+  // «О приложении» (§54.8): клавиши (на телефоне без них), обучение заново, версия и «Что нового».
+  function aboutTab() {
+    const keys = narrow() ? '' : `<div class="field"><span class="lbl">Горячие клавиши</span></div><div class="keys" style="max-height:340px;overflow:auto;padding-right:var(--s2)">${keysBodyHtml()}</div>`;
+    const tour = `<div class="storrow">${ic('q')}<div class="tx"><b>Обучение</b><small>Короткий показ: где что лежит. Книга при этом не меняется</small></div><button class="btn" data-act="tour-start" data-fid="tour-start"${tourOff() ? ' aria-disabled="true"' : ''}${tip('tour')}>Показать заново</button></div>`;
+    const ver = `<div class="storrow">${ic('info')}<div class="tx"><b>Версия ${esc(CURRENT)}</b><small>Что изменилось в каждой версии</small></div><button class="btn" data-act="news-open" data-fid="news-open"${tip('version')}>Что нового</button></div>`;
+    return `${keys}${tour}${ver}`;
+  }
+
   function html() {
     const d = dlg(); if (!d) return '';
     const fail = ui.setStoreFail || ui.presetErr;
-    const body = `${seg('settings-tab', d.tab, [['presets', 'Пресеты цвета'], ['check', 'Проверка книги'], ['storage', 'Хранилища']], 'Раздел настроек', { stretch: true })}
+    const body = `${seg('settings-tab', d.tab, [['presets', 'Пресеты цвета'], ['check', 'Проверка книги'], ['storage', 'Хранилища'], ['about', 'О приложении']], 'Раздел настроек', { stretch: true })}
       ${fail ? banner('bad', STORE_FAIL) : ''}${d.msg ? banner(d.msg.kind, d.msg.text, d.msg.action) : ''}
-      ${d.tab === 'check' ? checkTab(d) : d.tab === 'storage' ? storageTab(d) : presetsTab(d)}`;
+      ${d.tab === 'check' ? checkTab(d) : d.tab === 'storage' ? storageTab(d) : d.tab === 'about' ? aboutTab() : presetsTab(d)}`;
     return shell('Настройки', body, '<button class="btn primary" data-act="dlg-cancel" data-fid="dlg-ok" data-primary>Готово</button>', true);
   }
 

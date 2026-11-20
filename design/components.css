@@ -13,6 +13,9 @@
 .firstrun .row{flex-wrap:wrap;justify-content:center}
 .spread .g.flap{background:var(--guide-flap)}
 .spread .g.barcode{background:var(--guide-barcode);outline:2px dashed var(--bad);outline-offset:-2px}
+.spread .g.spine{top:0;bottom:0;background:var(--guide-spine)}
+.spread .g.page{border:1px dashed var(--guide-fold)}
+@container (max-width:600px){.spread .tag.z{display:none}}
 .spread .g.vline{top:0;bottom:0;border-left:2px solid var(--guide-fold);width:0}
 .spread .g.vsafe{top:0;bottom:0;border-left:1px dashed var(--guide-safe);width:0}
 .cropghost{position:absolute;opacity:.4;z-index:1;background-size:cover;pointer-events:none}
@@ -36,7 +39,6 @@ svg.ic{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-wid
 .btn.choice:not([disabled]):hover{border-color:var(--accent)}
 .btn.choice[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
 .btn.choice[disabled]{opacity:.4;cursor:not-allowed}
-.btn.round{border-radius:var(--r-pill);width:48px;height:48px;padding:0}
 .btn[disabled],.btn.disabled{opacity:.5;cursor:not-allowed}
 .btn.sm{padding:0 var(--s2)}
 
@@ -86,9 +88,7 @@ svg.ic{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-wid
 .float .prog{width:64px;height:4px;border-radius:var(--r-pill);background:var(--line);overflow:hidden}
 .float .prog i{display:block;height:100%;background:var(--accent)}
 .float.top{top:var(--s2);right:var(--s3)}
-.float.bl{left:var(--s3);bottom:var(--s3)}
 .float.br{right:var(--s3);bottom:var(--s3)}
-.float.bc{left:50%;bottom:var(--s3);transform:translateX(-50%);padding:0;background:none;box-shadow:none}
 .seg{display:inline-flex;padding:2px;gap:2px;border-radius:var(--r-seg);background:var(--surface-2)}
 .seg button{min-height:calc(var(--hit) - 4px);padding:0 var(--s3);border:0;border-radius:var(--r2);background:transparent;font-size:var(--fs-xs);font-weight:700;color:var(--text-muted);cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--press);color:var(--text)}
@@ -148,6 +148,9 @@ svg.ic{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-wid
 .thumb:hover .acts,.thumb[aria-current="true"] .acts{display:flex}
 .thumb .tc{position:absolute;background-size:cover}
 .film .add{flex:none}
+.thumb.add .box{display:grid;place-items:center;background:transparent;box-shadow:none;border:2px dashed var(--line-strong);color:var(--text-muted)}
+.thumb.add:hover .box,.thumb.add:focus-visible .box{border-color:var(--accent);color:var(--accent);background:var(--hover)}
+.thumb.add[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
 /* перенос разворота в ленте (логика §21): двигаются только готовые миниатюры через transform */
 .thumb[data-sort]{cursor:grab}
 .film.sorting,.film.sorting .thumb{cursor:grabbing}
@@ -493,10 +496,7 @@ svg.ic{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-wid
 .lblh{flex:1 1 auto;min-width:0}
 .topbar .fmt,.topbar .savestate{display:block;line-height:var(--hit);min-width:0}
 .topbar .title{flex:0 1 200px}
-.float.bl{gap:var(--s2)}
-.hintbar-in{display:inline-flex;align-items:center;gap:var(--s1);padding:0 var(--s2);min-height:calc(var(--hit) - 4px);color:var(--text-muted);cursor:help}
-.pvk kbd,.hintbar-in kbd{font:700 12px var(--font-ui);padding:1px 6px;border-radius:var(--r1);background:var(--hover);color:var(--text)}
-.hintbar-in:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:var(--r2)}
+.pvk kbd{font:700 12px var(--font-ui);padding:1px 6px;border-radius:var(--r1);background:var(--hover);color:var(--text)}
 
 .app.narrow .mini-tabs .tab{min-width:0;padding:var(--s2) 0;gap:2px;font-size:var(--fs-xs)}
 .app.narrow .mini-tabs .tab span{white-space:nowrap}
@@ -514,7 +514,6 @@ svg.ic{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-wid
 .app.narrow .topbar .title{flex:1 1 0;min-width:0}
 /* узкая сцена (~1100 px экрана): плашка с клавишами уходит, остаётся в подсказке на ленте */
 .main{container-type:inline-size}
-@container (max-width:640px){.hintbar-in{display:none}}
 
 /* телефон: число замечаний — значком поверх иконки, кнопка остаётся 44×44 и название книги не сжимается */
 .app.narrow .topbar .btn:has(>.badge){position:relative;padding:0;width:var(--hit);justify-content:center}
@@ -672,7 +671,6 @@ svg.ic{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-wid
 .topbar .savestate:has(.btn){overflow:visible}
 
 /* Плашка версии и окно «Что нового» (Логика §53) */
-.vplate{color:var(--text-muted);font-weight:600;font-variant-numeric:tabular-nums}
 .rels{display:flex;flex-direction:column;gap:var(--s4)}
 .rel h4{display:flex;align-items:center;gap:var(--s2);margin:0 0 var(--s2);font-size:var(--fs-md);font-weight:700}
 .rel h4 .d{color:var(--text-muted);font-weight:400}

@@ -292,7 +292,7 @@ function formatField(cx) {
   return `<div class="field">${lblh('Формат', 'format')}<div class="fmtpick" role="radiogroup" aria-label="Формат">${tiles}</div>${hint}</div>`;
 }
 
-// Раздел «Снимки» (ЛОГИКА §25.4): кнопка «Сохранить снимок» и список; cx.snaps — { list, ask, edit, idb, ro, msg }.
+// Раздел «Снимки» (ЛОГИКА §25.4, §54.2): список; создаётся снимок меню у «Сохранить» в шапке; cx.snaps — { list, ask, edit, idb, ro, msg }.
 function snapRow(x, i, { ask, edit, ro }) {
   if (x.bad) return `<li class="bad"><span class="sn-th"></span><span class="sn-main"><span class="sn-name"><button data-fid="sn-n-${esc(x.id)}" disabled>Снимок</button></span><span class="sn-meta">Снимок повреждён</span></span><span class="sn-act"><button class="btn icon ghost danger" data-act="snap-ask" data-id="${esc(x.id)}" data-fid="sn-d-${esc(x.id)}" aria-label="${esc(TP['snap-del'][0])}"${tip('snap-del', 'top')}>${ic('trash')}</button></span></li>`;
   const P = 'data:image/jpeg;base64,';
@@ -310,14 +310,12 @@ function snapsBody(cx) {
   const sn = cx.snaps;
   const manual = sn.list.filter((x) => !x.bad && !x.auto).length;
   const full = manual >= SNAP.manual;
-  const dead = !sn.idb || full || sn.ro;
-  const save = `<button class="btn primary" data-act="snap-save" data-fid="snap-save"${dead ? ' aria-disabled="true"' : ''}${tip(full ? 'snap-limit' : 'snap-save')}>${ic('save')}Сохранить снимок</button>`;
   const warn = sn.idb ? (sn.ro ? banner('info', 'Книга только для чтения: снимки не создаются и не возвращаются') : '') : banner('warn', 'В этом режиме браузер не хранит снимки. Сохраняйте книгу в файл');
   const note = sn.msg ? banner(sn.msg.kind, esc(sn.msg.text)) : '';
   const body = !sn.idb ? '' : sn.list.length
     ? `<ul class="snaps">${sn.list.map((x, i) => snapRow(x, i, { ask: sn.ask, edit: sn.edit, ro: sn.ro })).join('')}</ul>`
-    : (sn.loaded ? '<span class="hint">Снимков пока нет. Сохраните снимок перед большой правкой: к нему можно вернуться</span>' : '<span class="hint">Читаю снимки…</span>');
-  return `${warn}${note}${save}${body}${full ? `<span class="hint">${SNAP.manual} из ${SNAP.manual}: чтобы сохранить новый снимок, удалите ненужный</span>` : ''}`;
+    : (sn.loaded ? '<span class="hint">Снимков пока нет. Создайте снимок перед большой правкой: меню у кнопки «Сохранить»</span>' : '<span class="hint">Читаю снимки…</span>');
+  return `${warn}${note}<span class="hint">Снимок запоминает макет книги без файлов фото. Он хранится в этом браузере, в файл книги не входит</span>${body}${full ? `<span class="hint">${SNAP.manual} из ${SNAP.manual}: чтобы сохранить новый снимок, удалите ненужный</span>` : ''}`;
 }
 
 export const snapsAcc = (cx) => acc(cx.ui.open, 'snap', 'Снимки', String(cx.snaps.list.length), snapsBody(cx), 'snap');
