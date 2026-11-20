@@ -132,7 +132,7 @@ function txt2(style,text,font,size,color){return `<div class="txt" style="${styl
 
 /* ---------- блоки приложения ---------- */
 const HOME_TXT={folder:'Сохранено в папку «Зарайск» · 14:20',browser:'Есть в браузере, в файл не сохранено',cloud:'Сохранено в Яндекс.Диск «Зарайск» · 14:20',download:'Сохранено в браузере · 14:20'};
-const VER='1.2';
+const VER='1.3';
 function topbar({title='Осенний Зарайск 2026',fmt='30×20 · корешок 12 мм',save,home='folder',state,access=false,act,checks=3,narrow=false,bad=false}={}){
  /* дом проекта (ЛОГИКА §51.1): folder | browser | cloud | download (Firefox/Safari); состояние: ok | busy | dirty | access | cloud | err */
  let text=save??HOME_TXT[home];
@@ -1043,24 +1043,25 @@ const tourDesk=(i,o={})=>desktop({overlay:tourLayer(TD,i,o),theme:o.theme,...(o.
 const tourPhone=(over,tab=0)=>app({w:390,h:844,narrow:true,tabAt:tab,mainH:`<section class="main" style="padding:var(--s3)"><div style="width:100%">${spread({layout:'three',items:[1,2,3]})}</div></section>`,filmH:film({count:16,cur:3,cap:2}),overlay:over});
 /* W1 (Логика §53): номер версии и окно «Что нового» */
 const REL={
- '1.3':{d:'05.12.2026',i:['Пример: новая возможность из версии 1.3','Пример: ещё одно изменение']},
+ '1.4':{d:'05.12.2026',i:['Пример: новая возможность из версии 1.4','Пример: ещё одно изменение']},
+ '1.3':{d:'20.11.2026',i:['Книгу, которой поделились ссылкой на папку Яндекс.Диска, можно открыть по ссылке, без входа в Яндекс','В «Поделиться» у открытого доступа появилась «Ссылка для конструктора»: она открывает книгу прямо в приложении']},
  '1.2':{d:'20.11.2026',i:['Автосохранение: в «Настройки» выбирается, как часто сохранять; кружок у названия показывает несохранённое','«Поделиться»: ссылка на проект в Яндекс.Диске — открыть доступ, скопировать, закрыть','В шапке две кнопки: «Сохранить» и «Печать и экспорт»; снимок и копия проекта — в меню «Сохранить»','Название книги меняется карандашом рядом с ним; «О приложении» — в «Настройки»']},
  '1.1':{d:'19.11.2026',i:['Проекты можно хранить в Яндекс.Диске: «Сохранить» отправляет только новое','Нет сети или места: правки ждут в очереди и уходят, когда связь вернётся','«Все проекты»: книги из браузера, папки и Яндекс.Диска в одном списке','«Перенести проект…» между браузером, папкой и Яндекс.Диском','Раскладка «Одна на разворот» всегда в списке: из «По страницам» она сама включает режим на весь разворот','Плашка с номером версии и это окно «Что нового»']},
  '1.0':{d:'12.11.2026',i:['Пример: первый выпуск']},
 };
 const relBlock=(v,{head=true,cur=false}={})=>`<section class="rel">${head?`<h4><b>Версия ${v}</b><span class="d">${REL[v].d}</span>${cur?'<span class="badge info txt">У вас</span>':''}</h4>`:`<span class="rel-date">${REL[v].d}</span>`}<ul>${REL[v].i.map(t=>`<li>${t}</li>`).join('')}</ul></section>`;
 const newsFoot=`<button class="btn primary" data-primary>Понятно</button>`;
-const newsOne=`<div class="rels">${['1.2','1.1'].map(v=>relBlock(v,{cur:v==='1.2'})).join('')}</div>`;
-const newsAll=`<div class="rels">${['1.3','1.2','1.1'].map(v=>relBlock(v,{cur:v==='1.2'})).join('')}</div>`;
+const newsOne=`<div class="rels">${['1.3','1.2'].map(v=>relBlock(v,{cur:v==='1.3'})).join('')}</div>`;
+const newsAll=`<div class="rels">${['1.4','1.3','1.2','1.1'].map(v=>relBlock(v,{cur:v==='1.3'})).join('')}</div>`;
 const withOver=(html,over)=>html.replace(/<\/div>$/,over+'</div>');
-board('W1','Номер версии и «Что нового»','Логика §53 (`whatsnew`)','Номер версии: в редакторе — «Настройки» → «О приложении» (строка «Версия 1.2» с кнопкой «Что нового»; из шапки редактора плашка убрана 20.11.2026, §54.8); на странице «Все проекты» плашка «v1.2» справа от «Настройки» остаётся; на телефоне только на странице «Все проекты». После обновления при первом открытии один раз появляется окно «Что нового в версии …» со всеми версиями списком, новая сверху, у текущей метка «У вас». Нажатие на плашку открывает тот же список. Окно не появляется на самом первом входе (там вопрос об обучении), при занятом экране оно ждёт.',[
- frame('После обновления сейчас: две версии, 1.2 и 1.1',1440,900,desktop({overlay:dlg('Что нового в версии 1.2',newsOne,newsFoot,{wide:true})})),
- frame('Когда версий станет несколько: все сверху вниз, без «Все версии» (текст 1.3 для примера)',1440,900,desktop({overlay:dlg('Что нового в версии 1.3',newsAll,newsFoot,{wide:true})})),
+board('W1','Номер версии и «Что нового»','Логика §53 (`whatsnew`)','Номер версии: в редакторе — «Настройки» → «О приложении» (строка «Версия 1.3» с кнопкой «Что нового»; из шапки редактора плашка убрана 20.11.2026, §54.8); на странице «Все проекты» плашка «v1.3» справа от «Настройки» остаётся; на телефоне только на странице «Все проекты». После обновления при первом открытии один раз появляется окно «Что нового в версии …» со всеми версиями списком, новая сверху, у текущей метка «У вас». Нажатие на плашку открывает тот же список. Окно не появляется на самом первом входе (там вопрос об обучении), при занятом экране оно ждёт.',[
+ frame('После обновления сейчас: две версии, 1.3 и 1.2',1440,900,desktop({overlay:dlg('Что нового в версии 1.3',newsOne,newsFoot,{wide:true})})),
+ frame('Когда версий станет несколько: все сверху вниз, без «Все версии» (текст 1.4 для примера)',1440,900,desktop({overlay:dlg('Что нового в версии 1.4',newsAll,newsFoot,{wide:true})})),
  frame('Из плашки: тот же список, кнопка «Закрыть»',1440,720,withOver(homeScreen(1440,720),dlg('Что нового',newsAll,'<button class="btn primary" data-primary>Закрыть</button>',{wide:true}))),
  frame('Плашка в шапке редактора: справа от «?»',1440,300,plain(1440,300,`<div class="app" style="display:block;width:100%;height:52px;position:relative">${topbar()}</div><div style="display:flex;justify-content:flex-end;padding:var(--s4) 330px 0 0"><div class="tip static" role="presentation">${TP.version[0]}</div></div>`)),
  frame('Страница «Все проекты»: плашка справа от «Настройки»',1440,560,homeScreen(1440,560)),
- frame('Телефон 390, тёмная: плашка и окно нижним листом',390,760,withOver(homeScreen(390,760,{narrow:true}),drawer('Что нового в версии 1.2',`<div style="padding:0 var(--s4) var(--s3)">${newsOne}</div><div class="row" style="padding:0 var(--s4) var(--s4);gap:var(--s2)"><button class="btn primary" style="flex:1" data-primary>Понятно</button></div>`))),
- frame('Светлая тема: «Что нового в версии 1.2»',1440,900,desktop({overlay:dlg('Что нового в версии 1.2',newsOne,newsFoot,{wide:true}),theme:'light'})),
+ frame('Телефон 390, тёмная: плашка и окно нижним листом',390,760,withOver(homeScreen(390,760,{narrow:true}),drawer('Что нового в версии 1.3',`<div style="padding:0 var(--s4) var(--s3)">${newsOne}</div><div class="row" style="padding:0 var(--s4) var(--s4);gap:var(--s2)"><button class="btn primary" style="flex:1" data-primary>Понятно</button></div>`))),
+ frame('Светлая тема: «Что нового в версии 1.3»',1440,900,desktop({overlay:dlg('Что нового в версии 1.3',newsOne,newsFoot,{wide:true}),theme:'light'})),
 ]);
 board('O1','Обучение при первом входе','Логика §24, §17.3 (`tour`)','Первый вход в редактор: окно «Хотите пройти обучение?». Согласие запускает тур из шести шагов: блок подсвечивается (затемнение с вырезом и кольцом), рядом окошко с шагом, подсказками (до четырёх, у разных блоков они помечены номерами), полосой прогресса и кнопками. «Пропустить» и Esc выходят в любой момент; ответ запоминается в этом браузере. Повторно тур запускает кнопка «?» в шапке (на телефоне — «Показать обучение» в «Книга»). Тур ничего не меняет в книге.',[
  frame('Первый вход: вопрос «Хотите пройти обучение?»',1440,900,desktop({overlay:askDlg()})),
@@ -1724,7 +1725,7 @@ board('V5','Фото и папка проекта; Яндекс.Диск как 
  frame('Телефон 390: итог перед добавлением',390,844,addDlg(addSummary([['Новых','24'],['Уже в проекте','3'],['Скопируется','0,9 ГБ']]),`<button class="btn">Отмена</button><button class="btn primary">Добавить 24</button>`,'Добавить фото',{w:390,h:844})),
  frame('Светлая тема',1440,720,addDlg(addSummary([['Новых','24'],['Уже в проекте','3 · пропускаем'],['Скопируется','0,9 ГБ']]),`<button class="btn">Отмена</button><button class="btn primary">Добавить 24</button>`).replace('data-theme="dark"','data-theme="light"')),
 ]);
-const GROUPS=[['Сохранение и проекты',['V1','V2','V3','V4','V5']],['Рабочий экран',['A1','A2','A3','A4','A5','A7','A6','O1','U1']],['Обложка',['B1','B2','J2']],['Книга и файлы',['C1','C2','N1','S1','P1','P2','P3','P4','C3','C4','C5','C6','K1']],['Панели и холст',['H1','H2','J1','L1','M1','K2','T1','T2','T3','Q1','Q2','Q3']],['Фото и экспорт',['R1','R2','R3']],['Листалка и форматы',['I2','I1']],['Система',['D2','D1','E1','F1','G1','W1']]];
+const GROUPS=[['Сохранение и проекты',['V1','V2','V3','V4','V5','V6','V7','V8']],['Рабочий экран',['A1','A2','A3','A4','A5','A7','A6','O1','U1']],['Обложка',['B1','B2','J2']],['Книга и файлы',['C1','C2','N1','S1','P1','P2','P3','P4','C3','C4','C5','C6','K1']],['Панели и холст',['H1','H2','J1','L1','M1','K2','T1','T2','T3','Q1','Q2','Q3']],['Фото и экспорт',['R1','R2','R3']],['Листалка и форматы',['I2','I1']],['Система',['D2','D1','E1','F1','G1','W1']]];
 /* ---------- §55: автосохранение, кружок, доступ к проекту в облаке ---------- */
 const autoBlock=({on=true,min='2',err='',dis=''}={})=>`<div class="field"><span class="lbl" style="font-size:var(--fs-sm);color:var(--text)"${tip('set-autosave')}>Автосохранение</span></div>
  <label class="check"${dis?' aria-disabled="true"':''}><input type="checkbox"${on&&!dis?' checked':''}${dis?' disabled':''}>Сохранять проект автоматически</label>
@@ -1737,13 +1738,14 @@ const SH_WHO='Любой, у кого есть ссылка, сможет отк
 const shCloud=(st)=>{
  const row=(small,btn='')=>`<div class="storrow">${ic('link')}<div class="tx"><b>Ссылка на проект в Яндекс.Диске</b><small>${small}</small></div>${btn}</div>`;
  const open=`<div class="field"><input class="inp" readonly value="${URL_SAMPLE}" aria-label="Ссылка на проект"></div><div class="row"><button class="btn primary">${ic('link')}Скопировать ссылку</button><button class="btn"${tip('share-cloud-close')}>Закрыть доступ</button></div>`;
+ const appRow=`<div class="storrow">${ic('link')}<div class="tx"><b>Ссылка для конструктора</b><small>Открывает книгу в этом приложении: без входа в Яндекс, даже на телефоне</small></div><button class="btn"${tip('share-cloud-app')}>Скопировать</button></div>`;
  const go=(t)=>`<div class="row"><button class="btn primary"${tip('share-cloud-link')}>${ic('link')}${t}</button></div>`;
  const OPEN_SMALL='Доступ открыт: по ссылке можно смотреть папку проекта и скачивать файлы без входа';
  if(st==='closed')return row(SH_WHO)+go('Открыть доступ и скопировать ссылку');
  if(st==='dirty')return row(SH_WHO)+bnr('info','Есть несохранённые изменения: перед открытием доступа проект будет сохранён в Яндекс.Диск')+go('Сохранить, открыть доступ и скопировать ссылку');
- if(st==='open')return row(OPEN_SMALL)+open;
- if(st==='copied')return row(OPEN_SMALL)+bnr('ok','Ссылка скопирована')+open;
- if(st==='nocopy')return row('Доступ открыт')+bnr('warn','Скопируйте адрес из поля: браузер не дал записать его в буфер')+open;
+ if(st==='open')return row(OPEN_SMALL)+open+appRow;
+ if(st==='copied')return row(OPEN_SMALL)+bnr('ok','Ссылка скопирована')+open+appRow;
+ if(st==='nocopy')return row('Доступ открыт')+bnr('warn','Скопируйте адрес из поля: браузер не дал записать его в буфер')+open+appRow;
  if(st==='closed-ok')return row('Любой, у кого есть ссылка, сможет открыть папку проекта и скачать книгу и все фото')+bnr('ok','Доступ закрыт. Прежняя ссылка больше не работает')+go('Открыть доступ и скопировать ссылку');
  if(st==='check')return row('Проверяю доступ…')+`<div class="row"><button class="btn primary" aria-disabled="true">${ic('link')}Открыть доступ и скопировать ссылку</button></div>`;
  if(st==='net')return row(SH_WHO)+bnr('warn','Нет связи с Яндекс.Диском. Доступ не изменён')+`<div class="row"><button class="btn">Повторить</button></div>`;
@@ -1790,6 +1792,37 @@ board('V7','«Поделиться»: доступ к проекту в Янде
  frame('Проект в папке или в браузере: блок предлагает переехать, ссылка на макет остаётся',1440,860,shDlg('nocloud',{js:true})),
  frame('Телефон 390: доступ открыт',390,844,sv('Сохранить: поделиться',shCloud('open'),'<button class="btn">Закрыть</button>',{w:390,h:844})),
  frame('Светлая тема: доступ открыт',1440,860,shDlg('open',{theme:'light'})),
+]);
+
+/* ---------- §56: открыть книгу по ссылке на папку в Яндекс.Диске ---------- */
+const YD_LINK='https://disk.yandex.ru/d/Ab3kL9xQw2Zpm';
+const ydField=(v='',err='')=>`<div class="field"><label>Ссылка на папку</label><input class="inp${err?' err':''}" value="${v}" placeholder="https://disk.yandex.ru/d/…"${err?' aria-invalid="true"':''} aria-label="Ссылка на папку Яндекс.Диска">${err?`<span class="hint err" role="alert">${err}</span>`:''}</div><span class="hint">Ссылку присылает тот, кто открыл доступ в «Поделиться». Открывайте только ссылки от тех, кому доверяете</span>`;
+const ydFoot=(main='Проверить',off=false)=>`<button class="btn">Отмена</button><button class="btn primary"${off?' aria-disabled="true"':''}>${main}</button>`;
+const ydDlg=(body,foot,{w=1440,h=720,theme,close=true}={})=>{const o=sv('Открыть по ссылке Яндекс.Диска',body,foot,{w,h,close});return theme?o.replace('data-theme="dark"',`data-theme="${theme}"`):o;};
+const ydAsk=(big=false)=>`<div class="storrow">${ic('book')}<div class="tx"><b>Осенний Зарайск</b><small>35 фото, ${big?'1,3 ГБ':'412 МБ'}. Будет скачано в браузер, на Диске ничего не меняется</small></div></div>${big?bnr('info','Это много: на телефоне и по мобильной сети лучше дождаться Wi-Fi'):''}<span class="hint">Откроется как новая книга: правки на Диск не уходят. Фото в браузере не запоминаются, после перезагрузки нужна эта же ссылка</span>`;
+const ydRun=(t,pct)=>`<div class="bar"><i style="width:${pct}%"></i></div><p style="margin:0">${t}</p>`;
+const ydErr=(t,retry=false)=>ydField(YD_LINK)+bnr('warn',t,retry?'<button class="btn">Повторить</button>':'');
+board('V8','Открыть книгу по ссылке на папку в Яндекс.Диске','Логика §56','Новый способ получить книгу: ссылка на папку проекта из «Поделиться» (§55.4). Пункт «По ссылке Яндекс.Диска…» стоит в меню открытия проекта рядом с «Пакет книги…», в том числе на телефоне, или ссылка из «Поделиться» с #yd= открывает то же окно с уже вставленным адресом. Вход в Яндекс не нужен, Диск не подключается. Сначала проверка ссылки, потом размер и согласие, потом скачивание с кнопкой «Остановить»; книга открывается как новая копия, наполовину ничего не открывается. Ошибки не меняют ничего. В «Поделиться» при открытом доступе добавлена строка «Ссылка для конструктора».',[
+ frame('Шаг 1. Ссылка: пусто',1440,720,ydDlg(ydField(),ydFoot('Проверить',true))),
+ frame('Шаг 1. Ссылка вставлена',1440,720,ydDlg(ydField(YD_LINK),ydFoot())),
+ frame('Не ссылка Яндекс.Диска (без сети)',1440,720,ydDlg(ydField('https://example.com/book','Это не ссылка Яндекс.Диска. Вставьте адрес вида disk.yandex.ru/d/…'),ydFoot())),
+ frame('Шаг 2. Проверяю ссылку',1440,720,ydDlg(ydRun('Проверяю ссылку…',20),'<button class="btn">Отмена</button>',{close:false})),
+ frame('Шаг 3. Размер и согласие',1440,720,ydDlg(ydAsk(),ydFoot('Скачать и открыть'))),
+ frame('Шаг 3. Много: предупреждение про Wi-Fi',1440,720,ydDlg(ydAsk(true),ydFoot('Скачать и открыть'))),
+ frame('Шаг 4. Скачивание',1440,720,ydDlg(ydRun('Читаю книгу: 12 из 35',34),'<button class="btn">Остановить</button>',{close:false})),
+ frame('Итог: книга открыта (баннер на экране)',1440,160,`<div class="app no-panel" data-theme="dark" style="width:1440px;padding:12px;box-sizing:border-box;display:block">${bnr('ok','Готовая книга открыта: Осенний Зарайск')}</div>`),
+ frame('Итог: не нашлось части фото',1440,160,`<div class="app no-panel" data-theme="dark" style="width:1440px;padding:12px;box-sizing:border-box;display:block">${bnr('warn','Готовая книга открыта: Осенний Зарайск. Не найдено 2 фото','<button class="btn">Указать папку</button>')}</div>`),
+ frame('Ссылка не работает: доступ закрыт или папку удалили',1440,720,ydDlg(ydErr('Ссылка не работает: доступ закрыт или папку удалили. Попросите прислать новую'),ydFoot())),
+ frame('В папке нет проекта',1440,720,ydDlg(ydErr('В этой папке нет проекта конструктора. Нужна ссылка на папку проекта'),ydFoot())),
+ frame('Нет связи: ничего не открыто',1440,720,ydDlg(ydErr('Нет связи с Яндекс.Диском. Ничего не открыто',true),ydFoot())),
+ frame('Диск не отвечает',1440,720,ydDlg(ydErr('Яндекс.Диск не отвечает. Повторите позже',true),ydFoot())),
+ frame('Диск ограничил скачивание',1440,720,ydDlg(ydErr('Яндекс.Диск ограничил скачивание по этой ссылке. Попробуйте позже',true),ydFoot())),
+ frame('Файлы не скачались',1440,720,ydDlg(ydErr('Не удалось скачать файлы по ссылке. Попробуйте ещё раз или скачайте папку с Диска и откройте её через «Открыть пакет»',true),ydFoot())),
+ frame('Остановлено человеком',1440,160,`<div class="app no-panel" data-theme="dark" style="width:1440px;padding:12px;box-sizing:border-box;display:block">${bnr('info','Остановлено. Книга не открыта')}</div>`),
+ frame('Телефон 390: согласие',390,844,ydDlg(ydAsk(true),ydFoot('Скачать и открыть'),{w:390,h:844})),
+ frame('Телефон 390: ошибка',390,844,ydDlg(ydErr('Нет связи с Яндекс.Диском. Ничего не открыто',true),ydFoot(),{w:390,h:844})),
+ frame('Светлая тема: согласие',1440,720,ydDlg(ydAsk(),ydFoot('Скачать и открыть'),{theme:'light'})),
+ frame('«Поделиться»: строка «Ссылка для конструктора» при открытом доступе',1440,860,shDlg('open')),
 ]);
 function render(){
  const nav=document.getElementById('nav'),root=document.getElementById('boards');

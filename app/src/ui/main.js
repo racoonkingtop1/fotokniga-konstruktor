@@ -66,7 +66,9 @@ import { toLink, whenText, FILE_EXT, openText } from '../core/savefile.js';
 import { LIMITS as SNAP, reasonName, compare as snapCompare, missingPhotos, autoFailText, metaLine as snapMeta } from '../core/snapshots.js';
 import { createSnaps } from './snaps.js';
 import { planPackage, packageFolderName, parseBookHash, mbText, MSG as PKG_MSG, MANIFEST, readManifest } from '../core/package.js';
-import { canWriteDir, writePackage, openPackageDir, openPackageHttp, loadPackage } from './share.js';
+import { canWriteDir, writePackage, openPackageDir, openPackageHttp, openPackageYd, loadPackage } from './share.js';
+import { createYandexPublic } from '../core/yandex.js';
+import { parseYdLink, parseYdHash, ydAppLink, YD_MSG, sizeText } from '../core/ydpublic.js';
 import { createReorder } from './reorder.js';
 import { createTour } from './tour.js';
 import { createWhatsNew, newsHtml } from './whatsnew.js';
@@ -300,7 +302,7 @@ async function boot() {
     ui, idb, persist, homeUi, outbox, render: () => render(), shell: (...a) => dlgShell(...a), say: (...a) => say(...a), profile: resolve,
     isNarrow: () => isNarrow(), afterOpen: (...a) => afterOpen(...a), cloudOn: () => cloud.connected(), cloudReady: () => cloud.ready(),
     openSample: () => persist.openNew(buildSample(resolve(DEFAULT_FORMAT))).then((r) => afterOpen(r, 'Открыта копия примера')),
-    openFile: () => openFilePicker(), openPackage: () => openPackagePicker(),
+    openFile: () => openFilePicker(), openPackage: () => openPackagePicker(), openLink: () => ydOpen(),
     cloudRoot: () => (cloud.connected() ? ydfs.root() : null), openYd: () => void ydb.open(),
   });
   // «Из Яндекс.Диска…» (§51.17.2): обзор проектов папки приложения.
@@ -964,6 +966,7 @@ async function boot() {
     if (d.kind === 'mylayout') return myLayoutHtml(d);
     if (d.kind === 'preset') return presetHtml(d);
     if (d.kind === 'settings') return settings.html();
+    if (d.kind === 'ydlink') return ydLinkHtml(d);
     if (d.kind === 'openerr') {
       return `<div class="scrim" data-act="dlg-cancel-bg"><div class="dialog" role="dialog" aria-modal="true" aria-label="Книга не открылась"><div class="dh"><h3>Книга не открылась</h3>${btn('close', 'close', { id: 'dlg-cancel' })}</div>
         <div class="db"><div class="banner bad">${ic('warn')}<span class="t">${esc(d.text)}</span></div>${d.name ? `<span class="hint">${esc(d.name)}</span>` : ''}</div>
@@ -1411,6 +1414,7 @@ async function boot() {
   // Блок «Ссылка на проект в Яндекс.Диске» (§55.4); состояния — d.cl.st, тексты — core/sharecloud.js.
   const clBnr = (k, t, b = '') => `<div class="banner ${k}">${ic(k === 'ok' ? 'check' : k === 'info' ? 'info' : 'warn')}<span class="t">${esc(t)}</span>${b}</div>`;
   const clBtn = (act, label, cls = '', k = '', off = false) => `<button class="btn${cls}" data-act="${act}" data-fid="${act}"${k ? tip(k) : ''}${off ? ' aria-disabled="true"' : ''}>${label}</button>`;
+  const appRow = (c) => `<div class="storrow">${ic('link')}<div class="tx"><b>Ссылка для конструктора</b><small>${esc(c.appMsg ?? 'Открывает книгу в этом приложении: без входа в Яндекс, даже на телефоне')}</small></div>${clBtn('share-cloud-app', 'Скопировать', '', 'share-cloud-app')}</div>`;
   function cloudShareHtml(d) {
     const c = d.cl; const st = c.st;
     const row = (small) => `<div class="storrow">${ic('link')}<div class="tx"><b>Ссылка на проект в Яндекс.Диске</b><small>${esc(small)}</small></div></div>`;
@@ -1421,9 +1425,9 @@ async function boot() {
       case 'check': return `${row('Проверяю доступ…')}${go('Открыть доступ и скопировать ссылку', true)}`;
       case 'closed': return row(WHO) + go('Открыть доступ и скопировать ссылку');
       case 'dirty': return row(WHO) + clBnr('info', 'Есть несохранённые изменения: перед открытием доступа проект будет сохранён в Яндекс.Диск') + go('Сохранить, открыть доступ и скопировать ссылку');
-      case 'open': return row(OPEN_TEXT) + field;
-      case 'copied': return row(OPEN_TEXT) + clBnr('ok', 'Ссылка скопирована') + field;
-      case 'nocopy': return row('Доступ открыт') + clBnr('warn', 'Скопируйте адрес из поля: браузер не дал записать его в буфер') + field;
+      case 'open': return row(OPEN_TEXT) + field + appRow(c);
+      case 'copied': return row(OPEN_TEXT) + clBnr('ok', 'Ссылка скопирована') + field + appRow(c);
+      case 'nocopy': return row('Доступ открыт') + clBnr('warn', 'Скопируйте адрес из поля: браузер не дал записать его в буфер') + field + appRow(c);
       case 'closed-ok': return row(WHO) + clBnr('ok', 'Доступ закрыт. Прежняя ссылка больше не работает') + go('Открыть доступ и скопировать ссылку');
       case 'net': return row(WHO) + clBnr('warn', 'Нет связи с Яндекс.Диском. Доступ не изменён') + retry;
       case 'auth': return row(WHO) + clBnr('warn', 'Яндекс.Диск не подключён', clBtn('share-cloud-connect', 'Подключить в настройках'));
@@ -1520,6 +1524,10 @@ async function boot() {
     d.cl.url = r.url;
     return clCopy(d);
   }
+  async function clCopyApp(d) {
+    try { await navigator.clipboard.writeText(ydAppLink(location.href, d.cl.url)); d.cl.appMsg = 'Ссылка скопирована'; } catch { d.cl.appMsg = 'Не удалось записать в буфер. Скопируйте адрес папки из поля: его можно вставить в «Открыть по ссылке Яндекс.Диска»'; }
+    render();
+  }
   async function clClose(d) {
     const y = cloud.client();
     if (!y) { d.cl.st = 'auth'; return render(); }
@@ -1573,6 +1581,10 @@ async function boot() {
       onProgress: (i, n) => { ui.banner = { kind: 'info', text: `Читаю пакет: ${i} из ${n}` }; render(); },
     });
     if (!r.ok) return pkgFail(r.message, false);
+    return finishOpen(r);
+  }
+  // Книга прочитана целиком: открыть как новую и показать итог (общее для пакета, #book= и ссылки Яндекс.Диска).
+  async function finishOpen(r) {
     await persist.openNew(r.project, { readOnly: r.readOnly });
     ui.photos.push(...r.added);
     ui.dialog = null; ui.crop = false; ui.first = false;
@@ -1605,6 +1617,70 @@ async function boot() {
     const src = await openPackageHttp(link.name, location.href);
     if (!src.ok) return pkgFail(src.message, false);
     return openFromSource(src);
+  }
+
+  /* ---------- открыть книгу по ссылке на папку в Яндекс.Диске (ЛОГИКА §56) ---------- */
+  const ydClient = createYandexPublic();
+  function ydOpen(url = '', auto = false) {
+    if (ui.viewer?.open || print.busy() || ui.dialog?.phase === 'run' || ui.dialog?.kind === 'ydlink') return say('warn', YD_MSG.busyNow);
+    ui.dialog = { kind: 'ydlink', phase: 'form', url, err: null, stop: false, src: null, i: 0, n: 0 };
+    ui.focusFid = 'yd-url';
+    render();
+    if (auto) void ydCheck(ui.dialog);
+  }
+  async function ydCheck(d) {
+    if (d?.kind !== 'ydlink' || ui.dialog !== d || d.phase === 'check' || d.phase === 'run') return;
+    const p = parseYdLink(d.url);
+    if (!p.ok) { d.err = { kind: 'warn', text: p.message }; d.phase = 'form'; return render(); }
+    d.url = p.url; d.err = null; d.phase = 'check'; d.stop = false; render();
+    const src = await openPackageYd(p.url, { client: ydClient, profile: resolve, stopped: () => d.stop || ui.dialog !== d, noDir: !canWriteDir() });
+    if (ui.dialog !== d) return;
+    if (d.stop) { ui.dialog = null; return say('info', YD_MSG.stopped); }
+    if (!src.ok) { d.phase = 'form'; d.err = { kind: 'warn', text: src.message, retry: src.retry }; return render(); }
+    d.src = src; d.phase = 'ask'; render();
+  }
+  async function ydGo(d) {
+    if (d?.kind !== 'ydlink' || d.phase !== 'ask' || ui.dialog !== d) return;
+    d.phase = 'run'; d.stop = false; d.i = 1; d.n = Object.keys(d.src.manifest.photos).length; render();
+    const r = await loadPackage(d.src, {
+      lib, known: new Set(ui.photos.map((p) => p.id)), profile: resolve,
+      onProgress: (i, n) => { if (ui.dialog === d) { d.i = i; d.n = n; render(); } },
+    });
+    if (ui.dialog !== d) return;
+    if (!r.ok) {
+      if (r.stopped) { ui.dialog = null; return say('info', r.message); }
+      d.phase = 'form'; d.src = null; d.err = { kind: 'warn', text: r.message, retry: true }; return render();
+    }
+    return finishOpen(r);
+  }
+  function ydLinkHtml(d) {
+    const title = 'Открыть по ссылке Яндекс.Диска';
+    const cancel = '<button class="btn" data-act="dlg-cancel" data-fid="dlg-cancel2">Отмена</button>';
+    if (d.phase === 'check') {
+      return dlgShell(title, '<div class="bar" role="progressbar"><i style="width:20%"></i></div><p style="margin:0" role="status">Проверяю ссылку…</p>',
+        '<button class="btn" data-act="yd-stop" data-fid="yd-stop">Отмена</button>', true, false);
+    }
+    if (d.phase === 'run') {
+      const pc = d.n ? Math.round((100 * (d.i - 1)) / d.n) : 0;
+      return dlgShell(title, `<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}"><i style="width:${pc}%"></i></div><p style="margin:0" role="status">Читаю книгу: ${d.i} из ${d.n}</p>`,
+        '<button class="btn" data-act="yd-stop" data-fid="yd-stop">Остановить</button>', true, false);
+    }
+    if (d.phase === 'ask') {
+      const m = d.src.summary;
+      const big = m.big ? `<div class="banner info">${ic('info')}<span class="t">Это много: на телефоне и по мобильной сети лучше дождаться Wi-Fi</span></div>` : '';
+      return dlgShell(title, `<div class="storrow">${ic('book')}<div class="tx"><b>${esc(d.src.title)}</b><small>${m.count} фото, ${esc(sizeText(m.bytes))}. Будет скачано в браузер, на Диске ничего не меняется</small></div></div>${big}<span class="hint">Откроется как новая книга: правки на Диск не уходят. Фото в браузере не запоминаются, после перезагрузки нужна эта же ссылка</span>`,
+        `${cancel}<button class="btn primary" data-act="yd-go" data-fid="dlg-ok" data-primary>Скачать и открыть</button>`, true);
+    }
+    const e = d.err;
+    const err = e ? `<div class="banner ${e.kind}">${ic('warn')}<span class="t">${esc(e.text)}</span>${e.retry ? '<button class="btn" data-act="yd-retry" data-fid="yd-retry">Повторить</button>' : ''}</div>` : '';
+    return dlgShell(title, `<div class="field"><label for="yd-url">Ссылка на папку</label><input class="inp" id="yd-url" value="${esc(d.url)}" placeholder="https://disk.yandex.ru/d/…" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" data-yd="url" data-fid="yd-url" data-autofocus></div>${err}<span class="hint">Ссылку присылает тот, кто открыл доступ в «Поделиться». Открывайте только ссылки от тех, кому доверяете</span>`,
+      `${cancel}<button class="btn primary" data-act="yd-check" data-fid="dlg-ok" data-primary${d.url.trim() ? '' : ' aria-disabled="true"'}>Проверить</button>`, true);
+  }
+  // Ссылка #yd= (при запуске и при вставке в открытое приложение): окно с подставленной ссылкой, скачивание само не начинается.
+  function openYdLink(link) {
+    history.replaceState(null, '', location.pathname + location.search);
+    if (link.bad) { ydOpen(); if (ui.dialog?.kind === 'ydlink') { ui.dialog.err = { kind: 'warn', text: YD_MSG.notLink }; render(); } return; }
+    ydOpen(link.url, true);
   }
 
   async function copyLink() {
@@ -2214,7 +2290,12 @@ async function boot() {
       case 'share-cloud-copy': if (ui.dialog?.cl?.url) void clCopy(ui.dialog); return;
       case 'share-cloud-close': if (ui.dialog?.cl) void clClose(ui.dialog); return;
       case 'share-cloud-retry': if (ui.dialog?.cl) void clCheck(ui.dialog); return;
+      case 'share-cloud-app': if (ui.dialog?.cl?.url) void clCopyApp(ui.dialog); return;
       case 'share-cloud-connect': return openStorage(ui.dialog);
+      case 'open-yd': return ydOpen();
+      case 'yd-check': case 'yd-retry': return void ydCheck(ui.dialog);
+      case 'yd-go': return void ydGo(ui.dialog);
+      case 'yd-stop': if (ui.dialog?.kind === 'ydlink') ui.dialog.stop = true; return;
       case 'share-where': ui.dialog = null; render(); return homeUi.openNew();
       case 'share-stop': if (ui.dialog?.kind === 'share') ui.dialog.stop = true; return;
       case 'share-folder': ui.dialog = null; render(); return void pickFolder();
@@ -2337,6 +2418,7 @@ async function boot() {
     if (homeUi.input(el) || projects.input(el) || saveUi.input(el) || ydb.input(el)) return;
     if (el.matches('[data-pt-name]')) return void print.act('pt-name', { v: el.value }, e);
     if (el.matches('[data-share]') && ui.dialog?.kind === 'share') { ui.dialog.name = el.value; return; }
+    if (el.matches('[data-yd]') && ui.dialog?.kind === 'ydlink') { ui.dialog.url = el.value; ui.dialog.err = null; return; }
     if (el.matches('[data-nb]') && ui.dialog?.kind === 'new') { ui.dialog[el.dataset.nb] = el.value; return render(); }
     if (ui.dialog?.kind === 'settings' && settings.input(el)) return;
     if (el.matches('[data-prname]') && ui.dialog?.kind === 'preset') { ui.dialog.name = el.value; ui.dialog.err = null; return; }
@@ -2360,6 +2442,7 @@ async function boot() {
   const flushColor = () => { clearTimeout(colorTimer); colorTimer = null; if (store.pending()) { store.commit(store.get().project, { keepSel: true }); render(); } };
   // Лупа на миниатюре (§50.3) — не настоящая кнопка (внутри карточки-кнопки): Enter и пробел нажимают её
   root.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.find')) { e.preventDefault(); e.stopPropagation(); e.target.click(); } }, true);
+  root.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches?.('[data-yd]')) { e.preventDefault(); void ydCheck(ui.dialog); } });
   root.addEventListener('keydown', (e) => {
     if (e.target.matches?.('[data-field^="col:"]')) keyAt = performance.now(); }, true);
   root.addEventListener('focusout', (e) => { if (colorTimer && e.target.matches?.('[data-field^="col:"]')) flushColor(); });
@@ -2721,14 +2804,15 @@ async function boot() {
   // Ссылку #book= вставили в уже открытое приложение: страница не перезагружается, поэтому слушаем сами (ЛОГИКА §20.4).
   let linkBusy = false;
   window.addEventListener('hashchange', async () => {
-    const link = parseBookHash(location.hash);
+    const yd = parseYdHash(location.hash);
+    const link = yd ?? parseBookHash(location.hash);
     if (!link) return;
     if (linkBusy || ui.viewer?.open || print.busy() || ui.dialog?.phase === 'run') {
       history.replaceState(null, '', location.pathname + location.search);
       return say('warn', 'Сейчас идёт другая работа. Закончите её и откройте ссылку ещё раз');
     }
     linkBusy = true;
-    try { await openBookLink(link); } finally { linkBusy = false; }
+    try { if (yd) openYdLink(yd); else await openBookLink(link); } finally { linkBusy = false; }
   });
 
   /* ---------- перенос разворотов в ленте (ЛОГИКА §21) ---------- */
@@ -2764,6 +2848,8 @@ async function boot() {
     projects.boot();
     const bookLink = st.how === 'link' ? null : parseBookHash(location.hash);
     if (bookLink) { render(); await openBookLink(bookLink); }
+    const ydLink = st.how === 'link' ? null : parseYdHash(location.hash);
+    if (ydLink) { render(); openYdLink(ydLink); }
   } catch (e) { console.error(e); }
   ui.booted = true;
   render();

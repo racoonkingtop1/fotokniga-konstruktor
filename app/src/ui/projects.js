@@ -22,7 +22,7 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* пам�
 const withTimeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
 
 // deps: ui, idb, persist, homeUi, render, shell, say, profile (resolve), isNarrow, afterOpen(r, lead), openSample(), openFile(), openPackage(), newBook(), openSettings()
-export function createProjects({ ui, idb, persist, homeUi, outbox = null, render, shell, say, profile, isNarrow, afterOpen, openSample, openFile, openPackage, newBook, openSettings, cloudOn = () => false, cloudReady = async () => {}, cloudRoot = () => null, openYd = () => {} }) {
+export function createProjects({ ui, idb, persist, homeUi, outbox = null, render, shell, say, profile, isNarrow, afterOpen, openSample, openFile, openPackage, openLink = () => {}, newBook, openSettings, cloudOn = () => false, cloudReady = async () => {}, cloudRoot = () => null, openYd = () => {} }) {
   const hub = () => (ui.hub ??= { items: null, probes: new Map(), bad: new Set(), q: '', sort: lsGet(SORT_KEY) === 'name' ? 'name' : 'edit', menu: false, confirm: null, busy: false });
   const dlg = () => (ui.dialog?.kind === 'hub' ? ui.dialog : null);
   const setHash = (on) => history.replaceState(null, '', location.pathname + location.search + (on ? '#/projects' : ''));
@@ -280,7 +280,7 @@ export function createProjects({ ui, idb, persist, homeUi, outbox = null, render
   function menuHtml() {
     const no = !canDir();
     const dirSub = (t) => (no ? 'Только в Chrome и Edge' : t);
-    return `<div class="menu-pop hub-menu" role="menu" style="top:calc(100% + 4px);right:0">${mItem('hub-m-file', 'folder', 'Файл проекта…', { sub: '.fotokniga.json' })}${mItem('hub-m-folder', 'folder', 'Папку проекта…', { sub: dirSub('Папка с пакет.json и фото'), off: no })}${mItem('hub-m-zip', 'folder', 'ZIP-архив…', { sub: 'Появится позже', off: true })}${mItem('hub-m-package', 'share', 'Пакет книги…', { sub: dirSub('Папка «Поделиться»'), off: no })}${mItem('hub-m-yandex', 'cloud', 'Из Яндекс.Диска…', { sub: 'Проекты из папки приложения' })}<div class="dd-sep"></div>${mItem('hub-m-find', 'search', 'Найти проекты в папке…', { sub: dirSub('Ищем книги внутри выбранной папки'), off: no })}</div>`;
+    return `<div class="menu-pop hub-menu" role="menu" style="top:calc(100% + 4px);right:0">${mItem('hub-m-file', 'folder', 'Файл проекта…', { sub: '.fotokniga.json' })}${mItem('hub-m-folder', 'folder', 'Папку проекта…', { sub: dirSub('Папка с пакет.json и фото'), off: no })}${mItem('hub-m-zip', 'folder', 'ZIP-архив…', { sub: 'Появится позже', off: true })}${mItem('hub-m-package', 'share', 'Пакет книги…', { sub: dirSub('Папка «Поделиться»'), off: no })}${mItem('hub-m-yandex', 'cloud', 'Из Яндекс.Диска…', { sub: 'Проекты из папки приложения' })}${mItem('hub-m-link', 'link', 'По ссылке Яндекс.Диска…', { sub: 'Книга, которой поделились' })}<div class="dd-sep"></div>${mItem('hub-m-find', 'search', 'Найти проекты в папке…', { sub: dirSub('Ищем книги внутри выбранной папки'), off: no })}</div>`;
   }
 
   function topHtml() {
@@ -338,6 +338,7 @@ export function createProjects({ ui, idb, persist, homeUi, outbox = null, render
       case 'hub-m-folder': h.menu = false; render(); void openFolder(); return true;
       case 'hub-m-package': h.menu = false; render(); openPackage(); return true;
       case 'hub-m-find': h.menu = false; render(); void findPick(); return true;
+      case 'hub-m-link': h.menu = false; render(); openLink(); return true;
       case 'hub-m-yandex': h.menu = false; render(); openYd(); return true;
       case 'hub-open': void open(d.id); return true;
       case 'hub-sample': void openSample(); return true;

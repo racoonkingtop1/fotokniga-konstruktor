@@ -6,7 +6,8 @@ import {
   MANIFEST, README, README_TEXT, PHOTO_DIR, MAX_PACKAGE_PHOTOS, readManifest, buildManifest, packageFolderName, bookFileName,
   pathOfKey, bookDirUrl, MSG,
 } from '../core/package.js';
-import { classifyFile } from '../core/photos.js';
+import { classifyFile, MAX_FILE_BYTES } from '../core/photos.js';
+import { ydFail, summarize, YD_MSG } from '../core/ydpublic.js';
 
 export const canWriteDir = () => typeof window !== 'undefined' && 'showDirectoryPicker' in window;
 
@@ -139,11 +140,14 @@ export async function openPackageHttp(name, base, fetchFn = fetch) {
   };
 }
 
+// Сбой чтения источника → исход loadPackage: остановка, сообщение источника (src.netMsg) или общее.
+const readFail = (src, e, own) => (e?.stopped ? { ok: false, stopped: true, message: e.message } : { ok: false, message: src.net ? (e?.netMsg ?? src.netMsg ?? MSG.network) : own });
+
 // Прочитать книгу и фото из источника. Ничего не открывает: книга и фото возвращаются целиком, либо ошибка (наполовину не открывается).
 // Возвращает { ok:true, project, readOnly, added, counts, note? } | { ok:false, message }.
 export async function loadPackage(src, { lib, known, profile, onProgress }) {
   let text;
-  try { text = await src.readBook(); } catch { return { ok: false, message: src.net ? MSG.network : 'Пакет повреждён: файл книги не читается' }; }
+  try { text = await src.readBook(); } catch (e) { return readFail(src, e, 'Пакет повреждён: файл книги не читается'); }
   const r = openText(text, profile);
   if (!r.ok) return { ok: false, message: `Пакет повреждён: ${r.message.replace(/^Книга не открылась: /, '')}` };
   const ids = Object.keys(src.manifest.photos);
@@ -153,7 +157,7 @@ export async function loadPackage(src, { lib, known, profile, onProgress }) {
     onProgress?.(++i, ids.length);
     const meta = r.project.photos.find((p) => p.id === id);
     let file;
-    try { file = await src.readPhoto(src.manifest.photos[id]); } catch { return { ok: false, message: src.net ? MSG.network : 'Не удалось прочитать фото пакета. Откройте пакет ещё раз' }; }
+    try { file = await src.readPhoto(src.manifest.photos[id]); } catch (e) { return readFail(src, e, 'Не удалось прочитать фото пакета. Откройте пакет ещё раз'); }
     if (file) list.push({ file, path: meta?.path ?? pathOfKey(id) });
   }
   const res = await lib.add(list, known, (k, n) => onProgress?.(k, n));
@@ -189,4 +193,55 @@ async function loadExtras(src, { lib, known, onProgress }) {
   const c = res.counts || {};
   failed += (c.heic || 0) + (c.big || 0) + (c.huge || 0) + (c.broken || 0) + (c.noPreview?.length || 0);
   return { added: res.added, failed };
+}
+
+// Папка проекта по публичной ссылке Яндекс.Диска (ЛОГИКА §56). Проверка: пакет.json → книга → список фото.
+// Исход: { ok:true, manifest, title, summary, net, readBook, readPhoto } | { ok:false, code, message, retry }.
+// client — createYandexPublic; stopped() — человек нажал «Отмена/Остановить» (ошибка с stopped:true).
+export async function openPackageYd(url, { client, profile, stopped = () => false, noDir = false }) {
+  const bad = (code) => { const f = ydFail(code, { noDir }); return { ok: false, code, message: f.text, retry: f.retry }; };
+  const stop = () => ({ ok: false, code: 'stopped', message: YD_MSG.stopped, retry: false });
+  const root = await client.list(url, '/');
+  if (!root.ok) return bad(root.code);
+  if (stopped()) return stop();
+  const find = (items, n) => items.find((i) => !i.dir && i.name === n);
+  const mfItem = find(root.items, MANIFEST);
+  if (!mfItem) return bad('file');
+  if (mfItem.size > 5 * 1024 * 1024) return { ok: false, code: 'broken', message: 'Пакет повреждён: пакет.json слишком большой', retry: false };
+  const text = async (path) => { const r = await client.file(url, path); return r.ok ? { ok: true, text: await r.blob.text() } : r; };
+  const m = await text(`/${MANIFEST}`);
+  if (!m.ok) return bad(m.code);
+  const mf = readManifest(m.text);
+  if (!mf.ok) return { ok: false, code: mf.why, message: mf.why === 'kind' ? YD_MSG.noProject : mf.message, retry: false };
+  const bf = find(root.items, mf.manifest.book);
+  if (!bf) return { ok: false, code: 'broken', message: 'Пакет повреждён: нет файла книги', retry: false };
+  if (bf.size > MAX_TEXT) return { ok: false, code: 'broken', message: 'Пакет повреждён: файл книги слишком большой', retry: false };
+  if (stopped()) return stop();
+  const b = await text(`/${mf.manifest.book}`);
+  if (!b.ok) return bad(b.code);
+  const book = openText(b.text, profile);
+  if (!book.ok) return { ok: false, code: 'broken', message: `Пакет повреждён: ${book.message.replace(/^Книга не открылась: /, '')}`, retry: false };
+  if (stopped()) return stop();
+  const ph = root.items.some((i) => i.dir && i.name === PHOTO_DIR) ? await client.list(url, `/${PHOTO_DIR}`) : { ok: true, items: [] };
+  if (!ph.ok) return bad(ph.code);
+  const sizes = new Map(ph.items.filter((i) => !i.dir).map((i) => [i.name, i.size]));
+  return {
+    ok: true,
+    manifest: mf.manifest,
+    title: book.project.title,
+    summary: summarize(mf.manifest.photos, ph.items, MAX_FILE_BYTES),
+    net: true,
+    netMsg: bad('dl').message,
+    async readBook() { return b.text; },
+    // Нет в папке или больше предела — как отсутствующее (баннер «Не найдено N фото»); сбой скачивания — исключение с сообщением.
+    async readPhoto(path) {
+      const name = path.slice(PHOTO_DIR.length + 1);
+      if (!sizes.has(name) || sizes.get(name) > MAX_FILE_BYTES) return null;
+      if (stopped()) throw Object.assign(new Error(YD_MSG.stopped), { stopped: true });
+      const r = await client.file(url, `/${path}`);
+      if (stopped()) throw Object.assign(new Error(YD_MSG.stopped), { stopped: true });
+      if (!r.ok) throw Object.assign(new Error(r.code), { net: true, netMsg: bad(r.code).message });
+      return new File([r.blob], name, { type: r.blob.type });
+    },
+  };
 }

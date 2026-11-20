@@ -23,7 +23,7 @@ export const uploadTimeout = (bytes) => TIMEOUT_MS + Math.ceil((bytes || 0) / 26
 // Путь внутри папки приложения → значение параметра path. Слэши между частями, пустые части выбрасываются.
 export const ydPath = (...parts) => YD_ROOT + parts.flatMap((p) => String(p).split('/')).filter(Boolean).join('/');
 
-const PUBLIC_RE = /^https:\/\/(disk\.yandex\.(ru|com|by|kz|uz)|yadi\.sk)\/[A-Za-z0-9_\-\/+=.]+$/;
+export const PUBLIC_RE = /^https:\/\/(disk\.yandex\.(ru|com|by|kz|uz)|yadi\.sk)\/[A-Za-z0-9_\-\/+=.]+$/;
 const FIELDS_LIST = '_embedded.items.name,_embedded.items.type,_embedded.items.size,_embedded.items.md5,_embedded.items.modified';
 
 // createYandex({ token, fetch?, timeout? }) → клиент.
@@ -174,6 +174,52 @@ export function createYandex({ token, fetch: f = globalThis.fetch?.bind(globalTh
       const r = await call(`${q(path)}&permanently=false`, { method: 'DELETE', headers: auth });
       if (r.fail) return failOf(r);
       return [200, 202, 204].includes(r.res.status) ? { ok: true } : failOf(r);
+    },
+  };
+}
+
+// Клиент публичных методов (ЛОГИКА §56): папка по ссылке, без токена и входа. Исходы — { ok, ... } | { ok:false, code }.
+// code: 'missing' | 'limit' (403: скачивание ограничено) | 'net' | 'timeout' | 'busy' | 'server' | 'odd' | 'dl' (файл не скачался при живом API).
+const HOST_OK = /(^|\.)yandex\.(net|ru|com|by|kz|uz)$/;
+export function trustedHref(href) {
+  try { const u = new URL(href); return u.protocol === 'https:' && HOST_OK.test(u.hostname); } catch { return false; }
+}
+const pubCode = (status) => (status === 403 ? 'limit' : status === 401 ? 'missing' : codeOfStatus(status));
+
+export function createYandexPublic({ fetch: f = globalThis.fetch?.bind(globalThis), timeout = TIMEOUT_MS } = {}) {
+  async function call(url, ms = timeout) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), ms);
+    try { return { res: await f(url, { signal: ctl.signal, credentials: 'omit' }) }; } catch { return { fail: ctl.signal.aborted ? 'timeout' : 'net' }; } finally { clearTimeout(timer); }
+  }
+  const failOf = (r) => ({ ok: false, code: r.fail ?? pubCode(r.res.status) });
+  const json = async (res) => { try { return await res.json(); } catch { return null; } };
+  const base = (key, path) => `${YD_BASE}/public/resources?public_key=${encodeURIComponent(key)}&path=${encodeURIComponent(path)}`;
+  return {
+    // Содержимое папки по ссылке (страницами по 200): { ok, items:[{name,dir,size}] }. Ссылка на файл — code 'odd'.
+    async list(key, path = '/') {
+      const items = [];
+      for (let offset = 0; offset < 10000; offset += 200) {
+        const r = await call(`${base(key, path)}&limit=200&offset=${offset}&fields=type,_embedded.items.name,_embedded.items.type,_embedded.items.size`);
+        if (r.fail || !r.res.ok) return failOf(r);
+        const j = await json(r.res);
+        if (j?.type === 'file') return { ok: false, code: 'file' };
+        const page = j?._embedded?.items;
+        if (!Array.isArray(page)) return { ok: false, code: 'odd' };
+        items.push(...page.map((i) => ({ name: i.name, dir: i.type === 'dir', size: i.size ?? 0 })));
+        if (page.length < 200) break;
+      }
+      return { ok: true, items };
+    },
+    // Файл из папки по ссылке. Адрес загрузки принимается только на хостах Яндекса.
+    async file(key, path) {
+      const a = await call(`${YD_BASE}/public/resources/download?public_key=${encodeURIComponent(key)}&path=${encodeURIComponent(path)}`);
+      if (a.fail || !a.res.ok) return failOf(a);
+      const j = await json(a.res);
+      if (!j?.href || !trustedHref(j.href)) return { ok: false, code: 'odd' };
+      const g = await call(j.href, uploadTimeout(0) * 4);
+      if (g.fail || !g.res.ok) return { ok: false, code: g.res?.status === 403 ? 'limit' : 'dl' };
+      try { return { ok: true, blob: await g.res.blob() }; } catch { return { ok: false, code: 'dl' }; }
     },
   };
 }
