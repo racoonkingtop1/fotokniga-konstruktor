@@ -172,8 +172,8 @@ export function createSaveUi({ ui, store, lib, metaOf, render, shell, copyHome, 
   }
   const menuHtml = outMenuHtml;
   // Кнопка «Сохранить» со стрелкой: быстрая запись (Ctrl+S) и меню о проекте. quick — подсказка, называющая дом.
-  function saveSplitHtml(quick) {
-    return `<span class="save-split" style="position:relative;display:inline-flex;flex-shrink:0"><span class="split"><button class="btn" data-act="save-file" data-fid="save-file" data-tour="save"${tip(quick)}>${ic('save')}Сохранить</button><button class="btn" data-act="save-menu" data-fid="save-menu" aria-haspopup="menu" aria-expanded="${ui.saveMenu === 'save'}" aria-label="${esc(tipText('save-more'))}"${tip('save-more')}>${ic('chev')}</button></span>${ui.saveMenu === 'save' ? saveMenuHtml() : ''}</span>`;
+  function saveSplitHtml(quick, dot = false) {
+    return `<span class="save-split" style="position:relative;display:inline-flex;flex-shrink:0"><span class="split"><button class="btn${dot ? ' has-dot' : ''}" data-act="save-file" data-fid="save-file" data-tour="save"${dot ? ' aria-label="Сохранить, есть несохранённые изменения"' : ''}${tip(quick)}>${ic('save')}Сохранить${dot ? '<span class="udot" aria-hidden="true"></span>' : ''}</button><button class="btn" data-act="save-menu" data-fid="save-menu" aria-haspopup="menu" aria-expanded="${ui.saveMenu === 'save'}" aria-label="${esc(tipText('save-more'))}"${tip('save-more')}>${ic('chev')}</button></span>${ui.saveMenu === 'save' ? saveMenuHtml() : ''}</span>`;
   }
   // Кнопка «Печать и экспорт» со стрелкой.
   function splitHtml() {

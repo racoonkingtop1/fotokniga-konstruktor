@@ -131,24 +131,25 @@ function cover({S=12,tpl='zar',guides=true,warnSpine=true,fmt,missing=false,fitI
 function txt2(style,text,font,size,color){return `<div class="txt" style="${style};font-family:'${font}',serif;font-size:${size};color:${color}">${text}</div>`}
 
 /* ---------- блоки приложения ---------- */
-const HOME_TXT={folder:'Сохранено в папку «Зарайск» · 14:20',browser:'Сохранено в браузере · 14:20',cloud:'Сохранено в Яндекс.Диск «Зарайск» · 14:20',download:'Сохранено в браузере · 14:20'};
+const HOME_TXT={folder:'Сохранено в папку «Зарайск» · 14:20',browser:'Есть в браузере, в файл не сохранено',cloud:'Сохранено в Яндекс.Диск «Зарайск» · 14:20',download:'Сохранено в браузере · 14:20'};
 const VER='1.1';
-function topbar({title='Осенний Зарайск 2026',fmt='30×20 · корешок 12 мм · 16 разворотов',save,home='folder',state,access=false,act,checks=3,narrow=false,bad=false}={}){
+function topbar({title='Осенний Зарайск 2026',fmt='30×20 · корешок 12 мм',save,home='folder',state,access=false,act,checks=3,narrow=false,bad=false}={}){
  /* дом проекта (ЛОГИКА §51.1): folder | browser | cloud | download (Firefox/Safari); состояние: ok | busy | dirty | access | cloud | err */
  let text=save??HOME_TXT[home];
- if(!state)state=text.includes('Не сохранено')?'dirty':text.includes('Ошибка')?'err':'ok';
+ if(!state)state=/не сохранено/i.test(text)?'dirty':text.includes('Ошибка')?'err':'ok';
  const stTip=home==='cloud'&&state!=='cloud'&&state!=='err'?{ok:'save-state-yd',busy:'save-state-yd',dirty:'save-state-yd-dirty',access:'save-state-yd-off',conflict:'save-state-yd-conflict',queue:'save-state-cloud'}[state]:{ok:home==='folder'?'save-state-folder':'save-state',busy:'save-state',dirty:'save-state-file',access:'save-state-access',cloud:'save-state-cloud',err:'save-state-err',conflict:'save-state-yd-conflict'}[state];
  const cls=state==='ok'||state==='busy'?'':state==='err'?' bad':' warn';
+ const dot=state!=='ok'&&state!=='busy';   /* §55.2: есть несохранённое — кружок на «Сохранить» */
  const quick=`save-quick-${home}`;
  const chk=`<button class="btn" data-tour="checks" aria-label="${TP.checks[0]}"${tip('checks')}>${ic(checks?'warn':'check')}${checks?`<span class="badge${bad?' bad':''}">${checks}</span>`:''}</button>`;
- if(narrow)return `<header class="topbar">${btn('projects','hub-home')}<div class="title"><input class="name" value="${title}" aria-label="Название книги"></div><span class="sp"></span>${btn('undo','undo')}${btn('redo','redo')}${chk}<button class="btn icon ghost" data-tour="save" aria-label="${TP[quick][0]}"${tip(quick)}>${ic('save')}</button><button class="btn icon primary" data-tour="print" aria-label="${TP['save-as'][0]}"${tip('save-as')}>${ic('print')}</button></header>`;
- return `<header class="topbar">${btn('projects','hub-home')}<div class="title"><input class="name" value="${title}" aria-label="Название книги"></div>
+ if(narrow)return `<header class="topbar">${btn('projects','hub-home')}<div class="title"><span class="pen" aria-hidden="true">${ic('pencil')}</span><input class="name" value="${title}" aria-label="Название книги"${tip('book-title')}></div><span class="sp"></span>${btn('undo','undo')}${btn('redo','redo')}${chk}<button class="btn icon ghost${dot?' has-dot':''}" data-tour="save" aria-label="${TP[quick][0]}${dot?', есть несохранённые изменения':''}"${tip(quick)}>${ic('save')}${dot?'<span class="udot" aria-hidden="true"></span>':''}</button><button class="btn icon primary" data-tour="print" aria-label="${TP['save-as'][0]}"${tip('save-as')}>${ic('print')}</button></header>`;
+ return `<header class="topbar">${btn('projects','hub-home')}<div class="title"><span class="pen" aria-hidden="true">${ic('pencil')}</span><input class="name" value="${title}" aria-label="Название книги"${tip('book-title')}></div>
  <span class="fmt" tabindex="0"${tip('spine')}>${fmt}</span><span class="savestate${cls}" role="status" tabindex="0"${tip(stTip)}>${text}${access?(act==='connect'?`<button class="btn"${tip('storage-connect')}>Подключить</button>`:act==='retry'?`<button class="btn"${tip('yd-retry')}>Повторить</button>`:act==='resolve'?`<button class="btn"${tip('yd-resolve')}>Разобраться</button>`:act==='send'?`<button class="btn"${tip('yd-send')}>Отправить сейчас</button>`:act==='recreate'?`<button class="btn"${tip('yd-recreate')}>Создать заново</button>`:`<button class="btn"${tip('return-access')}>Вернуть доступ</button>`):''}</span><span class="sp"></span>
  ${btn('undo','undo')}${btn('redo','redo')}
  ${chk}
  <button class="btn" data-tour="flip" aria-label="${TP.flip[0]}"${tip('flip')}>${ic('flip')}</button>
  ${btn('settings','settings','','','settings')}
- <span class="split"><button class="btn" data-tour="save"${tip(quick)}>${ic('save')}Сохранить</button><button class="btn" aria-label="${TP['save-more'][0]}"${tip('save-more')}>${ic('chev')}</button></span><span class="split"><button class="btn primary" data-tour="print"${tip('save-as')}>${ic('print')}Печать и экспорт</button><button class="btn primary" aria-label="${TP['save-as-more'][0]}"${tip('save-as-more')}>${ic('chev')}</button></span></header>`;
+ <span class="split"><button class="btn${dot?' has-dot':''}" data-tour="save"${dot?' aria-label="Сохранить, есть несохранённые изменения"':''}${tip(quick)}>${ic('save')}Сохранить${dot?'<span class="udot" aria-hidden="true"></span>':''}</button><button class="btn" aria-label="${TP['save-more'][0]}"${tip('save-more')}>${ic('chev')}</button></span><span class="split"><button class="btn primary" data-tour="print"${tip('save-as')}>${ic('print')}Печать и экспорт</button><button class="btn primary" aria-label="${TP['save-as-more'][0]}"${tip('save-as-more')}>${ic('chev')}</button></span></header>`;
 }
 function photoItems({n=12,used=[0,1,2,4,5,7,8],bad=[],miss=[],long=false,ser=[]}){
  let h='';
@@ -185,7 +186,7 @@ function film({count=16,cur=3,marks={},cap=8,layouts,empty=false}={}){
  }
  if(count>shown)h+=`<span class="hint" style="flex:none;padding:0 var(--s2)">… ещё ${count-shown} до ${count}</span>`;
  h+=`<button class="thumb add" aria-label="${TP['add-spread'][0]}"${tip('add-spread','top')}><span class="box">${ic('plus')}</span><span class="n">&nbsp;</span></button>`;
- return `<nav class="film" aria-label="Развороты" style="position:relative"><div class="sizer" data-edge="film" role="separator" aria-orientation="horizontal" style="position:absolute;left:0;right:0;top:-3px;height:6px;cursor:row-resize"></div>${h}<span class="fstat">Книга<b>${count} ${count===1?'разворот':count<5?'разворота':'разворотов'} · ${count*2} стр.</b></span></nav>`;
+ return `<nav class="film" aria-label="Развороты" style="position:relative"><div class="sizer" data-edge="film" role="separator" aria-orientation="horizontal" style="position:absolute;left:0;right:0;top:-3px;height:6px;cursor:row-resize"></div>${h}</nav>`;
 }
 function guideBtn(on=true,cov=false){const k=cov?(on?'guides-hide-cover':'guides-show-cover'):(on?'guides-hide':'guides-show');return `<button class="btn icon ghost" data-fid="guides" aria-pressed="${on}" aria-label="${TP[k][0]}"${tip(k)}>${ic(on?'grid':'gridoff')}</button>`}
 function floatTop(cur=3,n=16,rl='',gl=true){
@@ -465,7 +466,7 @@ board('V3','Все проекты (страница)','Логика §51.6 · з
  frame('Браузер не запоминает проекты, повреждённая запись',1440,800,homeScreen(1440,800,{books:[BOOKS[0],{t:'Запись из браузера',bad:true}],idb:false}))]);
 /* A4 */
 board('A4','Длинное: 40 разворотов, 60 фото, длинные имена','Логика §3, §5, §9 (W10)','Длинное имя обрезается с многоточием, полное — в подсказке. Лента разворотов прокручивается. Текст не помещается — предупреждение W10.',[
- frame('Длинное содержимое',1440,900,desktop({count:40,cur:17,marks:{3:'warn',9:'bad',17:'warn',22:'warn'},cap:9,topO:{title:'Осенний Зарайск 2026 — большая семейная книга про наш отпуск и все поездки',fmt:'30×20 · корешок 26 мм · 40 разворотов',checks:12,save:'Не сохранено в папку «Зарайск»',bad:true},
+ frame('Длинное содержимое',1440,900,desktop({count:40,cur:17,marks:{3:'warn',9:'bad',17:'warn',22:'warn'},cap:9,topO:{title:'Осенний Зарайск 2026 — большая семейная книга про наш отпуск и все поездки',fmt:'30×20 · корешок 26 мм',checks:12,save:'Не сохранено в папку «Зарайск»',bad:true},
   railO:{summary:'41 из 60 использовано',items:photoItems({n:14,long:true,bad:[3]})},mainO:{n:40,cur:17},
   extra:txt(120,50,150,100,'Это очень длинный текст подписи, который не помещается в блок даже при самом мелком размере шрифта и поэтому будет обрезан при печати','Lora',6,'warn','overflow:hidden')+`<div class="tag w" style="${ps(120,38,120,10)}">Текст не помещается в блок</div>`}))]);
 /* A5 */
@@ -599,7 +600,7 @@ const demos=[
  ['Неактивная корзина: минимум разворотов',`<button class="btn icon ghost danger disabled" aria-disabled="true" aria-label="${TP['del-min'][0]}">${ic('trash')}</button>`,'del-min'],
  ['Вкладка с двойным смыслом «Фото»',`<span class="tabs" style="border:0;padding:0"><span class="tab" style="flex:none;padding:var(--s2) var(--s4);color:var(--accent);border-bottom-color:var(--accent)">${ic('image')}Фото</span></span>`,'tab-photo'],
  ['Сортировка фото',`<span class="chip">${ic('sort').replace('class="ic"','class="ic" style="width:16px;height:16px;margin-right:4px"')}По дате съёмки</span>`,'chip-sort'],
- ['Формат и корешок',`<span class="fmt">30×20 · корешок 12 мм · 16 разворотов</span>`,'spine'],
+ ['Формат и корешок',`<span class="fmt">30×20 · корешок 12 мм</span>`,'spine'],
  ['Светлая тема',bare(btn('undo','undo')),'undo',{theme:'light'}],
  ['Светлая тема: качество',qchip('low'),'q-low',{theme:'light'}]
 ];
@@ -765,7 +766,7 @@ const fmtCol=id=>{const F=FM[id],k=.46;
   <span class="hint">Штрихкод ${F.bc[0]}…${F.bc[1]} мм слева, 18…35 мм от низа</span></div>`;};
 const covFrame=(id,S=12,label)=>{const F=FM[id],W=F.base+S,h=Math.round(936*F.ch/W)+64;return frame(label||`Обложка ${F.l}, корешок ${S} мм`,1000,h,plain(1000,h,cover({fmt:id,S,tpl:'zar'})));};
 const wsFrame=(id,theme)=>withFmt(id,()=>{const F=FM[id],w=Math.round(560*F.sw/F.sh);
- return frame(`Рабочий экран ${F.l}`,1440,900,desktop({theme,topO:{fmt:`${F.l} · корешок 12 мм · 16 разворотов`},tab:'k',body:bodyKniga({f:id}),layout:'three',items:[1,2,3],guides:'all',mainO:{w:`min(100%,${w}px)`}}));});
+ return frame(`Рабочий экран ${F.l}`,1440,900,desktop({theme,topO:{fmt:`${F.l} · корешок 12 мм`},tab:'k',body:bodyKniga({f:id}),layout:'three',items:[1,2,3],guides:'all',mainO:{w:`min(100%,${w}px)`}}));});
 board('I1','Форматы Фабрики','Логика §3.1, §4, §7.1, §7.2а','Пять форматов: разворот, вылет, линии риска, обложка, штрихкод. Формат выбирается при создании книги (доска C1) и меняется позже в панели «Книга» (доска N1). Всё считается по профилю формата: сетка, поля, безопасная зона, обложка, корешок. На обложке шаблон растягивается по высоте, текст — нет.',[
  frame('Пять форматов в одном масштабе',1440,640,plain(1440,640,`<div style="display:flex;gap:var(--s4);align-items:flex-start;justify-content:center">${['30x20','30x30','25x25','21x30','20x20'].map(fmtCol).join('')}</div><div class="row" style="flex-wrap:wrap;gap:var(--s5);padding-top:var(--s5);font-size:var(--fs-sm);color:var(--text-muted)"><span>чёрный пунктир — линия реза (вылет снаружи)</span><span>зелёный пунктир — безопасная зона</span><span>синяя линия — сгиб посередине</span></div>`)),
  ...['30x20','30x30','25x25','21x30','20x20'].map(id=>covFrame(id)),
@@ -957,7 +958,7 @@ const fmtDlg=(from,to,{layerReset=false,rebuilt=0,moved=0,photos=58,ready=false,
  return dlg(`Сменить формат на ${B.l}?`,`${e}<dl class="kv">${rows}</dl><ul style="margin:0;padding-left:var(--s4);display:flex;flex-direction:column;gap:var(--s1);font-size:var(--fs-sm)">${notes.map(n=>`<li>${n}</li>`).join('')}</ul><p class="hint" style="margin:0">Отменить смену можно одним шагом</p>`,`<button class="btn">Отмена</button><button class="btn primary${err?' disabled':''}"${err?' aria-disabled="true"':''}>Сменить формат</button>`);
 };
 const wsBook=(f,bodyO={},{theme,banner,topO}={})=>withFmt(f,()=>{const F=FM[f],w=Math.round(560*F.sw/F.sh);
- return desktop({theme,banner,topO:topO||{fmt:`${F.l} · корешок 12 мм · 16 разворотов`},tab:'k',body:bodyKniga({f,...bodyO}),layout:'three',items:[1,2,3],guides:'min',mainO:{w:`min(100%,${w}px)`}});});
+ return desktop({theme,banner,topO:topO||{fmt:`${F.l} · корешок 12 мм`},tab:'k',body:bodyKniga({f,...bodyO}),layout:'three',items:[1,2,3],guides:'min',mainO:{w:`min(100%,${w}px)`}});});
 const ba=(id,label)=>withFmt(id,()=>`<div style="width:${FM[id].sw*.8}px;display:flex;flex-direction:column;gap:var(--s2)"><b>${label}</b>${spread({layout:'three',items:[1,2,3],guides:'min',style:'box-shadow:var(--shadow-1)'})}<span class="hint">Разворот ${FM[id].sw}×${FM[id].sh} мм: те же три фото, кадр пересчитан по пропорции ячейки</span></div>`);
 board('N1','Смена формата готовой книги','Логика §23, §3.1, §4','Формат меняется в панели «Книга» (плитки, как в «Новой книге»). Нажатие открывает окно с цифрами «было → стало»; до «Сменить формат» книга не тронута. Фото подгоняются сами: ручной кадр и «Целиком» сохраняются, остальным центр окна берётся из фокуса (автофокус по контрасту). Недоступные форматы неактивны, причина названа. Одна отмена возвращает всё.',[
  frame('Панель «Книга»: плитки формата, текущий 30×20',1440,900,wsBook('30x20')),
@@ -965,7 +966,7 @@ board('N1','Смена формата готовой книги','Логика �
  frame('Окно: 30×30, прослойка 2 мм сбрасывается, раскладка перестроена',1440,720,blank(fmtDlg('30x20','30x30',{layerReset:true,rebuilt:2,moved:3,ready:true}),1440,720)),
  frame('Недоступные форматы: 8 разворотов, прослойка 2 мм',1440,900,wsBook('30x20',{n:8,layer:'2 мм',na:{'30x30':'минимум 10 разворотов, сейчас 8'}})),
  frame('Ошибка: нет размера обложки в таблице',1440,720,blank(fmtDlg('30x20','21x30',{err:'Формат не сменился: нет размера обложки в таблице Фабрики'}),1440,720)),
- frame('Результат: сообщение «Вернуть», плашка формата обновилась',1440,900,wsBook('25x25',{},{topO:{fmt:'25×25 · корешок 14 мм · 16 разворотов'},banner:bn('ok','Формат теперь 25×25 · фото подогнаны: 58 · У 4 фото разрешение ниже нормы',{undo:true}).replace('Отменить','Вернуть')})),
+ frame('Результат: сообщение «Вернуть», плашка формата обновилась',1440,900,wsBook('25x25',{},{topO:{fmt:'25×25 · корешок 14 мм'},banner:bn('ok','Формат теперь 25×25 · фото подогнаны: 58 · У 4 фото разрешение ниже нормы',{undo:true}).replace('Отменить','Вернуть')})),
  frame('Один и тот же разворот: 30×20 и 25×25',1440,420,plain(1440,420,`<div style="display:flex;gap:var(--s5);align-items:flex-start;justify-content:center">${ba('30x20','30×20')}${ba('25x25','25×25')}</div>`)),
  frame('Светлая тема: окно подтверждения',1440,720,blank(fmtDlg('30x20','21x30',{moved:2}),1440,720).replace('data-theme="dark"','data-theme="light"')),
  frame('Телефон 390: формат не меняется',390,844,app({w:390,h:844,narrow:true,tabAt:3,mainH:`<section class="main" style="padding:var(--s3)"><div style="width:100%">${spread({layout:'three',items:[1,2,3]})}</div></section>`,filmH:film({count:16,cur:3,cap:2}),overlay:drawer('Книга',nKniga())}))
@@ -1098,7 +1099,7 @@ board('S1','Снимки проекта','Логика §25, §11, §23.3','Ра
  frame('Телефон 390: удаление разворота',390,844,app({w:390,h:844,narrow:true,tabAt:1,mainH:`<section class="main" style="padding:var(--s3)"><div style="width:100%">${spread({layout:'three',items:[1,2,3]})}</div></section>`,filmH:film({count:16,cur:3,cap:2}),overlay:delDlg(4,3)})),
  frame('Окно смены формата: строка про снимок перед сменой',1440,720,blank(fmtDlg('30x20','25x25',{moved:3}),1440,720)),
  frame('Окно смены формата: снимок сохранить нельзя (нет места)',1440,720,blank(fmtDlg('30x20','25x25',{moved:3,snapErr:true}),1440,720)),
- frame('Авто-снимок не сохранён после смены формата',1440,900,wsBook('25x25',{},{topO:{fmt:'25×25 · корешок 14 мм · 16 разворотов'},banner:bn('warn','Формат теперь 25×25 · фото подогнаны: 58. Снимок перед сменой не сохранён: не хватает места',{undo:true}).replace('Отменить','Вернуть')})),
+ frame('Авто-снимок не сохранён после смены формата',1440,900,wsBook('25x25',{},{topO:{fmt:'25×25 · корешок 14 мм'},banner:bn('warn','Формат теперь 25×25 · фото подогнаны: 58. Снимок перед сменой не сохранён: не хватает места',{undo:true}).replace('Отменить','Вернуть')})),
  frame('Ошибка: нет места при ручном снимке',1440,900,wsSnap({list:SNAPS,msg:['bad','Не хватает места в браузере. Удалите старые снимки или сохраните книгу в файл']})),
  frame('Снимок повреждён: есть только корзина',1440,900,wsSnap({list:SNAPS,badAt:2})),
  frame('Браузер не хранит снимки (приватное окно)',1440,900,wsSnap({list:SNAPS,idb:false,v:'нет'})),
@@ -1495,14 +1496,14 @@ const outMenu=()=>`<div class="menu-pop hub-menu" role="menu" style="right:12px;
 const softBanner=`<div class="banner info top" style="border-radius:var(--r2)">${ic('info')}<span class="t">Книга хранится только в браузере: при очистке данных сайта она пропадёт. Сохраните её в папку</span><button class="btn">Сохранить в папку…</button>${btn('close','close')}</div>`;
 const accessBanner=`<div class="banner warn top" style="border-radius:var(--r2)">${ic('warn')}<span class="t">Фото не подключены: браузер потерял доступ к папке «Зарайск». Раскладка цела</span><button class="btn">Вернуть доступ</button></div>`;
 const missRail=()=>rail({items:photoItems({n:12,used:[],miss:[0,1,2,3,4,5,6,7,8,9,10,11]}),summary:'0 из 41 доступно: нужен доступ к папке'});
-board('V1','Шапка проекта: «Сохранить» и «Печать и экспорт»','Логика §51.4, §51.5, §54.2, §54.7','Слева «Все проекты». Справа две кнопки по смыслу (20.11.2026, вариант 3). «Сохранить» — про проект: нажатие и Ctrl+S пишут в место, где проект живёт; стрелка: «Создать снимок…», «Копия проекта…», «Где хранить проект…». «Печать и экспорт» — результат наружу: окно V2; стрелка: «Для печати…», «Для экрана…», «Этот разворот…», «Поделиться…». Подсказка «Сохранить» и подпись состояния называют место. Значка «Ссылка» в шапке нет: ссылка внутри «Поделиться…» (K1).',[
+board('V1','Шапка проекта: «Сохранить» и «Печать и экспорт»','Логика §51.4, §51.5, §54.2, §54.7','Слева «Все проекты». Справа две кнопки по смыслу (20.11.2026, вариант 3). «Сохранить» — про проект: нажатие и Ctrl+S пишут в место, где проект живёт; стрелка: «Создать снимок…», «Копия проекта…», «Где хранить проект…». «Печать и экспорт» — результат наружу: окно V2; стрелка: «Для печати…», «Для экрана…», «Этот разворот…», «Поделиться…». Подсказка «Сохранить» и подпись состояния называют место. Значка «Ссылка» в шапке нет: ссылка внутри «Поделиться…» (K1, V7). Название книги с карандашом слева (§55.6); плашка формата без числа разворотов (§55.5); на «Сохранить» кружок, пока есть несохранённое (V6).',[
  frame('Десктоп 1440: проект живёт в папке',1440,900,desktop({})),
  frame('Состояния подписи и быстрой кнопки',1440,stripH(16),strip([
   ['Папка · сохранено',{}],
   ['Папка · идёт запись',{save:'Сохраняется…',state:'busy'}],
   ['Папка · есть правки, которых нет на диске',{save:'Не сохранено в папку «Зарайск»',state:'dirty'}],
   ['Папка · браузер потерял доступ',{save:'Нужен доступ к папке',state:'access',access:true}],
-  ['Браузер · файла на диске нет',{home:'browser',save:'Сохранено в браузере · не в файле'}],
+  ['Браузер · файла на диске нет',{home:'browser'}],
   ['Яндекс.Диск · сохранено',{home:'cloud'}],
   ['Яндекс.Диск · идёт отправка',{home:'cloud',save:'Отправляется в Яндекс.Диск…',state:'busy'}],
   ['Яндекс.Диск · есть правки, которых нет в облаке',{home:'cloud',save:'Не сохранено в Яндекс.Диск «Зарайск»',state:'dirty'}],
@@ -1523,7 +1524,7 @@ board('V1','Шапка проекта: «Сохранить» и «Печать 
  frame('«Создать снимок…» недоступен: браузер не хранит снимки',1440,900,desktop({overlay:saveMenu(undefined,'snap-no-idb')})),
  frame('«Создать снимок…» недоступен: книга только для чтения',1440,900,desktop({overlay:saveMenu(undefined,'snap-ro')})),
  frame('Стрелка у «Печать и экспорт»',1440,900,desktop({overlay:outMenu()})),
- frame('Подсказка к проекту только в браузере (один раз)',1440,900,desktop({topO:{home:'browser',save:'Сохранено в браузере · не в файле'},banner:softBanner})),
+ frame('Подсказка к проекту только в браузере (один раз)',1440,900,desktop({topO:{home:'browser'},banner:softBanner})),
  frame('Нужен доступ: раскладка цела, фото не подключены',1440,900,desktop({topO:{save:'Нужен доступ к папке',state:'access',access:true},banner:accessBanner,railO:{items:photoItems({n:12,used:[],miss:[0,1,2,3,4,5,6,7,8,9,10,11]}),summary:'0 из 41 доступно: нужен доступ к папке'}})),
  frame('После «Вернуть доступ»',1440,900,desktop({banner:bn('ok','Доступ возвращён, фото подключены: 41 из 41')})),
  frame('Выход в «Все проекты»: запись в Яндекс.Диск не удалась (сервер, сеть, место)',1440,640,blank(dlg('Не удалось сохранить в Яндекс.Диск',`${bnr('bad','Яндекс.Диск не отвечает. Повторите позже')}${note('Выйдите: проект останется в списке, правки сохранятся в браузере. Или повторите сохранение')}`,`<button class="btn">Остаться</button><button class="btn">Выйти</button><button class="btn primary">Повторить и выйти</button>`),1440,640)),
@@ -1721,6 +1722,72 @@ board('V5','Фото и папка проекта; Яндекс.Диск как 
  frame('Светлая тема',1440,720,addDlg(addSummary([['Новых','24'],['Уже в проекте','3 · пропускаем'],['Скопируется','0,9 ГБ']]),`<button class="btn">Отмена</button><button class="btn primary">Добавить 24</button>`).replace('data-theme="dark"','data-theme="light"')),
 ]);
 const GROUPS=[['Сохранение и проекты',['V1','V2','V3','V4','V5']],['Рабочий экран',['A1','A2','A3','A4','A5','A7','A6','O1','U1']],['Обложка',['B1','B2','J2']],['Книга и файлы',['C1','C2','N1','S1','P1','P2','P3','P4','C3','C4','C5','C6','K1']],['Панели и холст',['H1','H2','J1','L1','M1','K2','T1','T2','T3','Q1','Q2','Q3']],['Фото и экспорт',['R1','R2','R3']],['Листалка и форматы',['I2','I1']],['Система',['D2','D1','E1','F1','G1','W1']]];
+/* ---------- §55: автосохранение, кружок, доступ к проекту в облаке ---------- */
+const autoBlock=({on=true,min='2',err='',dis=''}={})=>`<div class="field"><span class="lbl" style="font-size:var(--fs-sm);color:var(--text)"${tip('set-autosave')}>Автосохранение</span></div>
+ <label class="check"${dis?' aria-disabled="true"':''}><input type="checkbox"${on&&!dis?' checked':''}${dis?' disabled':''}>Сохранять проект автоматически</label>
+ <div class="field"><label>Каждые, минут</label><div class="row"><input class="inp${err?' err':''}" inputmode="numeric" value="${min}" style="width:88px"${on&&!dis?'':' disabled'}${err?' aria-invalid="true"':''} aria-label="Каждые, минут"><span class="hint">от 1 до 60 · по умолчанию 2</span></div>${err?`<span class="hint err" role="alert">${err}</span>`:''}</div>
+ <span class="hint">${dis||'Проект записывается туда, где он лежит: в папку или в Яндекс.Диск. Кеш браузера пишется всегда, поэтому правки не пропадут, даже если закрыть вкладку'}</span>
+ <div class="row"><button class="btn"${tip('set-reset')}${dis?' aria-disabled="true"':''}>Вернуть по умолчанию</button></div>`;
+const autoDlg=(o={},theme='dark')=>blank(dlg('Настройки',setSeg(2)+autoBlock(o)+'<hr style="border:0;border-top:1px solid var(--line);width:100%">'+storConn,'<button class="btn primary">Готово</button>',{wide:true}),1440,720).replace('data-theme="dark"',`data-theme="${theme}"`);
+const URL_SAMPLE='https://disk.yandex.ru/d/Ab3kL9xQw2Zpm';
+const SH_WHO='Любой, у кого есть ссылка, сможет открыть папку проекта и скачать книгу и все фото. Закрыть доступ можно здесь же';
+const shCloud=(st)=>{
+ const row=(small,btn='')=>`<div class="storrow">${ic('link')}<div class="tx"><b>Ссылка на проект в Яндекс.Диске</b><small>${small}</small></div>${btn}</div>`;
+ const open=`<div class="field"><input class="inp" readonly value="${URL_SAMPLE}" aria-label="Ссылка на проект"></div><div class="row"><button class="btn primary">${ic('link')}Скопировать ссылку</button><button class="btn"${tip('share-cloud-close')}>Закрыть доступ</button></div>`;
+ const go=(t)=>`<div class="row"><button class="btn primary"${tip('share-cloud-link')}>${ic('link')}${t}</button></div>`;
+ const OPEN_SMALL='Доступ открыт: по ссылке можно смотреть папку проекта и скачивать файлы без входа';
+ if(st==='closed')return row(SH_WHO)+go('Открыть доступ и скопировать ссылку');
+ if(st==='dirty')return row(SH_WHO)+bnr('info','Есть несохранённые изменения: перед открытием доступа проект будет сохранён в Яндекс.Диск')+go('Сохранить, открыть доступ и скопировать ссылку');
+ if(st==='open')return row(OPEN_SMALL)+open;
+ if(st==='copied')return row(OPEN_SMALL)+bnr('ok','Ссылка скопирована')+open;
+ if(st==='nocopy')return row('Доступ открыт')+bnr('warn','Скопируйте адрес из поля: браузер не дал записать его в буфер')+open;
+ if(st==='closed-ok')return row('Любой, у кого есть ссылка, сможет открыть папку проекта и скачать книгу и все фото')+bnr('ok','Доступ закрыт. Прежняя ссылка больше не работает')+go('Открыть доступ и скопировать ссылку');
+ if(st==='check')return row('Проверяю доступ…')+`<div class="row"><button class="btn primary" aria-disabled="true">${ic('link')}Открыть доступ и скопировать ссылку</button></div>`;
+ if(st==='net')return row(SH_WHO)+bnr('warn','Нет связи с Яндекс.Диском. Доступ не изменён')+`<div class="row"><button class="btn">Повторить</button></div>`;
+ if(st==='auth')return row(SH_WHO)+bnr('warn','Яндекс.Диск не подключён','<button class="btn">Подключить в настройках</button>');
+ if(st==='lost')return row('')+bnr('bad','Проект не найден в Яндекс.Диске','<button class="btn">Создать заново</button>');
+ if(st==='busy')return row(SH_WHO)+bnr('warn','Яндекс.Диск не отвечает. Повторите позже')+`<div class="row"><button class="btn">Повторить</button></div>`;
+ if(st==='savefail')return row(SH_WHO)+bnr('bad','Проект не сохранён: в Яндекс.Диске не хватает места. Доступ не открыт')+`<div class="row"><button class="btn primary" aria-disabled="true">${ic('link')}Сохранить, открыть доступ и скопировать ссылку</button></div>`;
+ return `<div class="storrow">${ic('cloud')}<div class="tx"><b>Ссылка на проект в Яндекс.Диске</b><small>Доступна для проектов в Яндекс.Диске</small></div><button class="btn">Где хранить проект…</button></div>`;
+};
+const JS_LINK=`<div class="storrow">${ic('link')}<div class="tx"><b>Ссылка на макет без фото</b><small>Для коротких книг (1–3 разворота). Фото по ссылке не передаются</small></div><button class="btn">Скопировать</button></div>`;
+const shPack=`<p style="margin:0">В пакет войдут: <b>16 разворотов, 41 фото, ≈ 2,4 ГБ</b></p><div class="field"><label>Имя папки</label><input class="inp" value="Осенний Зарайск" maxlength="60" aria-label="Имя папки"><small class="hint">Внутри выбранной папки появится «Осенний_Зарайск»: макет, фото и пакет.json. Папку можно заархивировать и передать</small></div>`;
+const shFoot=`<button class="btn">Отмена</button><button class="btn primary">${ic('folder')}Выбрать место и записать</button>`;
+const shDlg=(st,{js=false,w=1440,h=860,theme}={})=>{const o=sv('Сохранить: поделиться',shCloud(st)+(js?JS_LINK:'')+'<hr style="border:0;border-top:1px solid var(--line);width:100%">'+shPack,shFoot,{w,h});return theme?o.replace('data-theme="dark"',`data-theme="${theme}"`):o;};
+board('V6','Автосохранение и кружок «есть несохранённое»','Логика §55.1, §55.2, §55.3','Настройка в «Настройки» → «Хранилища» → «Автосохранение»: переключатель и число минут (1–60, по умолчанию 2). Таймер записывает проект туда, где он лежит (папка, Яндекс.Диск, файл с выданным правом) без сообщений. Проект, который нигде не записан, остаётся в кеше браузера: кеш пишется всегда, через 1,5 с после правки, и от настройки не зависит. На кнопке «Сохранить» горит кружок, пока есть несохранённое; доступное имя кнопки добавляет «есть несохранённые изменения». Автосохранение выключено — кружок и подпись «Не сохранено в …» остаются до нажатия «Сохранить».',[
+ frame('Настройки → Хранилища: автосохранение включено, 2 минуты',1440,720,autoDlg()),
+ frame('Автосохранение выключено: поле минут неактивно',1440,720,autoDlg({on:false})),
+ frame('Неверное число',1440,720,autoDlg({min:'0',err:'Введите целое число от 1 до 60'})),
+ frame('Книга только для чтения: автосохранения нет',1440,720,autoDlg({dis:'Книга открыта только для чтения: сохранять нечего'})),
+ frame('Светлая тема',1440,720,autoDlg({min:'5'},'light')),
+ frame('Телефон 390: блок «Автосохранение»',390,844,blank(dlg('Настройки',setSeg(2)+autoBlock({min:'2'}),'<button class="btn primary">Готово</button>',{wide:true}),390,844)),
+ frame('Шапка: кружок на «Сохранить» при каждом состоянии, где есть несохранённое',1440,stripH(7),strip([
+  ['Папка · сохранено: кружка нет',{}],
+  ['Папка · есть правки: кружок',{save:'Не сохранено в папку «Зарайск»',state:'dirty'}],
+  ['Яндекс.Диск · есть правки: кружок',{home:'cloud',save:'Не сохранено в Яндекс.Диск «Зарайск»',state:'dirty'}],
+  ['Яндекс.Диск · не отправлено: кружок',{home:'cloud',save:'Не отправлено в Яндекс.Диск «Зарайск» · нет сети',state:'queue',access:true,act:'send'}],
+  ['Проект только в браузере: кружок до выбора места',{home:'browser',save:'Есть в браузере, в файл не сохранено',state:'dirty'}],
+  ['Ошибка записи: кружок',{save:'Ошибка сохранения',state:'err'}],
+  ['Телефон 390 · кружок на значке',{narrow:true,save:'Не сохранено в папку «Зарайск»',state:'dirty'},390]])),
+ frame('Светлая тема: кружок',1440,100,`<div data-theme="light" style="width:1440px;background:var(--bg);padding:12px;box-sizing:border-box;font-family:var(--font-ui)"><div class="app" data-theme="light" style="display:block;width:1416px;height:var(--topbar-h);--spread-ar:${SW}/${SH}">${topbar({save:'Не сохранено в папку «Зарайск»',state:'dirty'})}</div></div>`),
+]);
+board('V7','«Поделиться»: доступ к проекту в Яндекс.Диске','Логика §55.4','Если проект лежит в Яндекс.Диске, первым блоком идёт «Ссылка на проект в Яндекс.Диске»: «Открыть доступ и скопировать ссылку» — согласие на публикацию папки проекта (книга и все фото) всем, у кого есть ссылка. Открытый доступ показывает адрес, «Скопировать ссылку» и «Закрыть доступ». Несохранённое перед открытием записывается. Ссылки на макет без фото у такого проекта нет; у проекта в папке или в браузере блок предлагает «Где хранить проект…», а ссылка на макет остаётся. Получатель видит страницу Яндекс.Диска с папкой проекта; открыть книгу в конструкторе по этой ссылке пока нельзя.',[
+ frame('Доступ закрыт',1440,860,shDlg('closed')),
+ frame('Есть несохранённое: сначала запись',1440,860,shDlg('dirty')),
+ frame('Доступ открыт',1440,860,shDlg('open')),
+ frame('Ссылка скопирована',1440,860,shDlg('copied')),
+ frame('Буфер не принял: адрес в поле',1440,860,shDlg('nocopy')),
+ frame('Доступ закрыт: прежняя ссылка не работает',1440,860,shDlg('closed-ok')),
+ frame('Проверяю доступ',1440,860,shDlg('check')),
+ frame('Нет связи: доступ не изменён',1440,860,shDlg('net')),
+ frame('Яндекс.Диск не подключён',1440,860,shDlg('auth')),
+ frame('Сервер не отвечает',1440,860,shDlg('busy')),
+ frame('Проект не найден в Яндекс.Диске',1440,860,shDlg('lost')),
+ frame('Не удалось сохранить перед открытием: доступ не открыт',1440,860,shDlg('savefail')),
+ frame('Проект в папке или в браузере: блок предлагает переехать, ссылка на макет остаётся',1440,860,shDlg('nocloud',{js:true})),
+ frame('Телефон 390: доступ открыт',390,844,sv('Сохранить: поделиться',shCloud('open'),'<button class="btn">Закрыть</button>',{w:390,h:844})),
+ frame('Светлая тема: доступ открыт',1440,860,shDlg('open',{theme:'light'})),
+]);
 function render(){
  const nav=document.getElementById('nav'),root=document.getElementById('boards');
  const byId=Object.fromEntries(BOARDS.map(b=>[b.id,b]));

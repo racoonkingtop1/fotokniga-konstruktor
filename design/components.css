@@ -47,6 +47,14 @@ svg.ic{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-wid
 .topbar .title{flex:0 1 260px;min-width:0}
 .topbar input.name{width:100%;min-height:var(--hit);border:1px solid transparent;border-radius:var(--r2);background:transparent;padding:0 var(--s2);font-weight:700;font-size:var(--fs-md);text-overflow:ellipsis}
 .topbar .sp{flex:1}
+/* §55: карандаш у названия книги и кружок «есть несохранённое» на «Сохранить» */
+.topbar .title{position:relative}
+.topbar .title .pen{position:absolute;left:var(--s2);top:50%;transform:translateY(-50%);display:inline-flex;color:var(--text-muted);pointer-events:none}
+.topbar .title .pen svg{width:16px;height:16px}
+.topbar .title:hover .pen,.topbar .title:focus-within .pen{color:var(--accent)}
+.topbar .title input.name{padding-left:calc(var(--s2) + 16px + var(--s1))}
+.btn.has-dot{position:relative}
+.btn .udot{position:absolute;top:4px;right:4px;width:10px;height:10px;border-radius:50%;background:var(--warn);box-shadow:0 0 0 2px var(--hover);pointer-events:none}
 .topbar .btn{flex-shrink:0}
 .topbar .fmt,.topbar .savestate{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}   /* тесно — сжимаются подписи, а не кнопки */
 .fmt{display:inline-flex;align-items:center;gap:var(--s2);min-height:var(--hit);padding:0 var(--s2);border-radius:var(--r-chip);background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:var(--fs-xs);white-space:nowrap}
@@ -485,8 +493,6 @@ svg.ic{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-wid
 @media (hover:hover){.arrow:hover{background:var(--hover)}}
 .hintbar{position:absolute;left:var(--s3);bottom:var(--s3);display:inline-flex;gap:var(--s1);align-items:center;padding:var(--s1) var(--s2);border-radius:var(--r-float);background:var(--float-bg);box-shadow:var(--shadow-float);color:var(--text-muted);font-size:var(--fs-xs);z-index:5}
 .hintbar kbd{font:700 12px var(--font-ui);padding:1px 6px;border-radius:var(--r1);background:var(--hover);color:var(--text)}
-.film .fstat{flex:none;margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;padding:0 var(--s3);font-size:var(--fs-xs);color:var(--text-muted);white-space:nowrap}
-.film .fstat b{color:var(--text);font-size:var(--fs-sm)}
 .app.narrow .rail,.app.narrow .panel,.app.narrow .film,.app.narrow .main,.app.narrow .topbar{border-radius:0;border-left:0;border-right:0}
 
 /* тесная правая панель: заголовок раздела в одну строку, значение справа с обрезкой; строки со счётчиком переносятся */

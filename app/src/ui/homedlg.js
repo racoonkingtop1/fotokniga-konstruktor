@@ -2,7 +2,8 @@
 // проверка папки проекта, «Вернуть доступ». Решения — core/home.js, файлы — ui/home.js, здесь состояние окон и разметка.
 
 import { esc, ic, tip } from './html.js';
-import { emptyHome, planHomeSave, planAddFolder } from '../core/home.js';
+import { emptyHome, planHomeSave, planAddFolder, hashText } from '../core/home.js';
+import { serialize } from '../core/savefile.js';
 import { mbText } from '../core/package.js';
 import { DRIVE_TIP } from '../core/savepreset.js';
 import { freeLine, roomText } from '../core/storages.js';
@@ -13,7 +14,7 @@ import { createLoader, loadOrder, loadReport, loadSummary, cachedFetch } from '.
 import { reasonOf, reasonText, shouldTry } from '../core/outbox.js';
 import { moveDir, moveBlock, moveRunText, moveRunTitle, moveFail, moveDone, moveLostText } from '../core/move.js';
 
-const AUTO_MS = 120000;     // запись в дом по таймеру, если есть несохранённое (ЛОГИКА §51.1, п. 5)
+const QUEUE_MS = 120000;    // повтор отправки из очереди (ЛОГИКА §51.17.1); автосохранение — по настройке (§55.1)
 const CHECK_GAP_MS = 30000; // проверка папки при возврате на вкладку — не чаще раза в 30 секунд
 const word = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? b : c; };
 const photosWord = (n) => `${n} ${word(n, 'фото', 'фото', 'фото')}`;
@@ -145,6 +146,8 @@ export function createHomeUi({ ui, store, lib, home, persist, render, shell, met
       const r = await home.attach(id);
       if (id !== persist.info().id) return;
       savedRev = persist.info().rev;
+      // §55.3, п. 3: книга из кеша новее проекта (закрыли вкладку с несохранённым) — отпечаток не совпадает, книга несохранённая
+      if (r.has) markIfDiffers();
       attachedId = id;
       await outbox.ready();
       if (r.kind === 'yandex' && outbox.has(id)) await restoreQueued(id);
@@ -159,12 +162,18 @@ export function createHomeUi({ ui, store, lib, home, persist, render, shell, met
     })();
   }
 
+  // Отпечаток книги не совпал с записанным в проекте — книга несохранённая (счётчик правок этого не знает).
+  function markIfDiffers() {
+    const mf = home.manifest();
+    if (mf?.bookHash && hashText(serialize(store.get().project)) !== mf.bookHash) savedRev = -1;
+  }
+
   async function regain() {
     if (isCloud() && !cloud.connected()) return cloud.openStorage(ui.dialog);
     const r = await home.regain();
     if (!r.ok && isCloud()) return banner('warn', r.message);
     if (!r.ok) return banner('warn', r.lost ? 'Папка проекта не найдена или это не проект. Укажите её заново в «Все проекты»' : 'Доступ не выдан. Фото вернутся, когда вы разрешите доступ');
-    savedRev = persist.info().rev;
+    markIfDiffers();
     if (ui.banner?.action?.act === 'home-connect' || ui.banner?.action?.act === 'home-regain') ui.banner = null;   // «не подключён» / «нужен доступ» устарели
     await check({ opening: true });
   }
@@ -175,10 +184,11 @@ export function createHomeUi({ ui, store, lib, home, persist, render, shell, met
     const id = persist.info().id;
     const was = outbox.has(id);
     busy = true; render();
+    const rev0 = persist.info().rev;   // §55.3: «сохранено» — то, что ушло в запись, а не правки за время отправки
     const r = await home.save(store.get().project, ids(), {});
     busy = false;
     if (r.ok) {
-      savedRev = persist.info().rev; conflict = false;
+      savedRev = rev0; conflict = false;
       await outbox.done(id);
       if (silent) return was ? recovered() : render();
       const parts = [];
@@ -312,20 +322,33 @@ export function createHomeUi({ ui, store, lib, home, persist, render, shell, met
     }
     if (!home.ok()) return fail('lost', `Папка «${i0.name}» не найдена`);
     busy = true; render();
+    const rev0 = persist.info().rev;
     const r = await home.save(store.get().project, ids(), {});
     busy = false;
-    if (r.ok) { savedRev = persist.info().rev; await outbox.done(persist.info().id); return { ok: true }; }
+    if (r.ok) { savedRev = rev0; await outbox.done(persist.info().id); return { ok: true }; }
     if (r.code === 'conflict') { conflict = true; return fail('conflict', `В ${isCloud() ? 'Яндекс.Диске' : 'папке'} другая версия: правки не отправлены. Они сохранены в браузере`); }
     await queueFail(persist.info().id, r, true);
     return fail(r.code, r.code === 'access' && !isCloud() ? `Браузер потерял доступ к папке «${i0.name}»` : r.message);
   }
 
-  // Таймер: проект в очереди отправляется по правилам очереди (место и сервер после трёх повторов — только вручную), остальное — как раньше.
+  // Очередь отправляется по правилам очереди (место и сервер после трёх повторов — только вручную).
   setInterval(() => {
     if (!home.ok() || busy || persist.info().readOnly) return;
-    if (queued()) return void trySend('timer');
-    if (!ui.dialog && dirty()) void save({ silent: true });
-  }, AUTO_MS);
+    if (queued()) void trySend('timer');
+  }, QUEUE_MS);
+  // Автосохранение (§55.1): раз в N минут, молча; настройка меняется — таймер переставляется сразу. Кеш браузера от него не зависит (persist.js).
+  let autoTimer = 0;
+  function autoTick() {
+    if (persist.info().readOnly || busy || ui.dialog) return;
+    if (home.info().has) { if (home.ok() && !queued() && dirty()) void save({ silent: true }); return; }
+    void persist.autoFile();   // прежний режим «файл без папки»: только если право на запись уже выдано
+  }
+  function rearmAuto() {
+    clearInterval(autoTimer); autoTimer = 0;
+    const s = ui.settings;
+    if (s?.autoSave) autoTimer = setInterval(autoTick, s.autoSaveMin * 60000);
+  }
+  rearmAuto();
   window.addEventListener('online', () => { void trySend('online'); });
   window.addEventListener('beforeunload', (e) => {
     if (!home.info().has || persist.info().readOnly || !dirty()) return;
@@ -357,11 +380,12 @@ export function createHomeUi({ ui, store, lib, home, persist, render, shell, met
       }
     }
     d.phase = 'run'; d.err = null; d.stop = false; d.i = 1; d.n = d.plan.copy.length; render();
+    const rev0 = persist.info().rev;
     const r = await home.create(store.get().project, ids(), d.name || 'Книга', {
       id: persist.info().id, parent, kind: toCloud ? 'yandex' : 'folder', onProgress: (i, n) => { d.i = i; d.n = n; render(); }, stopped: () => d.stop,
     });
     if (ui.dialog !== d) return;
-    if (r.ok) { savedRev = persist.info().rev; d.phase = 'done'; d.result = r; return render(); }
+    if (r.ok) { savedRev = rev0; d.phase = 'done'; d.result = r; return render(); }
     d.phase = 'form';
     d.err = { kind: r.code === 'stopped' ? 'warn' : 'bad', text: r.code === 'stopped' ? 'Остановлено. Проект не создан' : toCloud ? `${r.message}. Проект не создан` : r.code === 'space' ? `Не хватило места: записано ${r.done ?? 0} из ${d.plan.copy.length} фото. Выберите другую папку или освободите место. Копия не создана` : r.message };
     render();
@@ -443,12 +467,13 @@ export function createHomeUi({ ui, store, lib, home, persist, render, shell, met
     const was = d.from.name;
     await persist.flush();
     d.phase = 'run'; d.err = null; d.stop = false; d.i = 1; d.n = plan.copy.length || 1; render();
+    const rev0 = persist.info().rev;
     const r = await home.create(store.get().project, ids(), d.name.trim() || was, {
       id, parent, kind: toCloud ? 'yandex' : 'folder', onProgress: (i, n) => { d.i = i; d.n = n; render(); }, stopped: () => d.stop,
     });
     if (ui.dialog !== d) return;
     if (!r.ok) { d.phase = 'form'; d.err = moveFail(r, d.dir, plan.copy.length); return render(); }
-    savedRev = persist.info().rev; conflict = false; told = false;
+    savedRev = rev0; conflict = false; told = false;
     if (!toCloud) { loader.cancel(); await outbox.done(id); }   // всё, что ждало отправки, уже в новом доме (§51.18.1, п. 6)
     d.phase = 'done'; d.result = moveDone({ r: { ...r, lost: (r.lost ?? 0) + moveWanted().gone }, dir: d.dir, title: store.get().project.title ?? r.folder, was });
     render();
@@ -482,10 +507,11 @@ export function createHomeUi({ ui, store, lib, home, persist, render, shell, met
     const known = new Set(ids());
     const res = await lib.add(d.plan.fresh.map((x) => ({ file: x.file, path: x.path })), known, (i, n) => { d.i = i; d.n = n; render(); });
     ui.photos.push(...res.added);
+    const rev0 = persist.info().rev;
     const r = await home.save(store.get().project, ids(), { stopped: () => d.stop });
     if (ui.dialog !== d) return;
     d.phase = 'done'; d.res = res; d.save = r;
-    if (r.ok) savedRev = persist.info().rev;
+    if (r.ok) savedRev = rev0;
     render();
   }
 
@@ -585,10 +611,11 @@ export function createHomeUi({ ui, store, lib, home, persist, render, shell, met
     const d = dlg();
     if (!d || d.phase !== 'form') return;
     d.phase = 'run'; d.what = 'Сохраняю прежнюю версию и записываю вашу…'; d.err = null; busy = true; render();
+    const rev0 = persist.info().rev;
     const r = await home.save(store.get().project, ids(), { resolve: 'mine' });
     busy = false;
     if (ui.dialog !== d) return render();
-    if (r.ok) { savedRev = persist.info().rev; conflict = false; ui.dialog = null; return banner('ok', r.replaced ? `Сохранено ${whereText()}: ваша версия заменила ${isCloud() ? 'облачную' : 'версию в папке'}, прежняя лежит в «_версии»` : `Сохранено ${whereText()}`); }
+    if (r.ok) { savedRev = rev0; conflict = false; ui.dialog = null; return banner('ok', r.replaced ? `Сохранено ${whereText()}: ваша версия заменила ${isCloud() ? 'облачную' : 'версию в папке'}, прежняя лежит в «_версии»` : `Сохранено ${whereText()}`); }
     if (r.code === 'conflict') return void openResolve();   // записали ещё раз, пока мы думали
     d.phase = 'form'; d.err = { kind: 'bad', text: r.message }; render();
   }
@@ -624,10 +651,11 @@ export function createHomeUi({ ui, store, lib, home, persist, render, shell, met
     if (room) { d.err = { kind: 'bad', text: `${room}. Освободите место` }; return render(); }
     d.phase = 'run'; d.err = null; d.stop = false; d.i = 1; d.n = d.plan.copy.length; render();
     const name = homeName();
+    const rev0 = persist.info().rev;
     const r = await home.create(store.get().project, ids(), name, { id: persist.info().id, kind: 'yandex', onProgress: (i, n) => { d.i = i; d.n = n; render(); }, stopped: () => d.stop });
     if (ui.dialog !== d) return;
     if (!r.ok) { d.phase = 'form'; d.err = { kind: r.code === 'stopped' ? 'warn' : 'bad', text: r.code === 'stopped' ? 'Остановлено. Проект не создан' : `${r.message}. Проект не создан` }; return render(); }
-    savedRev = persist.info().rev; conflict = false; ui.dialog = null;
+    savedRev = rev0; conflict = false; ui.dialog = null;
     const lead = `Проект «${r.folder}» создан заново в Яндекс.Диске: ${r.wrote.photos ? `книга и ${photosWord(r.wrote.photos)}` : 'только книга'}`;
     banner(r.lost || r.big ? 'warn' : 'ok', `${lead}${r.lost ? `. Не хватает файлов: ${r.lost}` : ''}${r.big ? `. Слишком большие для хранилища, пропущены: ${r.big}` : ''}`);
   }
@@ -841,5 +869,12 @@ export function createHomeUi({ ui, store, lib, home, persist, render, shell, met
   }
   const input = (el) => { if ((el.matches('[data-home-name]') || el.matches('[data-move-name]')) && dlg()) { dlg().name = el.value; return true; } return false; };
 
-  return { kind: () => home.info().kind, queueSend: () => trySend('manual'), queueOpen: () => persist.info().id, loading, pendingPhoto: (id) => loader.pending(id), loaderInfo: loader.info, afterConnect, openClean, sync, state, quickSave, exitSave, openNew, openMove, moveFromDisk, moveWhenReady, addFromFolder, check, act, input, html, regain, active: () => home.ok(), has: () => home.info().has };
+  // «Поделиться» (§55.4): перед открытием доступа записать несохранённое; { ok } | { ok: false, reason }.
+  async function saveForShare() {
+    await persist.flush();
+    await save({ silent: true });
+    const h = state();
+    return h?.id === 'ok' ? { ok: true } : { ok: false, reason: h?.text ?? '' };
+  }
+  return { saveForShare, dirPath: () => home.dir()?.path ?? '', rearmAuto, kind: () => home.info().kind, queueSend: () => trySend('manual'), queueOpen: () => persist.info().id, loading, pendingPhoto: (id) => loader.pending(id), loaderInfo: loader.info, afterConnect, openClean, sync, state, quickSave, exitSave, openNew, openMove, moveFromDisk, moveWhenReady, addFromFolder, check, act, input, html, regain, active: () => home.ok(), has: () => home.info().has };
 }

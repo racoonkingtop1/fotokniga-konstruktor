@@ -25,9 +25,10 @@ const NUM = {
 // deps: { ui, storage, render, shell, readOnly(), source() → { photo, label } | null, valuesOf(photo) → значения цвета | null, summary(values) → { count, text } }
 // onConnected() — Диск подключён: дом проекта в облаке перечитывается сам (§51.14.4)
 // outbox — очередь отправки (§51.17.1); sendNow() — «Отправить сейчас» для открытого проекта; openId() — номер открытой книги | null
+// onAutoChange() — настройка автосохранения изменилась: таймер переставляется сразу (§55.1)
 // openYd() — окно «Из Яндекс.Диска…» изнутри проекта (§51.17.2, §51.18.3)
 // cache() → кеш фото | null (нет OPFS); projectsSize() → { ok, bytes, count, over } | { ok:false, message } — «Занято проектами» (§51.16.4)
-export function createSettings({ narrow = () => false, tourOff = () => false, ui, storage, render, shell, readOnly, source, valuesOf, summary, cloud, onConnected = () => {}, cache = () => null, projectsSize = null, outbox = null, sendNow = async () => {}, openId = () => null, openYd = () => {} }) {
+export function createSettings({ narrow = () => false, tourOff = () => false, ui, storage, render, shell, readOnly, source, valuesOf, summary, cloud, onConnected = () => {}, cache = () => null, projectsSize = null, outbox = null, sendNow = async () => {}, openId = () => null, openYd = () => {}, onAutoChange = () => {} }) {
   const dlg = () => (ui.dialog?.kind === 'settings' ? ui.dialog : null);
   const say = (d, kind, text, action = null) => { d.msg = text ? { kind, text, action } : null; };
 
@@ -80,6 +81,7 @@ export function createSettings({ narrow = () => false, tourOff = () => false, ui
     d.msg = null;
     ui.settings = setSetting(ui.settings, key, r.value).settings;
     saveSettings();
+    if (key === 'autoSaveMin') onAutoChange();
     render();
   }
 
@@ -104,13 +106,18 @@ export function createSettings({ narrow = () => false, tourOff = () => false, ui
         const r = setSetting(ui.settings, 'keepExpWb', !ui.settings.keepExpWb);
         ui.settings = r.settings; saveSettings(); d.msg = null; render(); return true;
       }
+      case 'set-autosave': {
+        if (ro) return true;
+        const r = setSetting(ui.settings, 'autoSave', !ui.settings.autoSave);
+        ui.settings = r.settings; saveSettings(); d.msg = null; onAutoChange(); render(); return true;
+      }
       case 'set-reset': {
         const sec = data.v; if (isDefaultSection(ui.settings, sec)) return true;
         d.undo = { settings: ui.settings };
-        ui.settings = resetSection(ui.settings, sec); d.raw = {}; d.errs = {}; saveSettings();
+        ui.settings = resetSection(ui.settings, sec); d.raw = {}; d.errs = {}; saveSettings(); if (sec === 'autosave') onAutoChange();
         say(d, 'ok', 'Значения возвращены', { act: 'set-reset-undo', label: 'Отменить' }); render(); return true;
       }
-      case 'set-reset-undo': if (d.undo) { ui.settings = d.undo.settings; d.undo = null; d.raw = {}; d.errs = {}; saveSettings(); say(d, 'info', 'Прежние значения возвращены'); render(); } return true;
+      case 'set-reset-undo': if (d.undo) { ui.settings = d.undo.settings; d.undo = null; d.raw = {}; d.errs = {}; saveSettings(); onAutoChange(); say(d, 'info', 'Прежние значения возвращены'); render(); } return true;
       case 'set-up': case 'set-down': {
         if (ro) return true;
         const r = movePreset(ui.presets, id, name === 'set-up' ? -1 : 1);
@@ -278,8 +285,24 @@ export function createSettings({ narrow = () => false, tourOff = () => false, ui
       <div class="row"><button class="btn" data-act="set-reset" data-v="check" data-fid="set-reset"${tip('set-reset')}${isDefaultSection(ui.settings, 'check') && !Object.keys(d.errs).length ? ' aria-disabled="true"' : ''}>Вернуть по умолчанию</button></div>`;
   }
 
-  // Раздел «Хранилища» (§51.13.3): подключение Яндекс.Диска токеном.
-  function storageTab(d) {
+  // Блок «Автосохранение» (§55.1): переключатель и число минут; кеш браузера от него не зависит.
+  function autoBlock(d) {
+    const ro = readOnly(); const on = ui.settings.autoSave; const err = d.errs.autoSaveMin;
+    const val = d.raw.autoSaveMin ?? String(ui.settings.autoSaveMin);
+    const off = ro ? ' aria-disabled="true"' : '';
+    const hint = ro ? 'Книга открыта только для чтения: сохранять нечего' : 'Проект записывается туда, где он лежит: в папку или в Яндекс.Диск. Кеш браузера пишется всегда, поэтому правки не пропадут, даже если закрыть вкладку';
+    const dis = ro || !on;
+    return `<div class="field"><span class="lbl" style="font-size:var(--fs-sm);color:var(--text)"${tip('set-autosave')}>Автосохранение</span></div>
+      <label class="check"${off}><input type="checkbox" data-act="set-autosave" data-fid="set-autosave"${on && !ro ? ' checked' : ''}${ro ? ' disabled' : ''}>Сохранять проект автоматически</label>
+      <div class="field"><label for="set-autoSaveMin">Каждые, минут</label><div class="row"><input class="inp${err ? ' err' : ''}" id="set-autoSaveMin" inputmode="numeric" autocomplete="off" value="${esc(val)}" style="width:88px" data-set="autoSaveMin" data-fid="set-autoSaveMin"${dis ? ' disabled' : ''}${err ? ' aria-invalid="true"' : ''} aria-describedby="set-autoSaveMin-h"><span class="hint">от 1 до 60 · по умолчанию 2</span></div><span class="hint${err ? ' err' : ''}" id="set-autoSaveMin-h"${err ? ' role="alert"' : ''}>${err ? esc(err) : ''}</span></div>
+      <span class="hint">${esc(hint)}</span>
+      <div class="row"><button class="btn" data-act="set-reset" data-v="autosave" data-fid="set-reset"${tip('set-reset')}${ro || (isDefaultSection(ui.settings, 'autosave') && !Object.keys(d.errs).length) ? ' aria-disabled="true"' : ''}>Вернуть по умолчанию</button></div>
+      <hr style="border:0;border-top:1px solid var(--line);width:100%">`;
+  }
+
+  // Раздел «Хранилища» (§51.13.3): автосохранение и подключение Яндекс.Диска токеном.
+  const storageTab = (d) => autoBlock(d) + storageConn(d);
+  function storageConn(d) {
     const c = ui.cloud;
     const row = (title, sub, extra = '') => `<div class="storrow">${ic('cloud')}<div class="tx"><b>${esc(title)}</b><small>${esc(sub)}</small></div>${extra}</div>`;
     if (c.phase === 'check') return `<div class="bar"><i style="width:100%;opacity:.4"></i></div><p style="margin:0" role="status">Проверяю токен…</p>`;

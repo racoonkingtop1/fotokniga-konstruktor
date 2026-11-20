@@ -84,3 +84,35 @@ test('download, list, stat, trash', async () => {
   assert.ok(t.log[0].url.includes('permanently=false'));
   assert.equal((await yd(reply(401, {})).y.trash('app:/a')).code, 'auth');
 });
+
+test('publish: открывает доступ и возвращает ссылку; токен не в адресе (§55.4)', async () => {
+  const { y, log } = yd(reply(200, { href: 'x' }), reply(200, { public_url: 'https://disk.yandex.ru/d/Ab3kL9xQw2Zpm' }));
+  assert.deepEqual(await y.publish('app:/Книга'), { ok: true, url: 'https://disk.yandex.ru/d/Ab3kL9xQw2Zpm' });
+  assert.equal(log[0].init.method, 'PUT');
+  assert.ok(log[0].url.includes('/resources/publish?path='));
+  assert.ok(log.every((x) => !x.url.includes('СЕКРЕТ')));
+});
+
+test('publish: нет связи, 401, 404, странный ответ, чужой адрес — доступ не открыт', async () => {
+  assert.equal((await yd(new TypeError('x')).y.publish('app:/К')).code, 'net');
+  assert.equal((await yd(reply(401, {})).y.publish('app:/К')).code, 'auth');
+  assert.equal((await yd(reply(404, {})).y.publish('app:/К')).code, 'missing');
+  assert.equal((await yd(reply(503, {})).y.publish('app:/К')).code, 'server');
+  assert.equal((await yd(reply(200, {}), reply(200, {})).y.publish('app:/К')).code, 'odd');
+  assert.equal((await yd(reply(200, {}), reply(200, { public_url: 'https://evil.example/d/x' })).y.publish('app:/К')).code, 'odd');
+  assert.equal((await yd(reply(200, {}), reply(200, { public_url: 'http://disk.yandex.ru/d/x' })).y.publish('app:/К')).code, 'odd');
+});
+
+test('publicUrl: закрыто — url null; открыто — ссылка', async () => {
+  assert.deepEqual(await yd(reply(200, { name: 'К' })).y.publicUrl('app:/К'), { ok: true, url: null });
+  assert.deepEqual(await yd(reply(200, { public_url: 'https://yadi.sk/d/abc' })).y.publicUrl('app:/К'), { ok: true, url: 'https://yadi.sk/d/abc' });
+  assert.equal((await yd(reply(404, {})).y.publicUrl('app:/К')).code, 'missing');
+});
+
+test('unpublish: закрывает доступ, ошибки без исключений', async () => {
+  const { y, log } = yd(reply(200, {}));
+  assert.deepEqual(await y.unpublish('app:/Книга'), { ok: true });
+  assert.ok(log[0].url.includes('/resources/unpublish?path='));
+  assert.equal((await yd(new TypeError('x')).y.unpublish('app:/К')).code, 'net');
+  assert.equal((await yd(reply(404, {})).y.unpublish('app:/К')).code, 'missing');
+});

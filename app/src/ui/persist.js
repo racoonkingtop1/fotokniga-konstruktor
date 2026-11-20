@@ -107,6 +107,19 @@ export function createPersist({ store, profile, idb, thumb = () => null, label =
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
 
+  // Автосохранение в прежнем режиме «файл без папки» (§55.1): молча и только если право на запись уже выдано; окон не открывает.
+  async function autoFile() {
+    if (st.readOnly || !st.handle || !dirtyFile() || st.saving) return { ok: false };
+    try {
+      if ((await st.handle.queryPermission?.({ mode: 'readwrite' })) !== 'granted') return { ok: false };
+      const project = store.get().project; const text = serialize(project); const rev = st.rev;
+      await writeHandle(st.handle, text);
+      st.fileAt = (await st.handle.getFile()).lastModified; st.fileRev = rev; st.failed = null;
+      onChange(); st.autoRev = -1; plan();
+      return { ok: true };
+    } catch { return { ok: false }; }
+  }
+
   // Сохранить в файл. as — всегда с диалогом. Возвращает { ok, name } | { ok: false, cancelled } | { ok: false, message }.
   async function saveFile({ as = false } = {}) {
     const project = store.get().project;
@@ -245,7 +258,7 @@ export function createPersist({ store, profile, idb, thumb = () => null, label =
   });
 
   return {
-    status, flush, saveFile, openFile, choose, openLink, openRecent, openAsCopy, openNew, start,
+    status, flush, saveFile, autoFile, openFile, choose, openLink, openRecent, openAsCopy, openNew, start,
     info: () => ({ id: st.id, hasFile: !!st.handle, fileName: st.fileName, fileAt: st.fileAt, failed: st.failed, idbOk: st.idbOk, readOnly: st.readOnly, why: st.readOnlyWhy, dirtyFile: dirtyFile(), rev: st.rev }),
     recent: async () => ((await idb.allRecent()).value ?? []).sort((a, b) => b.savedAt - a.savedAt),   // лимит 10 снят (ЛОГИКА §51.11.1)
     // Убрать из списка: запись, автосохранение, снимки и запомненные папки; файлы на диске не трогаются.

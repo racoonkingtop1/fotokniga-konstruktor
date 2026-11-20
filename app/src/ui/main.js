@@ -31,6 +31,7 @@ import { applyColor, histogram, autoValues, STYLES, matchStyle, isNeutral } from
 import { fromSlider, COLOR_TOOLS, fmt as colorFmt } from './colorpanel.js';
 import { readPresets, writePresets, addPreset, removePreset, restorePreset, matchPreset, nextPresetName, newPresetId, presetSummary, presetValues, KEEP_KEYS } from '../core/presets.js';
 import { readSettings, dpiThresholds } from '../core/settings.js';
+import { WHO, OPEN_TEXT, stateOfCode, isCloudShare, stateOfUrl, saveFailText } from '../core/sharecloud.js';
 import { qualityLevel } from '../core/quality.js';
 import { shareFromHist } from '../core/darkness.js';
 import { createSettings } from './settings.js';
@@ -236,7 +237,7 @@ async function boot() {
   void cloud.load().then((on) => { if (on) render(); });
   const settings = createSettings({
     narrow: () => isNarrow(), tourOff: () => tourBusy() && ui.dialog?.kind !== 'settings' || tour.active(),
-    cloud, onConnected: () => homeUi.afterConnect(), cache: () => photoCache, projectsSize: () => projectsSize(), outbox, sendNow: () => homeUi.queueSend(), openId: () => (ui.first ? null : homeUi.queueOpen()), openYd: () => void ydb.open(),
+    cloud, onConnected: () => homeUi.afterConnect(), cache: () => photoCache, projectsSize: () => projectsSize(), outbox, sendNow: () => homeUi.queueSend(), openId: () => (ui.first ? null : homeUi.queueOpen()), openYd: () => void ydb.open(), onAutoChange: () => homeUi.rearmAuto(),
     ui, storage: tourStorage, render: () => render(), shell: (...a) => dlgShell(...a), readOnly: () => persist.info().readOnly,
     source: settingsSource,
     valuesOf: (photo) => { const v = colorOf(store.get().project, photo); return metaOf(photo) && v && !isNeutral(v) ? v : null; },
@@ -480,17 +481,30 @@ async function boot() {
   // Подсказка быстрой кнопки называет дом (§51.5): папка, браузер, без записи в папки.
   const quickTip = () => (homeUi.kind() === 'yandex' ? 'save-quick-cloud' : homeUi.has() ? 'save-quick-folder' : persist.info().hasFile || fsSupported() ? 'save-quick-browser' : 'save-quick-download');
 
+  // Есть несохранённое (§55.2): у проекта с домом — подпись шапки не «Сохранено» и не «Сохраняется»; без дома — правки новее файла.
+  function unsaved() {
+    if (persist.info().readOnly) return false;
+    const h = homeUi.state();
+    return h ? h.id !== 'ok' && h.id !== 'saving' : persist.info().dirtyFile;
+  }
+  // Значок «Сохранить» на телефоне: тот же btn, плюс кружок и добавка к имени.
+  function saveIconHtml() {
+    const dot = unsaved();
+    const label = `${tipText(quickTip())}${dot ? ', есть несохранённые изменения' : ''}`;
+    return `<button class="btn icon ghost${dot ? ' has-dot' : ''}" data-tour="save" data-fid="save-file" data-act="save-file" aria-label="${esc(label)}"${tip(quickTip())}>${ic('save')}${dot ? '<span class="udot" aria-hidden="true"></span>' : ''}</button>`;
+  }
+
   function topbar(cx) {
     const p = cx.project;
     const sum = summarize(cx.checks);
     const chk = `<button class="btn" data-act="checks" data-fid="checks" data-tour="checks" aria-label="${esc(TP.checks[0])}"${tip('checks')}>${ic(sum.count ? 'warn' : 'check')}${sum.count ? `<span class="badge${sum.errors ? ' bad' : ''}">${sum.count}</span>` : ''}</button>`;
-    return `<header class="topbar">${btn('projects', 'hub-home', { id: 'hub-show' })}<div class="title"><input class="name" value="${esc(p.title)}" aria-label="Название книги" data-field="title" data-fid="title"></div>
-    ${isNarrow() ? '' : `<span class="fmt" tabindex="0"${tip('spine')}>${esc(p.format.replace('x', '×'))} · корешок ${p.cover.spineMm} мм · ${p.spreads.length} ${plural(p.spreads.length, 'разворот', 'разворота', 'разворотов')}</span>`}
+    return `<header class="topbar">${btn('projects', 'hub-home', { id: 'hub-show' })}<div class="title"><span class="pen" aria-hidden="true">${ic('pencil')}</span><input class="name" value="${esc(p.title)}" aria-label="Название книги" data-field="title" data-fid="title"${tip('book-title')}></div>
+    ${isNarrow() ? '' : `<span class="fmt" tabindex="0"${tip('spine')}>${esc(p.format.replace('x', '×'))} · корешок ${p.cover.spineMm} мм</span>`}
     ${isNarrow() ? '' : saveStateHtml()}
     <span class="sp"></span>
     ${btn('undo', 'undo', { id: 'undo', off: !store.canUndo() })}${btn('redo', 'redo', { id: 'redo', off: !store.canRedo() })}${chk}
     ${isNarrow() ? '' : `${btn('flip', 'flip', { id: 'flip', tour: 'flip' })}${btn('settings', 'settings', { id: 'settings-open', off: settingsBusy(), tour: 'settings' })}`}
-    ${isNarrow() ? `${btn('save', quickTip(), { id: 'save-file', tour: 'save' })}${btn('print', 'save-as', { id: 'save-open', cls: 'primary', tour: 'print' })}` : `${saveUi.saveSplitHtml(quickTip())}${saveUi.splitHtml()}`}</header>`;
+    ${isNarrow() ? `${saveIconHtml()}${btn('print', 'save-as', { id: 'save-open', cls: 'primary', tour: 'print' })}` : `${saveUi.saveSplitHtml(quickTip(), unsaved())}${saveUi.splitHtml()}`}</header>`;
   }
 
   function bannerHtml() {
@@ -912,7 +926,7 @@ async function boot() {
     const cover = `<button class="thumb cover" data-go="${COVER}" data-fid="go-cover"${s.cur === COVER ? ' aria-current="true"' : ''} aria-label="Обложка"><span class="box"><canvas data-film="${COVER}"></canvas>${dot('cover')}</span><span class="n">Обложка</span></button>`;
     const movable = s.project.spreads.length > 1;
     const thumbs = s.project.spreads.map((_, i) => `<button class="thumb" data-go="${i}" data-fid="go-${i}"${movable ? ` data-sort${tip('spread-move', 'top')}` : ''}${s.cur === i ? ' aria-current="true"' : ''} aria-label="Разворот ${i + 1}"><span class="box"><canvas data-film="${i}"></canvas>${dot(i)}</span><span class="n">${i + 1}</span></button>`).join('');
-    return `<nav class="film" aria-label="Развороты">${cover}${thumbs}<button class="thumb add" data-act="add-spread" data-fid="add-spread" aria-label="${esc(TP['add-spread'][0])}"${tip('add-spread', 'top')}><span class="box">${ic('plus')}</span><span class="n">&nbsp;</span></button>${isNarrow() ? '' : `<span class="fstat">Книга<b>${s.project.spreads.length} ${plural(s.project.spreads.length, 'разворот', 'разворота', 'разворотов')} · ${s.project.spreads.length * 2} стр.</b></span>`}</nav>`;
+    return `<nav class="film" aria-label="Развороты">${cover}${thumbs}<button class="thumb add" data-act="add-spread" data-fid="add-spread" aria-label="${esc(TP['add-spread'][0])}"${tip('add-spread', 'top')}><span class="box">${ic('plus')}</span><span class="n">&nbsp;</span></button></nav>`;
   }
 
   /* ---------- диалоги ---------- */
@@ -1394,10 +1408,38 @@ async function boot() {
   /* ---------- пакет книги: «Поделиться», «Открыть пакет», #book= (ЛОГИКА §20) ---------- */
   const spreadsWord = (n) => `${n} ${plural(n, 'разворот', 'разворота', 'разворотов')}`;
 
+  // Блок «Ссылка на проект в Яндекс.Диске» (§55.4); состояния — d.cl.st, тексты — core/sharecloud.js.
+  const clBnr = (k, t, b = '') => `<div class="banner ${k}">${ic(k === 'ok' ? 'check' : k === 'info' ? 'info' : 'warn')}<span class="t">${esc(t)}</span>${b}</div>`;
+  const clBtn = (act, label, cls = '', k = '', off = false) => `<button class="btn${cls}" data-act="${act}" data-fid="${act}"${k ? tip(k) : ''}${off ? ' aria-disabled="true"' : ''}>${label}</button>`;
+  function cloudShareHtml(d) {
+    const c = d.cl; const st = c.st;
+    const row = (small) => `<div class="storrow">${ic('link')}<div class="tx"><b>Ссылка на проект в Яндекс.Диске</b><small>${esc(small)}</small></div></div>`;
+    const field = `<div class="field"><input class="inp" readonly value="${esc(c.url ?? '')}" aria-label="Ссылка на проект" data-fid="share-cloud-url"></div><div class="row">${clBtn('share-cloud-copy', `${ic('link')}Скопировать ссылку`, ' primary')}${clBtn('share-cloud-close', 'Закрыть доступ', '', 'share-cloud-close')}</div>`;
+    const go = (t, off = false) => `<div class="row">${clBtn('share-cloud-link', `${ic('link')}${t}`, ' primary', 'share-cloud-link', off)}</div>`;
+    const retry = `<div class="row">${clBtn('share-cloud-retry', 'Повторить')}</div>`;
+    switch (st) {
+      case 'check': return `${row('Проверяю доступ…')}${go('Открыть доступ и скопировать ссылку', true)}`;
+      case 'closed': return row(WHO) + go('Открыть доступ и скопировать ссылку');
+      case 'dirty': return row(WHO) + clBnr('info', 'Есть несохранённые изменения: перед открытием доступа проект будет сохранён в Яндекс.Диск') + go('Сохранить, открыть доступ и скопировать ссылку');
+      case 'open': return row(OPEN_TEXT) + field;
+      case 'copied': return row(OPEN_TEXT) + clBnr('ok', 'Ссылка скопирована') + field;
+      case 'nocopy': return row('Доступ открыт') + clBnr('warn', 'Скопируйте адрес из поля: браузер не дал записать его в буфер') + field;
+      case 'closed-ok': return row(WHO) + clBnr('ok', 'Доступ закрыт. Прежняя ссылка больше не работает') + go('Открыть доступ и скопировать ссылку');
+      case 'net': return row(WHO) + clBnr('warn', 'Нет связи с Яндекс.Диском. Доступ не изменён') + retry;
+      case 'auth': return row(WHO) + clBnr('warn', 'Яндекс.Диск не подключён', clBtn('share-cloud-connect', 'Подключить в настройках'));
+      case 'lost': return row('') + clBnr('bad', 'Проект не найден в Яндекс.Диске', clBtn('home-recreate', 'Создать заново'));
+      case 'busy': return row(WHO) + clBnr('warn', 'Яндекс.Диск не отвечает. Повторите позже') + retry;
+      case 'savefail': return row(WHO) + clBnr('bad', c.msg) + go('Сохранить, открыть доступ и скопировать ссылку');
+      default: return '';
+    }
+  }
+  // Проект не в облаке: блок предлагает переехать, ссылка на макет остаётся.
+  const noCloudHtml = () => `<div class="storrow">${ic('cloud')}<div class="tx"><b>Ссылка на проект в Яндекс.Диске</b><small>Доступна для проектов в Яндекс.Диске</small></div>${clBtn('share-where', 'Где хранить проект…')}</div>`;
+
   function shareHtml(d) {
     const left = (t) => `<button class="btn" data-act="dlg-cancel" data-fid="dlg-cancel2">${t}</button>`;
     if (!canWriteDir()) {
-      return dlgShell('Сохранить: поделиться', `<div class="banner info">${ic('info')}<span class="t">${esc(PKG_MSG.noWrite)}</span></div>`,
+      return dlgShell('Сохранить: поделиться', `${d.cl ? cloudShareHtml(d) : ''}<div class="banner info">${ic('info')}<span class="t">${esc(PKG_MSG.noWrite)}</span></div>`,
         `${left('Закрыть')}<button class="btn primary" data-act="share-savefile" data-fid="dlg-ok" data-primary>${ic('save')}Сохранить в файл</button>`);
     }
     if (d.phase === 'run') {
@@ -1419,7 +1461,10 @@ async function boot() {
     }
     const warn = miss ? `<div class="banner warn">${ic('warn')}<span class="t">Для ${miss} фото нет файлов. В пакет они не войдут: у получателя на их местах будет пусто</span></div>` : '';
     const nm = esc(packageFolderName(d.name, []));
-    const body = `${err}${warn}<p style="margin:0">В пакет войдут: <b>${spreadsWord(plan.spreads)}, ${plan.entries.length} фото, ≈ ${esc(mbText(plan.bytes))}</b></p><div class="field"><label for="share-name">Имя папки</label><input class="inp" id="share-name" value="${esc(d.name)}" maxlength="60" autocomplete="off" data-share="name" data-fid="share-name" data-autofocus><small class="hint">Внутри выбранной папки появится «${nm}»: макет, фото и пакет.json. Папку можно заархивировать и передать</small></div><div class="storrow">${ic('link')}<div class="tx"><b>Ссылка на макет без фото</b><small>Для коротких книг (1–3 разворота). Фото по ссылке не передаются</small></div><button class="btn" data-act="copy-link" data-fid="share-link">Скопировать</button></div>`;
+    const jsRow = `<div class="storrow">${ic('link')}<div class="tx"><b>Ссылка на макет без фото</b><small>Для коротких книг (1–3 разворота). Фото по ссылке не передаются</small></div><button class="btn" data-act="copy-link" data-fid="share-link">Скопировать</button></div>`;
+    const hr = '<hr style="border:0;border-top:1px solid var(--line);width:100%">';
+    const top = d.cl ? `${cloudShareHtml(d)}${hr}` : `${noCloudHtml()}${jsRow}${hr}`;
+    const body = `${err}${warn}${top}<p style="margin:0">В пакет войдут: <b>${spreadsWord(plan.spreads)}, ${plan.entries.length} фото, ≈ ${esc(mbText(plan.bytes))}</b></p><div class="field"><label for="share-name">Имя папки</label><input class="inp" id="share-name" value="${esc(d.name)}" maxlength="60" autocomplete="off" data-share="name" data-fid="share-name" data-autofocus><small class="hint">Внутри выбранной папки появится «${nm}»: макет, фото и пакет.json. Папку можно заархивировать и передать</small></div>`;
     const foot = miss
       ? `${left('Отмена')}<button class="btn" data-act="share-folder" data-fid="share-folder">Указать папку</button><button class="btn primary" data-act="share-go" data-fid="dlg-ok" data-primary>Записать без них</button>`
       : `${left('Отмена')}<button class="btn primary" data-act="share-go" data-fid="dlg-ok" data-primary>${ic('folder')}Выбрать место и записать</button>`;
@@ -1430,7 +1475,59 @@ async function boot() {
     if (ui.first) return;
     const project = store.get().project;
     const plan = planPackage(project, (id) => lib.has(id), metaOf);
-    ui.dialog = { kind: 'share', phase: 'form', name: project.name ?? project.title ?? '', plan, project, err: null, stop: false, i: 0, n: 0 };
+    const cl = isCloudShare(homeUi.kind(), homeUi.has()) ? { st: 'check', url: null, msg: '' } : null;
+    ui.dialog = { kind: 'share', phase: 'form', name: project.name ?? project.title ?? '', plan, project, err: null, stop: false, i: 0, n: 0, cl };
+    render();
+    if (cl) void clCheck(ui.dialog);
+  }
+
+  /* ---------- доступ к проекту в Яндекс.Диске (§55.4) ---------- */
+  const clPath = () => homeUi.dirPath();
+  const clStill = (d) => ui.dialog === d && d.cl;
+  // Исход клиента Диска → состояние блока; доступ при ошибке не меняется.
+  function clFail(d, r) {
+    if (r.code === 'auth') cloud.expire();
+    d.cl.st = stateOfCode(r.code);
+    render();
+  }
+  async function clCheck(d) {
+    const y = cloud.client();
+    if (!y) { d.cl.st = 'auth'; return render(); }
+    d.cl.st = 'check'; render();
+    const r = await y.publicUrl(clPath());
+    if (!clStill(d)) return;
+    if (!r.ok) return clFail(d, r);
+    d.cl.url = r.url;
+    d.cl.st = stateOfUrl(r.url, unsaved());
+    render();
+  }
+  async function clCopy(d) {
+    try { await navigator.clipboard.writeText(d.cl.url); d.cl.st = 'copied'; } catch { d.cl.st = 'nocopy'; }
+    render();
+  }
+  async function clLink(d) {
+    const y = cloud.client();
+    if (!y) { d.cl.st = 'auth'; return render(); }
+    d.cl.st = 'check'; render();
+    if (unsaved()) {
+      const sv = await homeUi.saveForShare();
+      if (!clStill(d)) return;
+      if (!sv.ok) { d.cl.st = 'savefail'; d.cl.msg = saveFailText(sv.reason); return render(); }
+    }
+    const r = await y.publish(clPath());
+    if (!clStill(d)) return;
+    if (!r.ok) return clFail(d, r);
+    d.cl.url = r.url;
+    return clCopy(d);
+  }
+  async function clClose(d) {
+    const y = cloud.client();
+    if (!y) { d.cl.st = 'auth'; return render(); }
+    d.cl.st = 'check'; render();
+    const r = await y.unpublish(clPath());
+    if (!clStill(d)) return;
+    if (!r.ok) return clFail(d, r);
+    d.cl.url = null; d.cl.st = 'closed-ok';
     render();
   }
 
@@ -2113,6 +2210,12 @@ async function boot() {
       case 'copy-link': return void copyLink();
       case 'share': return openShare();
       case 'share-go': return void shareGo();
+      case 'share-cloud-link': if (ui.dialog?.cl) void clLink(ui.dialog); return;
+      case 'share-cloud-copy': if (ui.dialog?.cl?.url) void clCopy(ui.dialog); return;
+      case 'share-cloud-close': if (ui.dialog?.cl) void clClose(ui.dialog); return;
+      case 'share-cloud-retry': if (ui.dialog?.cl) void clCheck(ui.dialog); return;
+      case 'share-cloud-connect': return openStorage(ui.dialog);
+      case 'share-where': ui.dialog = null; render(); return homeUi.openNew();
       case 'share-stop': if (ui.dialog?.kind === 'share') ui.dialog.stop = true; return;
       case 'share-folder': ui.dialog = null; render(); return void pickFolder();
       case 'share-savefile': ui.dialog = null; render(); return void saveFile(false);

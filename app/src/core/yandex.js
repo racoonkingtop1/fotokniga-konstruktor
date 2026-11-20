@@ -23,6 +23,7 @@ export const uploadTimeout = (bytes) => TIMEOUT_MS + Math.ceil((bytes || 0) / 26
 // Путь внутри папки приложения → значение параметра path. Слэши между частями, пустые части выбрасываются.
 export const ydPath = (...parts) => YD_ROOT + parts.flatMap((p) => String(p).split('/')).filter(Boolean).join('/');
 
+const PUBLIC_RE = /^https:\/\/(disk\.yandex\.(ru|com|by|kz|uz)|yadi\.sk)\/[A-Za-z0-9_\-\/+=.]+$/;
 const FIELDS_LIST = '_embedded.items.name,_embedded.items.type,_embedded.items.size,_embedded.items.md5,_embedded.items.modified';
 
 // createYandex({ token, fetch?, timeout? }) → клиент.
@@ -142,6 +143,30 @@ export function createYandex({ token, fetch: f = globalThis.fetch?.bind(globalTh
       if (r.fail || !r.res.ok) return failOf(r);
       const j = await json(r.res);
       return ['success', 'failed', 'in-progress'].includes(j?.status) ? { ok: true, status: j.status } : { ok: false, code: 'odd' };
+    },
+
+    // Публичная ссылка на папку или файл (§55.4): { ok, url } — url null, если доступ закрыт. Чужие адреса не принимаем.
+    async publicUrl(path) {
+      const r = await call(`${q(path)}&fields=public_url`, { headers: auth });
+      if (r.fail || !r.res.ok) return failOf(r);
+      const j = await json(r.res);
+      if (!j) return { ok: false, code: 'odd' };
+      if (j.public_url == null) return { ok: true, url: null };
+      return PUBLIC_RE.test(j.public_url) ? { ok: true, url: j.public_url } : { ok: false, code: 'odd' };
+    },
+    // Открыть доступ по ссылке: повторный вызов на уже открытой папке возвращает ту же ссылку.
+    async publish(path) {
+      const r = await call(`${YD_BASE}/resources/publish?path=${encodeURIComponent(path)}`, { method: 'PUT', headers: auth });
+      if (r.fail) return failOf(r);
+      if (r.res.status !== 200) return failOf(r);
+      const u = await this.publicUrl(path);
+      return u.ok && !u.url ? { ok: false, code: 'odd' } : u;
+    },
+    // Закрыть доступ: прежняя ссылка перестаёт работать.
+    async unpublish(path) {
+      const r = await call(`${YD_BASE}/resources/unpublish?path=${encodeURIComponent(path)}`, { method: 'PUT', headers: auth });
+      if (r.fail) return failOf(r);
+      return r.res.status === 200 ? { ok: true } : failOf(r);
     },
 
     // Удалить в корзину Диска (не навсегда, §51.10.4).

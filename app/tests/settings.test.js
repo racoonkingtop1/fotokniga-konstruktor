@@ -142,3 +142,29 @@ test('isDark: свой порог доли', () => {
   assert.equal(isDark(40, 30), true);
   assert.equal(isDark(49, 50), false);
 });
+
+test('автосохранение (§55.1): по умолчанию включено, 2 минуты; границы 1…60', () => {
+  assert.equal(DEFAULTS.autoSave, true);
+  assert.equal(DEFAULTS.autoSaveMin, 2);
+  assert.equal(checkField(DEFAULTS, 'autoSaveMin', '1').ok, true);
+  assert.equal(checkField(DEFAULTS, 'autoSaveMin', '60').ok, true);
+  assert.equal(checkField(DEFAULTS, 'autoSaveMin', '0').code, 'range');
+  assert.equal(checkField(DEFAULTS, 'autoSaveMin', '61').code, 'range');
+  assert.equal(checkField(DEFAULTS, 'autoSaveMin', '2.5').code, 'number');
+  assert.equal(checkField(DEFAULTS, 'autoSaveMin', '').code, 'number');
+  assert.equal(checkField(DEFAULTS, 'autoSave', false).ok, true);
+  assert.equal(checkField(DEFAULTS, 'autoSave', 'no').code, 'type');
+});
+
+test('автосохранение: чтение записи, сброс раздела, запись', () => {
+  assert.equal(parseSettings('{"autoSave":false,"autoSaveMin":15}').autoSave, false);
+  assert.equal(parseSettings('{"autoSave":false,"autoSaveMin":15}').autoSaveMin, 15);
+  assert.equal(parseSettings('{"autoSaveMin":99}').autoSaveMin, 2);
+  assert.equal(parseSettings('{"autoSave":"нет"}').autoSave, true);
+  const s = { ...DEFAULTS, autoSave: false, autoSaveMin: 30, darkY: 40 };
+  const r = resetSection(s, 'autosave');
+  assert.equal(r.autoSave, true); assert.equal(r.autoSaveMin, 2); assert.equal(r.darkY, 40);
+  assert.equal(isDefaultSection(r, 'autosave'), true);
+  assert.equal(isDefaultSection(s, 'autosave'), false);
+  assert.deepEqual(parseSettings(serializeSettings(s)), s);
+});

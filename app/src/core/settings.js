@@ -3,7 +3,7 @@
 
 export const SETTINGS_KEY = 'fk-settings';
 
-export const DEFAULTS = Object.freeze({ darkY: 20, darkShare: 50, dpiGood: 200, dpiMedium: 150, dpiBlurry: 100, keepExpWb: false });
+export const DEFAULTS = Object.freeze({ darkY: 20, darkShare: 50, dpiGood: 200, dpiMedium: 150, dpiBlurry: 100, keepExpWb: false, autoSave: true, autoSaveMin: 2 });
 
 // Границы, шаг и зазор между порогами dpi.
 export const GAP = 10;
@@ -13,11 +13,13 @@ export const RANGES = Object.freeze({
   dpiGood: { min: 150, max: 300, step: 10 },
   dpiMedium: { min: 100, max: 290, step: 1 },
   dpiBlurry: { min: 50, max: 190, step: 1 },
+  autoSaveMin: { min: 1, max: 60, step: 1 },
 });
 
 // Разделы окна: какие поля сбрасывает «Вернуть по умолчанию».
 export const SECTIONS = Object.freeze({
   presets: ['keepExpWb'],
+  autosave: ['autoSave', 'autoSaveMin'],
   check: ['darkY', 'darkShare', 'dpiGood', 'dpiMedium', 'dpiBlurry'],
 });
 
@@ -42,6 +44,7 @@ const RANGE_TEXT = {
   dpiGood: 'Введите число от 150 до 300 с шагом 10',
   dpiMedium: 'Введите целое число от 100',
   dpiBlurry: 'Введите целое число от 50',
+  autoSaveMin: 'Введите целое число от 1 до 60',
 };
 const orderText = (key, s) => {
   if (key === 'dpiGood') return '«Хорошо» должно быть больше «Среднее» минимум на 10';
@@ -51,7 +54,7 @@ const orderText = (key, s) => {
 
 // Проверка одного поля перед применением: { ok, value } или { ok: false, code, message }. Прежние значения не трогаются.
 export function checkField(settings, key, raw) {
-  if (key === 'keepExpWb') return typeof raw === 'boolean' ? { ok: true, value: raw } : fail('type', 'Нужно включить или выключить');
+  if (key === 'keepExpWb' || key === 'autoSave') return typeof raw === 'boolean' ? { ok: true, value: raw } : fail('type', 'Нужно включить или выключить');
   if (!NUM_KEYS.includes(key)) return fail('key', 'Такой настройки нет');
   const n = toInt(raw);
   if (n === null) return fail('number', RANGE_TEXT[key]);
@@ -78,6 +81,7 @@ export function parseSettings(raw) {
   const s = { ...DEFAULTS };
   for (const k of NUM_KEYS) if (inRange(k, data[k])) s[k] = data[k];
   if (typeof data.keepExpWb === 'boolean') s.keepExpWb = data.keepExpWb;
+  if (typeof data.autoSave === 'boolean') s.autoSave = data.autoSave;
   if (!orderOk(s)) Object.assign(s, { dpiGood: DEFAULTS.dpiGood, dpiMedium: DEFAULTS.dpiMedium, dpiBlurry: DEFAULTS.dpiBlurry });
   return s;
 }
