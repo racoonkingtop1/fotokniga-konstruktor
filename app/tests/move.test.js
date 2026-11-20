@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { moveDir, moveBlock, moveFail, moveDone, moveWait, moveRunText, KEPT } from '../src/core/move.js';
+import { moveDir, moveBlock, moveFail, moveDone, movePubForm, movePubDone, moveWait, moveRunText, KEPT } from '../src/core/move.js';
 import { createHome, folderSource } from '../src/ui/home.js';
 import { createHomeSwitch } from '../src/ui/homeswitch.js';
 import { createYdFs } from '../src/core/ydfs.js';
@@ -232,4 +232,12 @@ test('Диск не подключён: перенос в облако не на
   assert.equal(r.ok, false);
   assert.equal(r.code, 'access');
   assert.equal(t.sw.kind(), 'folder');
+});
+
+test('§55.8: напоминание об открытом доступе только при переносе из облака на диск', () => {
+  assert.match(movePubForm(true, 'disk'), /открыт доступ по ссылке.*ссылка продолжит работать/);
+  assert.match(movePubDone(true, 'disk', 'Зарайск'), /«Зарайск» остался открытым.*Закройте его в Яндекс.Диске/);
+  for (const pub of [false, null, undefined]) { assert.equal(movePubForm(pub, 'disk'), ''); assert.equal(movePubDone(pub, 'disk', 'А'), ''); }
+  assert.equal(movePubForm(true, 'cloud'), '');
+  assert.equal(movePubDone(true, 'cloud', 'А'), '');
 });

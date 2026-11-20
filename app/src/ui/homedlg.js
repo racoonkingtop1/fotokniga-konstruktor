@@ -12,7 +12,7 @@ import { canHome } from './home.js';
 import { filesFromDirectory, keyOfFile } from './photos.js';
 import { createLoader, loadOrder, loadReport, loadSummary, cachedFetch } from '../core/loader.js';
 import { reasonOf, reasonText, shouldTry } from '../core/outbox.js';
-import { moveDir, moveBlock, moveRunText, moveRunTitle, moveFail, moveDone, moveLostText } from '../core/move.js';
+import { moveDir, moveBlock, moveRunText, moveRunTitle, moveFail, moveDone, moveLostText, movePubForm, movePubDone } from '../core/move.js';
 
 const QUEUE_MS = 120000;    // повтор отправки из очереди (ЛОГИКА §51.17.1); автосохранение — по настройке (§55.1)
 const CHECK_GAP_MS = 30000; // проверка папки при возврате на вкладку — не чаще раза в 30 секунд
@@ -423,6 +423,17 @@ export function createHomeUi({ ui, store, lib, home, persist, render, shell, met
     planKey = '';
     if (home.wanted().length && !loader.active()) startLoad();
     render();
+    if (dir === 'disk') void checkPub(ui.dialog);
+  }
+  // Открыт ли доступ по ссылке к прежней папке (§55.8): фоновое чтение; не вышло — pub остаётся null, окно не меняется.
+  async function checkPub(d) {
+    const y = cloud.client?.();
+    const path = home.dir()?.path;
+    if (!y || !path) return;
+    const r = await y.publicUrl(path);
+    if (!r.ok) return;
+    d.pub = !!r.url;
+    if (ui.dialog === d) render();
   }
   // Проект только что открыт из обзора Диска («Скачать на диск»): окно переноса откроется, когда дом подключён.
   function moveWhenReady() {
@@ -476,6 +487,8 @@ export function createHomeUi({ ui, store, lib, home, persist, render, shell, met
     savedRev = rev0; conflict = false; told = false;
     if (!toCloud) { loader.cancel(); await outbox.done(id); }   // всё, что ждало отправки, уже в новом доме (§51.18.1, п. 6)
     d.phase = 'done'; d.result = moveDone({ r: { ...r, lost: (r.lost ?? 0) + moveWanted().gone }, dir: d.dir, title: store.get().project.title ?? r.folder, was });
+    const pd = movePubDone(d.pub, d.dir, was);
+    if (pd) d.result.warns.push(pd);
     render();
   }
 
@@ -795,7 +808,9 @@ export function createHomeUi({ ui, store, lib, home, persist, render, shell, met
     const tipBan = cl ? '' : `<div class="banner info">${ic('info')}<span class="t">${esc(DRIVE_TIP)}</span></div>`;
     const keep = `<div class="banner info">${ic('info')}<span class="t">Прежняя копия останется где была и перестанет обновляться. Мы её не удаляем</span></div>`;
     const off = !!blk || w.waiting;
-    const body = `${ban(d.err)}${blk ? blockBan(blk) : ''}${wait}${rows}${lost}${field}${tipBan}${keep}`;
+    const pubT = movePubForm(d.pub, d.dir);
+    const pubBan = pubT ? `<div class="banner warn">${ic('warn')}<span class="t">${esc(pubT)}</span></div>` : '';
+    const body = `${ban(d.err)}${blk ? blockBan(blk) : ''}${wait}${rows}${lost}${pubBan}${field}${tipBan}${keep}`;
     return shell(title, body, `${cancel()}<button class="btn primary${off ? ' disabled' : ''}" data-act="home-move-go" data-fid="dlg-ok"${off ? ' aria-disabled="true"' : ' data-primary'}>${cl ? 'Перенести в Яндекс.Диск' : `${ic('folder')}Выбрать папку и перенести`}</button>`, true);
   }
 
