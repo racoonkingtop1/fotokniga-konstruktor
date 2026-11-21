@@ -533,7 +533,7 @@ async function boot() {
     ${isNarrow() ? '' : saveStateHtml()}
     <span class="sp"></span>
     ${btn('undo', 'undo', { id: 'undo', off: !store.canUndo() })}${btn('redo', 'redo', { id: 'redo', off: !store.canRedo() })}${chk}
-    ${isNarrow() ? '' : `${btn('flip', 'flip', { id: 'flip', tour: 'flip' })}${btn('settings', 'settings', { id: 'settings-open', off: settingsBusy(), tour: 'settings' })}`}
+    ${isNarrow() ? '' : `${btn('flip', 'flip', { id: 'flip', tour: 'flip' })}${btn('settings', 'settings', { id: 'settings-open', off: settingsBusy(), tour: 'settings' })}${onlyOn ? '' : btn('expand', 'only-on', { id: 'only-on' })}`}
     ${isNarrow() ? `${saveIconHtml()}${btn('print', 'save-as', { id: 'save-open', cls: 'primary', tour: 'print' })}` : `${saveUi.saveSplitHtml(quickTip(), unsaved())}${saveUi.splitHtml()}`}</header>`;
   }
 
@@ -2395,6 +2395,7 @@ async function boot() {
       case 'props-close': store.patch({ sel: null }); return render();
       case 'hide-panel': uiPref.propsMin = true; saveUiPref(); ui.focusFid = 'show-panel'; return render();
       case 'show-panel': uiPref.propsMin = false; saveUiPref(); ui.focusFid = 'hide-panel'; return render();
+      case 'only-on': if (isNarrow()) return; ui.only = true; ui.crop = false; ui.focusFid = null; return render();
       case 'only-off': ui.only = false; ui.focusFid = null; return render();
       case 'drawer-close': return closeDrawer();
       case 'drawer-replace': return openDrawer('photo');

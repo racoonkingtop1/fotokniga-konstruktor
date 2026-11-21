@@ -133,7 +133,7 @@ function txt2(style,text,font,size,color){return `<div class="txt" style="${styl
 /* ---------- блоки приложения ---------- */
 const HOME_TXT={folder:'Сохранено в папку «Зарайск» · 14:20',browser:'Есть в браузере, в файл не сохранено',cloud:'Сохранено в Яндекс.Диск «Зарайск» · 14:20',download:'Сохранено в браузере · 14:20'};
 const VER='1.5';
-function topbar({title='Осенний Зарайск 2026',fmt='30×20 · корешок 12 мм',save,home='folder',state,access=false,act,checks=3,narrow=false,bad=false}={}){
+function topbar({title='Осенний Зарайск 2026',fmt='30×20 · корешок 12 мм',save,home='folder',state,access=false,act,checks=3,narrow=false,bad=false,only=false}={}){
  /* дом проекта (ЛОГИКА §51.1): folder | browser | cloud | download (Firefox/Safari); состояние: ok | busy | dirty | access | cloud | err */
  let text=save??HOME_TXT[home];
  if(!state)state=/не сохранено/i.test(text)?'dirty':text.includes('Ошибка')?'err':'ok';
@@ -148,7 +148,7 @@ function topbar({title='Осенний Зарайск 2026',fmt='30×20 · ко�
  ${btn('undo','undo')}${btn('redo','redo')}
  ${chk}
  <button class="btn" data-tour="flip" aria-label="${TP.flip[0]}"${tip('flip')}>${ic('flip')}</button>
- ${btn('settings','settings','','','settings')}
+ ${btn('settings','settings','','','settings')}${only?'':btn('expand','only-on')}
  <span class="split"><button class="btn${dot?' has-dot':''}" data-tour="save"${dot?' aria-label="Сохранить, есть несохранённые изменения"':''}${tip(quick)}>${ic('save')}Сохранить${dot?'<span class="udot" aria-hidden="true"></span>':''}</button><button class="btn" aria-label="${TP['save-more'][0]}"${tip('save-more')}>${ic('chev')}</button></span><span class="split"><button class="btn primary" data-tour="print"${tip('save-as')}>${ic('print')}Печать и экспорт</button><button class="btn primary" aria-label="${TP['save-as-more'][0]}"${tip('save-as-more')}>${ic('chev')}</button></span></header>`;
 }
 function photoItems({n=12,used=[0,1,2,4,5,7,8],bad=[],miss=[],long=false,ser=[]}){
@@ -1950,7 +1950,7 @@ board('Z4','Классы L и XL: узкий ПК, свёрнутая панел
  frame('L 1100×760: правая панель свёрнута, холст шире',1100,760,app({w:1100,h:760,cls:'no-panel',railH:rail({}),filmH:film({count:16,cur:3,cap:6}),mainH:main(zSpread({}),{cur:3,n:16}).replace('</section>',`<div class="float" style="top:var(--s2);right:var(--s3);margin-top:48px">${btn('panel','hide-panel')}</div></section>`),panelH:''})),
  frame('L 1100×760: левая панель свёрнута в рейку 72 (правая открыта)',1100,760,zApp(1100,760,'','--panel-w:72px',`${topbar({})}${zRailMini('ph')}${main(zSpread({}),{cur:3,n:16})}${film({count:16,cur:3,cap:6})}${spreadProps()}`)),
  frame('L 1100×760: правая панель свёрнута, остаётся кнопка «Показать панель»',1100,760,zApp(1100,760,'no-panel','grid-template-columns:var(--panel-w) minmax(0,1fr);grid-template-areas:\'top top\' \'ban ban\' \'rail main\' \'film film\'',`${topbar({})}${zLeft('ph','Фото',nFoto())}<section class="main" aria-label="Разворот" style="padding:var(--s7) var(--s6)"><div style="width:min(100%,1200px);position:relative">${zSpread({})}</div><div class="float br"><button class="btn"${tip('show-panel')}>${ic('panel')}Показать панель</button></div></section>${film({count:16,cur:3,cap:6})}`)),
- frame('L 1100×760: «Только холст»',1100,760,zApp(1100,760,'no-panel','grid-template-columns:minmax(0,1fr);grid-template-rows:var(--topbar-h) minmax(0,1fr);grid-template-areas:\'top\' \'main\'',`${topbar({})}<section class="main" aria-label="Разворот" style="padding:var(--s7) var(--s6)"><div style="width:min(100%,1200px);position:relative">${zSpread({})}</div><button class="arrow l" aria-label="${TP.prev[0]}">${ic('back')}</button><button class="arrow r" aria-label="${TP.next[0]}">${ic('forward')}</button><div class="float" style="left:var(--s3);top:var(--s3)"><button class="btn"${tip('only-off')}>${ic('panel')}Вернуть панели <kbd class="ad-k">F</kbd></button></div><div class="float br"><span class="cnt">Разворот 3 из 16</span></div></section>`)),
+ frame('L 1100×760: «Только холст»',1100,760,zApp(1100,760,'no-panel','grid-template-columns:minmax(0,1fr);grid-template-rows:var(--topbar-h) minmax(0,1fr);grid-template-areas:\'top\' \'main\'',`${topbar({only:true})}<section class="main" aria-label="Разворот" style="padding:var(--s7) var(--s6)"><div style="width:min(100%,1200px);position:relative">${zSpread({})}</div><button class="arrow l" aria-label="${TP.prev[0]}">${ic('back')}</button><button class="arrow r" aria-label="${TP.next[0]}">${ic('forward')}</button><div class="float" style="left:var(--s3);top:var(--s3)"><button class="btn"${tip('only-off')}>${ic('panel')}Вернуть панели <kbd class="ad-k">F</kbd></button></div><div class="float br"><span class="cnt">Разворот 3 из 16</span></div></section>`)),
  frame('XL 1440×900: эталон',1440,900,desktop({}))
 ]);
 
