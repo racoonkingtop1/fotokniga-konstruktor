@@ -17,6 +17,9 @@ export function codeOfStatus(status) {
   return 'bad';
 }
 
+// Запрос по адресу из ответа API: без Referer и без cookie (ЛОГИКА §59).
+const NO_REF = { referrerPolicy: 'no-referrer', credentials: 'omit' };
+
 // Сколько ждать загрузки файла: не меньше 30 с, плюс 1 с на каждые 256 КБ (≈ 2 Мбит/с).
 export const uploadTimeout = (bytes) => TIMEOUT_MS + Math.ceil((bytes || 0) / 262144) * 1000;
 
@@ -109,21 +112,26 @@ export function createYandex({ token, fetch: f = globalThis.fetch?.bind(globalTh
       if (a.fail || !a.res.ok) return failOf(a);
       const j = await json(a.res);
       if (!j?.href || !/^https:\/\//.test(j.href)) return { ok: false, code: 'odd' };
-      const p = await call(j.href, { method: 'PUT', body: blob }, uploadTimeout(blob.size));
+      const p = await call(j.href, { method: 'PUT', body: blob, ...NO_REF }, uploadTimeout(blob.size));
       if (p.fail) return failOf(p);
       if (![200, 201, 202].includes(p.res.status)) return failOf(p);
       return { ok: true, status: p.res.status };
     },
 
-    // Скачать файл целиком в Blob.
-    async download(path) {
+    // Скачать файл целиком в Blob. size — размер на Диске (если известен): по нему считается ожидание и сверяется результат.
+    // Запрос по href идёт без Referer (ЛОГИКА §59): на чужой Referer Яндекс отвечает 403 без CORS. Отказ при живом API — code 'dl'.
+    async download(path, { size = 0 } = {}) {
       const a = await call(`${YD_BASE}/resources/download?path=${encodeURIComponent(path)}`, { headers: auth });
       if (a.fail || !a.res.ok) return failOf(a);
       const j = await json(a.res);
       if (!j?.href || !/^https:\/\//.test(j.href)) return { ok: false, code: 'odd' };
-      const g = await call(j.href, {}, uploadTimeout(0) * 4);
-      if (g.fail || !g.res.ok) return failOf(g);
-      try { return { ok: true, blob: await g.res.blob() }; } catch { return { ok: false, code: 'net' }; }
+      const g = await call(j.href, NO_REF, Math.max(uploadTimeout(0) * 4, uploadTimeout(size)));
+      if (g.fail === 'timeout') return failOf(g);
+      if (g.fail || !g.res.ok) return { ok: false, code: g.res?.status === 429 ? 'busy' : 'dl' };
+      try {
+        const blob = await g.res.blob();
+        return size > 0 && blob.size !== size ? { ok: false, code: 'odd' } : { ok: true, blob };
+      } catch { return { ok: false, code: 'dl' }; }
     },
 
     // Перенести или переименовать папку внутри Диска. 201 — готово; 202 — идёт на сервере (href операции, см. operation).
@@ -187,10 +195,10 @@ export function trustedHref(href) {
 const pubCode = (status) => (status === 403 ? 'limit' : status === 401 ? 'missing' : codeOfStatus(status));
 
 export function createYandexPublic({ fetch: f = globalThis.fetch?.bind(globalThis), timeout = TIMEOUT_MS } = {}) {
-  async function call(url, ms = timeout) {
+  async function call(url, ms = timeout, init = {}) {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), ms);
-    try { return { res: await f(url, { signal: ctl.signal, credentials: 'omit' }) }; } catch { return { fail: ctl.signal.aborted ? 'timeout' : 'net' }; } finally { clearTimeout(timer); }
+    try { return { res: await f(url, { signal: ctl.signal, credentials: 'omit', ...init }) }; } catch { return { fail: ctl.signal.aborted ? 'timeout' : 'net' }; } finally { clearTimeout(timer); }
   }
   const failOf = (r) => ({ ok: false, code: r.fail ?? pubCode(r.res.status) });
   const json = async (res) => { try { return await res.json(); } catch { return null; } };
@@ -217,7 +225,7 @@ export function createYandexPublic({ fetch: f = globalThis.fetch?.bind(globalThi
       if (a.fail || !a.res.ok) return failOf(a);
       const j = await json(a.res);
       if (!j?.href || !trustedHref(j.href)) return { ok: false, code: 'odd' };
-      const g = await call(j.href, uploadTimeout(0) * 4);
+      const g = await call(j.href, uploadTimeout(0) * 4, NO_REF);
       if (g.fail || !g.res.ok) return { ok: false, code: g.res?.status === 403 ? 'limit' : 'dl' };
       try { return { ok: true, blob: await g.res.blob() }; } catch { return { ok: false, code: 'dl' }; }
     },

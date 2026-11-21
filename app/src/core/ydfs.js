@@ -52,7 +52,7 @@ export function createYdFs({ client, onAuth, pause = (ms) => new Promise((r) => 
       kind: 'file', name, size, path,
       async getFile() {
         if (written) return new File([written], name);
-        const r = await call((y) => y.download(path));
+        const r = await call((y) => y.download(path, { size }));
         return new File([r.blob], name, { lastModified: Date.now() });
       },
       async createWritable() {

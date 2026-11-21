@@ -16,7 +16,7 @@ async function readText(y, path) {
   const r = await y.download(path);
   if (!r.ok) return r;
   if (r.blob.size > MAX_JSON) return { ok: false, code: 'broken' };
-  try { return { ok: true, text: await r.blob.text() }; } catch { return { ok: false, code: 'net' }; }
+  try { return { ok: true, text: await r.blob.text() }; } catch { return { ok: false, code: 'dl' }; }
 }
 
 // Сведения об одной папке: { skip } — не проект (скрыта); { ok:false, folder, code } — проект не прочитался;

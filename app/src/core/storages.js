@@ -39,6 +39,7 @@ export function cloudWhy(code) {
     case 'space': return 'В хранилище не хватает места';
     case 'big': return 'Файл слишком большой для хранилища';
     case 'missing': return 'В Яндекс.Диске этого нет';
+    case 'dl': return 'Яндекс.Диск не отдал файл. Повторите позже';
     case 'bad': return 'Яндекс.Диск отклонил запрос';
     default: return 'Яндекс.Диск не отвечает. Повторите позже';   // server, timeout, busy, odd
   }
@@ -69,7 +70,7 @@ export async function projectsUsed({ list, sizesOf, max = PROJECTS_MAX }) {
       for (const v of Object.values(sizes)) if (Number.isFinite(v) && v > 0) bytes += v;
     }
   } catch (e) {
-    return { ok: false, message: `Не удалось посчитать: ${e?.ydCode === 'net' ? 'нет сети' : e?.ydCode === 'auth' ? 'нужно войти снова' : 'Яндекс.Диск не отвечает'}` };
+    return { ok: false, message: `Не удалось посчитать: ${e?.ydCode === 'net' ? 'нет сети' : e?.ydCode === 'auth' ? 'нужно войти снова' : e?.ydCode === 'dl' ? 'Яндекс.Диск не отдал файл' : 'Яндекс.Диск не отвечает'}` };
   }
   return { ok: true, bytes, count, over: all.length > max };
 }

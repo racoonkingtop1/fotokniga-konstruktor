@@ -536,7 +536,7 @@ async function boot() {
 
   // Полоса загрузки фото из облака над списком (§51.16.1, п. 7): ход, «Остановить» / «Продолжить» / «Подключить в настройках».
   function loadbarHtml(l) {
-    const T = { run: `Загружаю из Яндекс.Диска: ${l.i} из ${l.n}`, stop: `Загрузка остановлена: ${l.i} из ${l.n}`, net: `Нет сети: загружено ${l.i} из ${l.n}`, auth: `Вход истёк: загружено ${l.i} из ${l.n}`, server: `Яндекс.Диск не отвечает: загружено ${l.i} из ${l.n}` };
+    const T = { run: `Загружаю из Яндекс.Диска: ${l.i} из ${l.n}`, stop: `Загрузка остановлена: ${l.i} из ${l.n}`, net: `Нет сети: загружено ${l.i} из ${l.n}`, auth: `Вход истёк: загружено ${l.i} из ${l.n}`, server: `Яндекс.Диск не отвечает: загружено ${l.i} из ${l.n}`, dl: `Яндекс.Диск не отдал фото. Загружено ${l.i} из ${l.n}` };
     const B = l.st === 'run' ? ['Остановить', 'home-load-stop', 'load-stop'] : l.st === 'auth' ? ['Подключить в настройках', 'home-connect', 'storage-connect'] : ['Продолжить', 'home-load-go', 'load-go'];
     return `<div class="loadbar" role="status"><div class="lb-row"><span>${T[l.st] ?? T.run}</span><button class="btn" data-act="${B[1]}" data-fid="${B[1]}"${tip(B[2])}>${B[0]}</button></div><div class="bar"><i style="width:${Math.round((l.i / Math.max(1, l.n)) * 100)}%"></i></div></div>`;
   }

@@ -1,10 +1,10 @@
 // Загрузка фото по требованию (ЛОГИКА §51.16.2, §51.16.3): очередь ключей, две загрузки одновременно,
 // подъём ключей открытого разворота, остановка и продолжение. Сеть и разбор файла приходят снаружи.
-//   fetchOne(key) → { ok:true, file, cached? } | { ok:false, code } — code: net | auth | server | timeout | busy | odd | missing | read
+//   fetchOne(key) → { ok:true, file, cached? } | { ok:false, code } — code: net | auth | server | timeout | busy | odd | dl | missing | read
 //   accept(key, file) → { ok:true } | { ok:false, code:'broken' | 'big' } — страница разобрала файл как фото
-// Состояния: idle | run | stop | net | auth | server | done.
+// Состояния: idle | run | stop | net | auth | server | dl | done.
 
-const HALT = { net: 'net', auth: 'auth', server: 'server', timeout: 'server', busy: 'server', odd: 'server' };
+const HALT = { net: 'net', auth: 'auth', server: 'server', timeout: 'server', busy: 'server', odd: 'server', dl: 'dl' };
 
 export function createLoader({ fetchOne, accept, concurrency = 2, onChange = () => {} }) {
   let queue = [];
@@ -109,6 +109,7 @@ export function loadReport(i) {
   if (i.status === 'net') return { kind: 'warn', text: `Нет сети: загружено ${i.done} из ${i.total}. Остальные фото подгрузятся, когда вы нажмёте «Продолжить»`, action: 'go' };
   if (i.status === 'auth') return { kind: 'warn', text: `Яндекс.Диск не принял запрос: войдите в него снова. Загружено ${i.done} из ${i.total}`, action: 'connect' };
   if (i.status === 'server') return { kind: 'warn', text: `Яндекс.Диск не отвечает. Загружено ${i.done} из ${i.total}`, action: 'go' };
+  if (i.status === 'dl') return { kind: 'warn', text: `Яндекс.Диск не отдал фото. Загружено ${i.done} из ${i.total}`, action: 'go' };
   if (i.status === 'stop') return { kind: 'info', text: `Загрузка остановлена: ${part}`, action: 'go' };
   return null;
 }
