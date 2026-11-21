@@ -100,3 +100,67 @@ body.real .fit{overflow:auto}
 
 /* Q1: пример правки на ячейке (только холст) */
 .spread:has(.tint-a) .cell:nth-of-type(3){filter:brightness(1.1) contrast(1.12) saturate(1.2) sepia(.12)}
+
+/* ---------- §60: доски адаптации (только холст; в приложение перейдёт после согласования) ---------- */
+.ad-wrap{padding:var(--s5);background:var(--bg);color:var(--text);font-family:var(--font-ui);font-size:var(--fs-sm);height:100%;box-sizing:border-box}
+.ad-ruler{display:flex;gap:2px;margin-bottom:var(--s5)}
+.ad-ruler .b{display:flex;flex-direction:column;gap:2px;padding:var(--s2) var(--s3);background:var(--accent-soft);color:var(--text);border-radius:var(--r1)}
+.ad-ruler .b b{font-size:var(--fs-lg)}
+.ad-ruler .b small{font-size:var(--fs-xs);color:var(--text-muted)}
+.ad-ruler .b0{flex:1.2}.ad-ruler .b1{flex:1.6}.ad-ruler .b2{flex:1.6}.ad-ruler .b3{flex:1.6}.ad-ruler .b4{flex:2;background:var(--accent);color:var(--text-on-accent)}.ad-ruler .b4 small{color:inherit}
+.ad-wfs{display:flex;gap:var(--s3);align-items:flex-end;flex-wrap:nowrap}
+.ad-wfig{margin:0;max-width:220px;display:flex;flex-direction:column;gap:var(--s2)}
+.ad-wfig figcaption{font-size:var(--fs-xs);line-height:1.35}
+.ad-wfig figcaption small{display:block;color:var(--text-muted)}
+.wfbox{position:relative;display:block;background:var(--canvas-bg);border:1px solid var(--line-strong);border-radius:var(--r2);overflow:hidden}
+.wfbox i{position:absolute;display:block;border-radius:2px}
+.wfbox .wt{background:var(--surface);border-bottom:1px solid var(--line)}
+.wfbox .wr{background:var(--surface);border:1px solid var(--line)}
+.wfbox .wc{display:grid;place-items:center}
+.wfbox .wc b{display:block;background:var(--ph-1);border-radius:2px;aspect-ratio:3/1}
+.wfbox .wfl{background:var(--surface);border-top:1px solid var(--line)}
+.wfbox .wb{background:var(--surface);border-top:1px solid var(--line)}
+.wfbox .ws{background:var(--accent-soft);border:1px solid var(--accent)}
+.wfbox .wsafe{inset:5%;border:1px dashed var(--accent)}
+.ad-tab{width:100%;border-collapse:collapse}
+.ad-tab th{text-align:left;color:var(--text-muted);font-size:var(--fs-xs);padding:var(--s2);border-bottom:1px solid var(--line-strong)}
+.ad-tab td{padding:var(--s2);border-bottom:1px solid var(--line);vertical-align:top}
+.ad-tab td.k{font-weight:700;white-space:nowrap}
+.ad-note{margin:var(--s4) 0 0;color:var(--text-muted);max-width:900px}
+.ad-vtabs{grid-area:vt;display:flex;flex-direction:column;background:var(--surface);border-right:1px solid var(--line);min-width:0}
+.ad-vtabs .tab{flex:1;border-bottom:0;border-left:3px solid transparent;padding:var(--s2) 0}
+.ad-vtabs .tab[aria-selected="true"]{border-left-color:var(--accent);color:var(--accent)}
+.ad-sidesheet{position:absolute;right:0;top:var(--topbar-h);bottom:0;z-index:15;background:var(--surface);border-left:1px solid var(--line-strong);box-shadow:var(--shadow-2);display:flex;flex-direction:column;max-width:100%}
+.ad-sidesheet .dhead{display:flex;align-items:center;gap:var(--s2);padding:var(--s3) var(--s4) var(--s2)}
+.ad-sidesheet .dhead h2{flex:1;margin:0;font-size:var(--fs-lg);font-weight:600}
+.ad-sidesheet .pbody{min-height:0;overflow:auto}
+.ad-sidesheet .photos{grid-template-columns:repeat(3,minmax(0,1fr));flex:none;height:auto;min-height:0;overflow:visible;align-items:start;grid-auto-rows:min-content;padding:var(--s2) var(--s4) var(--s3)}
+.ad-m5 .drawer .photos{grid-template-columns:repeat(5,minmax(0,1fr))}
+.ad-k{font:700 12px var(--font-ui);padding:1px 6px;border-radius:var(--r1);background:var(--surface-2);color:var(--text)}
+.ad-tvwrap{position:relative;width:1280px;height:720px}
+.ad-safe{position:absolute;inset:5%;border:2px dashed var(--accent);border-radius:var(--r2);pointer-events:none;z-index:40}
+.ad-safe small{position:absolute;right:0;top:-24px;font:700 12px var(--font-ui);color:var(--accent)}
+.ad-tv [data-focus="1"]{outline:4px solid var(--focus);outline-offset:2px;border-radius:var(--r2)}
+/* §60.13 */
+.ad-vtabs{justify-content:flex-start;gap:var(--s1);padding:var(--s2) 0;overflow:auto}
+.ad-vtabs .tab{flex:1 1 0;min-height:var(--hit);max-height:72px}
+.low .ad-sidesheet{bottom:var(--film-low-h,64px)}
+.ad-sidesheet .dhead{padding:var(--s3) calc(var(--s4) - 12px) var(--s2) var(--s4)}
+.ad-sidesheet .pbody{padding:0 0 var(--s3);scrollbar-gutter:auto;scrollbar-width:none}
+.ad-sidesheet .pbody::-webkit-scrollbar{display:none}
+.ad-sidesheet .chips{padding-inline:var(--s4)}
+.ad-sidesheet .photos{scrollbar-gutter:auto}
+.ad-railmini{width:72px;align-items:center;gap:var(--s2);padding:var(--s2) 0}
+.ad-railmini .ltabs{flex-direction:column;border:0;padding:0;width:100%;gap:var(--s1)}
+.ad-railmini .ltab{flex:none;border-bottom:0;border-left:3px solid transparent;margin:0;min-height:56px}
+.ad-railmini .ltab[aria-selected="true"]{border-left-color:var(--accent)}
+/* §60.13: режим «ТВ» — текст и значки крупнее, фокус не обрезается */
+.ad-tv{--fs-xs:15px;--fs-sm:16px;--fs-md:17px;--fs-lg:20px;--fs-xl:28px;font-size:var(--fs-sm)}
+.ad-tv svg.ic{width:26px;height:26px}
+.ad-tv .ltab[data-focus="1"]{outline-offset:-4px}
+.ad-tv .ltab{min-height:calc(var(--hit) + 12px)}
+.ad-tv .arrow{display:grid;place-items:center}
+.ad-tv .arrow svg.ic{width:32px;height:32px}
+.ad-tv .arrow[data-focus="1"]{outline-offset:3px;border-radius:50%}
+.ad-tv .arrow{margin-top:-32px}
+.ad-ml .ad-sidesheet{bottom:var(--film-ml-h,76px)}

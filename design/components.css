@@ -234,6 +234,9 @@ svg.ic{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-wid
 .dialog .dh h3{margin:0;flex:1;font-size:var(--fs-lg);font-weight:600}
 .dialog .db{padding:var(--s2) var(--s4) var(--s4);display:flex;flex-direction:column;gap:var(--s3)}
 .dialog .df{display:flex;justify-content:flex-end;gap:var(--s2);padding:var(--s3) var(--s4);border-top:1px solid var(--line);flex-wrap:wrap}
+/* §60.1: шапка и нижняя панель окна закреплены, прокручивается середина */
+.dialog .dh{position:sticky;top:0;z-index:1;background:var(--surface)}
+.dialog .df{position:sticky;bottom:0;z-index:1;background:var(--surface)}
 .steps{display:flex;gap:var(--s2);list-style:none;margin:0;padding:0}
 .steps li{flex:1;display:flex;flex-direction:column;gap:var(--s1);font-size:var(--fs-xs);color:var(--text-muted);font-weight:600}
 .steps li i{display:block;height:6px;border-radius:var(--r-pill);background:var(--line)}
@@ -690,3 +693,75 @@ svg.ic{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-wid
 .rel-date{display:block;margin:0 0 var(--s3);color:var(--text-muted);font-size:var(--fs-sm)}
 .scrim.sheet{place-items:end stretch;padding:0}
 .scrim.sheet .dialog{width:100%;max-height:85%;border-radius:var(--r4) var(--r4) 0 0}
+
+/* §60.13: выравнивание шторок, ленты и шапки на узких экранах */
+.drawer .dhead{padding:0 calc(var(--s4) - 12px) var(--s2) var(--s4)}   /* значок «×» (кнопка 44, значок 20) встаёт краем на общий отступ s4 */
+.drawer .pbody{padding:0 0 var(--s3);scrollbar-gutter:auto;scrollbar-width:none}
+.drawer .pbody::-webkit-scrollbar{display:none}
+.drawer .chips{padding-inline:var(--s4)}
+.drawer .photos{scrollbar-gutter:auto}
+.thumb{align-items:center}
+.thumb .n{white-space:nowrap}
+.thumb.add .box svg.ic{width:max(12px,calc(20px*var(--film-k,1)));height:max(12px,calc(20px*var(--film-k,1)))}
+.thumb.cover .box{min-width:calc(56px*var(--film-k,1))}
+.topbar{container-type:inline-size}
+.topbar .fmt{flex-shrink:0}
+@container (max-width:1309px){
+ .app:not(#app) .topbar .savestate:not(.warn):not(.bad){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}   /* §60.13: обычное «Сохранено…» уходит, плашка с размерами остаётся; тревожные состояния остаются видны */
+}
+.topbar .savestate.cut:not(.warn):not(.bad){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}   /* то же по факту: приложение ставит .cut, когда текст не влезает целиком (ResizeObserver) */
+/* §60.13: левая панель на планшете в альбомной ориентации — те же отступы s4, что у шторки; полосы фото не сжимаются */
+.app.narrow .rail:has(>.pbody) .head{padding-inline:var(--s4)}
+.app.narrow .rail>.pbody{padding:0 0 var(--s3);scrollbar-gutter:auto}
+.app.narrow .rail>.pbody .chips{padding-inline:var(--s4)}
+.app.narrow .rail>.pbody .photos{flex:none;height:auto;min-height:0;overflow:visible;align-items:start;grid-auto-rows:min-content;padding:var(--s2) var(--s4) var(--s3);scrollbar-gutter:auto}
+
+/* §60.10: классы экрана в приложении (корень получает s, low, m, l, xl, xxl, land, split, lmin, dr, tv) */
+/* M вертикально: шторка ниже (45 %), фото сеткой по пять */
+.app.sz-m:not(.sz-land) .drawer{max-height:calc(45% - var(--tabs-h,0px))}
+.app.sz-m:not(.sz-land) .drawer .photos{grid-template-columns:repeat(5,minmax(0,1fr))}
+.app.sz-m .dialog:not(.wide){max-width:min(520px,calc(100% - var(--s5)))}
+/* S-низкий (телефон лёжа): вкладки слева рейкой 72, шторка справа 320 над лентой, отступы под выемку */
+.app.sz-low{--pad:0px;--tabs-w:72px;grid-template-columns:var(--tabs-w) minmax(0,1fr);grid-template-rows:var(--topbar-h) auto minmax(0,1fr) auto;grid-template-areas:"top top" "ban ban" "tabs main" "tabs film";padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+.app.sz-low .mini-tabs{flex-direction:column;justify-content:flex-start;gap:var(--s1);padding:var(--s2) 0;overflow:auto;border-top:0;border-right:1px solid var(--line);min-height:0;min-width:var(--tabs-w)}
+.app.sz-low .mini-tabs .tab{flex:1 1 0;min-height:var(--hit);max-height:72px;border-top:0;border-left:3px solid transparent;padding:var(--s2) 0}
+.app.sz-low .mini-tabs .tab[aria-selected="true"]{border-left-color:var(--accent)}
+.app.sz-low .dscrim{display:none}
+.app.sz-low .drawer,.app.sz-split .drawer.side{grid-area:main;justify-self:end;position:relative;left:auto;right:auto;bottom:auto;width:320px;max-width:100%;max-height:none;height:100%;border-radius:var(--r4) 0 0 var(--r4);border-left:1px solid var(--line-strong)}
+.app.sz-low .drawer .grab{display:none}
+.app.sz-low .drawer .dhead,.app.sz-split .drawer.side .dhead{padding-top:var(--s2)}
+.app.sz-low.sz-dr .main,.app.sz-split.sz-dr .main{padding-right:calc(320px + var(--s4))}
+.app.sz-split .drawer.side{width:280px}
+.app.sz-split.sz-dr .main{padding-right:calc(280px + var(--s4))}
+.app.sz-low .drawer,.app.sz-split .drawer.side{z-index:15}
+/* M альбомно: постоянная левая панель 320 рядом с холстом, лента внизу */
+.app.sz-split{--panel-w:320px;grid-template-columns:var(--panel-w) minmax(0,1fr);grid-template-rows:var(--topbar-h) auto minmax(0,1fr) auto;grid-template-areas:"top top" "ban ban" "rail main" "film film"}
+.app.sz-split .rail{overflow:hidden}
+.app.sz-split .rail>.pbody{overflow:auto}
+/* рейка 72: левая панель свёрнута (M альбомно и L) */
+.app.lmin{--panel-w:72px}
+.rail.rail-mini{align-items:center;gap:var(--s2);padding:var(--s2) 0}
+.rail.rail-mini .head{padding:0;justify-content:center;border:0;min-height:0}
+.rail.rail-mini .ltabs{flex-direction:column;border:0;padding:0;width:100%;gap:var(--s1)}
+.rail.rail-mini .ltab{flex:none;border-bottom:0;border-left:3px solid transparent;margin:0;min-height:56px}
+.rail.rail-mini .ltab[aria-selected="true"]{border-left-color:var(--accent)}
+/* XXL и «Крупный»: масштаб делает приложение (zoom корня); ограничение ширины разворота растёт вместе с ним */
+.app.sz-xxl .main .spreadwrap{width:min(100%,1600px,calc(100cqh * var(--spread-k,3)))}
+/* «ТВ»: зоны нажатия 48, текст и значки крупнее, фокус 4 px внутрь панели, безопасное поле 5 % */
+.app.sz-tv{--hit:48px;--fs-xs:15px;--fs-sm:16px;--fs-md:17px;--fs-lg:20px;--fs-xl:28px;font-size:var(--fs-sm);padding-left:5%;padding-right:5%;padding-top:2.5%;padding-bottom:2.5%}
+.app.sz-tv svg.ic{width:26px;height:26px}
+.app.sz-tv :focus-visible{outline:4px solid var(--focus);outline-offset:2px}
+.app.sz-tv .ltab:focus-visible{outline-offset:-4px}
+.app.sz-tv .ltab{min-height:calc(var(--hit) + 12px)}
+.app.sz-tv .arrow{display:grid;place-items:center}
+.app.sz-tv .arrow svg.ic{width:32px;height:32px}
+.app.sz-tv .arrow:focus-visible{outline-offset:3px;border-radius:50%}
+.app.sz-tv{--panel-w:360px}
+.app.sz-low.sz-dr .main .float,.app.sz-split.sz-dr .main .float{right:calc(var(--s3) + 320px)}
+.app.sz-split.sz-dr .main .float{right:calc(var(--s3) + 280px)}
+/* «Только холст» (клавиша F, §60.7): остаются шапка и разворот, панели и лента убраны */
+.app.only{grid-template-columns:minmax(0,1fr);grid-template-rows:var(--topbar-h) auto minmax(0,1fr);grid-template-areas:"top" "ban" "main"}
+.app .float.only-back{left:var(--s3);top:calc(var(--topbar-h) + var(--s3));right:auto;z-index:6}
+.app .float.only-back kbd{font:700 12px var(--font-ui);padding:1px 6px;border-radius:var(--r1);background:var(--hover);color:var(--text)}
+.app:not(.only) .float.only-back{top:auto;bottom:var(--s3);left:auto;right:calc(var(--props-w) + var(--s4))}
+.app.sz-split.sz-dr .main .float .prog,.app.sz-low.sz-dr .main .float .prog{display:none}

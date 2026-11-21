@@ -4,6 +4,7 @@
 import { esc, ic, tip, seg, plural } from './html.js';
 import { keysBodyHtml } from './keys.js';
 import { CURRENT } from '../core/releases.js';
+import { SIZES, SIZE_LABEL } from '../core/screen.js';
 import { setField as setSetting, checkField, resetSection, isDefaultSection, writeSettings, RANGES } from '../core/settings.js';
 import { freeLine, usedLine, clearedText, cacheLine, bytesText } from '../core/storages.js';
 import { CAPS_GB, capBytes, readCapGb, writeCapGb } from '../core/photocache.js';
@@ -28,7 +29,7 @@ const NUM = {
 // onAutoChange() — настройка автосохранения изменилась: таймер переставляется сразу (§55.1)
 // openYd() — окно «Из Яндекс.Диска…» изнутри проекта (§51.17.2, §51.18.3)
 // cache() → кеш фото | null (нет OPFS); projectsSize() → { ok, bytes, count, over } | { ok:false, message } — «Занято проектами» (§51.16.4)
-export function createSettings({ narrow = () => false, tourOff = () => false, ui, storage, render, shell, readOnly, source, valuesOf, summary, cloud, onConnected = () => {}, cache = () => null, projectsSize = null, outbox = null, sendNow = async () => {}, openId = () => null, openYd = () => {}, onAutoChange = () => {} }) {
+export function createSettings({ narrow = () => false, tourOff = () => false, ui, storage, render, shell, readOnly, source, valuesOf, summary, cloud, onConnected = () => {}, cache = () => null, projectsSize = null, outbox = null, sendNow = async () => {}, openId = () => null, openYd = () => {}, onAutoChange = () => {}, view = null }) {   // view: { size(), set(v) → сохранено?, info() → { k, cls, zoom } } — «Размер интерфейса» (§60.6)
   const dlg = () => (ui.dialog?.kind === 'settings' ? ui.dialog : null);
   const say = (d, kind, text, action = null) => { d.msg = text ? { kind, text, action } : null; };
 
@@ -92,6 +93,12 @@ export function createSettings({ narrow = () => false, tourOff = () => false, ui
     const id = data.v;
     switch (name) {
       case 'settings-tab': ui.setTab = data.v; d.tab = data.v; d.edit = null; d.msg = null; d.res = null; ui.focusFid = `settings-tab-${data.v}`; render(); if (data.v === 'storage') void loadStorage(d); return true;
+      case 'set-size': {
+        if (!view || !SIZES.includes(data.v)) return true;
+        const saved = view.set(data.v);
+        say(d, saved ? null : 'warn', saved ? null : 'Браузер не даёт сохранить размер. Он действует только до перезагрузки');
+        ui.focusFid = `set-size-${data.v}`; render(); return true;
+      }
       case 'cache-clear': void clearCache(d); return true;
       case 'queue-send': void sendNow().then(() => { if (dlg() === d) render(); }); return true;
       case 'cache-cap': void setCap(d, Number(data.v)); return true;
@@ -289,6 +296,18 @@ export function createSettings({ narrow = () => false, tourOff = () => false, ui
       <div class="row"><button class="btn" data-act="set-reset" data-v="check" data-fid="set-reset"${tip('set-reset')}${isDefaultSection(ui.settings, 'check') && !Object.keys(d.errs).length ? ' aria-disabled="true"' : ''}>Вернуть по умолчанию</button></div>`;
   }
 
+  // Раздел «Вид» (§60.6): размер интерфейса. «Крупный» и «ТВ» на ширине до 1040 не применяются; без поддержки zoom действует «Авто».
+  function viewTab() {
+    const cur = view ? view.size() : 'auto', inf = view ? view.info() : { k: 1, zoom: true };
+    const k = String(inf.k).replace('.', ',');
+    const now = !inf.zoom ? 'Этот браузер не умеет масштабировать интерфейс: размер остаётся обычным'
+      : inf.k > 1 ? `Сейчас интерфейс увеличен в ${k} раза от обычного` : cur !== 'auto' && !inf.wide ? 'Окно уже 1040 px: размер «Крупный» и «ТВ» здесь не применяется' : 'Сейчас обычный размер';
+    return `<div class="field"><span class="lbl" style="font-size:var(--fs-sm);color:var(--text)"${tip('set-size')}>Размер интерфейса</span></div>
+      ${seg('set-size', cur, [['auto', SIZE_LABEL.auto], ['large', SIZE_LABEL.large], ['tv', SIZE_LABEL.tv]], 'Размер интерфейса', { stretch: true })}
+      <span class="hint">«Авто» растит интерфейс на больших мониторах и 4K. «Крупный» — ещё на четверть. «ТВ» — в полтора раза, крупные кнопки и толстая рамка фокуса. Подключили телевизор? Выберите «ТВ»</span>
+      <span class="hint" role="status">${esc(now)}</span>`;
+  }
+
   // Блок «Автосохранение» (§55.1): переключатель и число минут; кеш браузера от него не зависит.
   function autoBlock(d) {
     const ro = readOnly(); const on = ui.settings.autoSave; const err = d.errs.autoSaveMin;
@@ -358,9 +377,9 @@ export function createSettings({ narrow = () => false, tourOff = () => false, ui
   function html() {
     const d = dlg(); if (!d) return '';
     const fail = ui.setStoreFail || ui.presetErr;
-    const body = `${seg('settings-tab', d.tab, [['presets', 'Пресеты цвета'], ['check', 'Проверка книги'], ['storage', 'Хранилища'], ['about', 'О приложении']], 'Раздел настроек', { stretch: true })}
+    const body = `${seg('settings-tab', d.tab, [['presets', 'Пресеты цвета'], ['check', 'Проверка книги'], ['view', 'Вид'], ['storage', 'Хранилища'], ['about', 'О приложении']], 'Раздел настроек', { stretch: true })}
       ${fail ? banner('bad', STORE_FAIL) : ''}${d.msg ? banner(d.msg.kind, d.msg.text, d.msg.action) : ''}
-      ${d.tab === 'check' ? checkTab(d) : d.tab === 'storage' ? storageTab(d) : d.tab === 'about' ? aboutTab() : presetsTab(d)}`;
+      ${d.tab === 'check' ? checkTab(d) : d.tab === 'view' ? viewTab() : d.tab === 'storage' ? storageTab(d) : d.tab === 'about' ? aboutTab() : presetsTab(d)}`;
     return shell('Настройки', body, '<button class="btn primary" data-act="dlg-cancel" data-fid="dlg-ok" data-primary>Готово</button>', true);
   }
 

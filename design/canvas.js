@@ -1289,7 +1289,7 @@ const keysBody=(mac=false)=>{
  const C=mac?'⌘':'Ctrl',A=mac?'⌥':'Alt';
  const g=(t,rows)=>`<section class="keys-g"><h4>${t}</h4><dl>${rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></section>`;
  return g('Книга',[[kbd(C,'S'),'Сохранить в файл'],[kbd(C,'Z'),'Отменить'],[kbd(C,'Y')+' или '+kbd(C,'Shift','Z'),'Повторить'],[kbd(C,'D'),'Дублировать разворот']])
-  +g('Развороты',[[kbd('←')+' '+kbd('→'),'Предыдущий и следующий разворот, пока ничего не выбрано'],[kbd(A,'←')+' '+kbd(A,'→'),'Сдвинуть разворот в ленте (фокус на его миниатюре)']])
+  +g('Развороты',[[kbd('←')+' '+kbd('→'),'Предыдущий и следующий разворот, пока ничего не выбрано'],[kbd('F'),'Только холст: убрать панели и ленту (на ширине больше 1040); повтор возвращает'],[kbd(A,'←')+' '+kbd(A,'→'),'Сдвинуть разворот в ленте (фокус на его миниатюре)']])
   +g('Выбранная ячейка или текст',[[kbd('Enter'),'Ячейка: кадрирование. Текст: правка'],[kbd('Delete'),'Убрать фото из ячейки или удалить текст'],[kbd('←')+' '+kbd('↑')+' '+kbd('→')+' '+kbd('↓'),'Сдвинуть текст; с Shift шаг в 5 раз больше'],[kbd('Esc'),'Снять выделение']])
   +g('Окна',[[kbd('Esc'),'Закрыть окно, шторку или предпросмотр'],[kbd('Tab')+' или '+kbd('Shift','Tab'),'Следующий элемент или предыдущий'],[kbd('?'),'Открыть это окно']]);
 };
@@ -1355,7 +1355,9 @@ board('Q2','Стиль и свои пресеты цвета','Логика §46
 
 /* Q3: меню «Настройки» (ЛОГИКА §48) */
 const SET_PR=[['Золотой час',8,'Экспозиция +0,28, Контраст +20, Света −35'],['Мягкая кожа',6,'Контраст −10, Ясность −15, Тени +20'],['Холодный север',7,'Температура −25, Оттенок +5, Насыщ. −10']];
-const setSeg=(a)=>`<div class="seg" role="group" aria-label="Раздел настроек"><button aria-pressed="${a===0}">Пресеты цвета</button><button aria-pressed="${a===1}">Проверка книги</button><button aria-pressed="${a===2}">Хранилища</button><button aria-pressed="${a===3}">О приложении</button></div>`;
+const setSeg=(a)=>{const at={0:0,1:1,view:2,2:3,3:4}[a];return `<div class="seg" role="group" aria-label="Раздел настроек">${['Пресеты цвета','Проверка книги','Вид','Хранилища','О приложении'].map((t,i)=>`<button aria-pressed="${at===i}">${t}</button>`).join('')}</div>`;};
+// Раздел «Вид» (ЛОГИКА §60.6): размер интерфейса
+const setView=({cur='auto',now='Сейчас обычный размер'}={})=>`${setSeg('view')}<div class="field"><span class="lbl" style="font-size:var(--fs-sm);color:var(--text)"${tip('set-size')}>Размер интерфейса</span></div><div class="seg" role="group" aria-label="Размер интерфейса" style="align-self:stretch">${[['auto','Авто'],['large','Крупный'],['tv','ТВ']].map(([v,t])=>`<button style="flex:1" aria-pressed="${cur===v}">${t}</button>`).join('')}</div><span class="hint">«Авто» растит интерфейс на больших мониторах и 4K. «Крупный» — ещё на четверть. «ТВ» — в полтора раза, крупные кнопки и толстая рамка фокуса. Подключили телевизор? Выберите «ТВ»</span><span class="hint" role="status">${now}</span>`;
 const setAbout=({mac=false,phone=false,busy=false,ask=null}={})=>`${setSeg(3)}
  ${phone?'':`<div class="field"><span class="lbl" style="font-size:var(--fs-sm);color:var(--text)">Горячие клавиши</span></div><div class="keys" style="max-height:340px;overflow:auto;padding-right:var(--s2)">${keysBody(mac)}</div>`}
  <div class="storrow">${ic('book')}<div class="tx"><b>Инструкция</b><small>Все возможности с картинками. Откроется в новой вкладке</small></div><button class="btn"${tip('help')}>Открыть</button></div>
@@ -1396,6 +1398,9 @@ board('Q3','Меню «Настройки»','Логика §48','Окно дл�
  frame('Телефон 390: кнопка «Настройки» в «Книга»',390,844,tourPhone(drawer('Книга',nKniga()+`<div style="display:flex;flex-direction:column;gap:var(--s3);padding:0 var(--s4) var(--s3)"><button class="btn">${ic('settings')}Настройки</button><button class="btn">${ic('q')}Показать обучение</button></div>`),3)),
  frame('Телефон 390: «Настройки», пресеты',390,844,setPhone(setPr({phone:true}))),
  frame('Телефон 390: «Настройки», проверка книги',390,844,setPhone(setCk())),
+ frame('Вид: размер интерфейса «Авто»',900,520,setDlg(setView(),{h:520})),
+ frame('Вид: «ТВ», интерфейс увеличен в 1,5 раза',900,520,setDlg(setView({cur:'tv',now:'Сейчас интерфейс увеличен в 1,5 раза от обычного'}),{h:520})),
+ frame('Вид: окно уже 1040 px, «Крупный» не применяется',900,520,setDlg(setView({cur:'large',now:'Окно уже 1040 px: размер «Крупный» и «ТВ» здесь не применяется'}),{h:520})),
  frame('О приложении: клавиши, обучение, версия (п.8, §54.8)',900,820,setDlg(setAbout(),{h:820})),
  frame('О приложении: обучение недоступно, пока идёт загрузка',900,820,setDlg(setAbout({busy:true}),{h:820})),
  frame('О приложении, Mac: ⌘ и ⌥',900,820,setDlg(setAbout({mac:true}),{h:820})),
@@ -1730,7 +1735,7 @@ board('V5','Фото и папка проекта; Яндекс.Диск как 
  frame('Телефон 390: итог перед добавлением',390,844,addDlg(addSummary([['Новых','24'],['Уже в проекте','3'],['Скопируется','0,9 ГБ']]),`<button class="btn">Отмена</button><button class="btn primary">Добавить 24</button>`,'Добавить фото',{w:390,h:844})),
  frame('Светлая тема',1440,720,addDlg(addSummary([['Новых','24'],['Уже в проекте','3 · пропускаем'],['Скопируется','0,9 ГБ']]),`<button class="btn">Отмена</button><button class="btn primary">Добавить 24</button>`).replace('data-theme="dark"','data-theme="light"')),
 ]);
-const GROUPS=[['Сохранение и проекты',['V1','V2','V3','V4','V5','V6','V7','V8']],['Рабочий экран',['A1','A2','A3','A4','A5','A7','A6','O1','U1']],['Обложка',['B1','B2','J2']],['Книга и файлы',['C1','C2','N1','S1','P1','P2','P3','P4','C3','C4','C5','C6','K1']],['Панели и холст',['H1','H2','J1','L1','M1','K2','T1','T2','T3','Q1','Q2','Q3']],['Фото и экспорт',['R1','R2','R3']],['Листалка и форматы',['I2','I1']],['Система',['D2','D1','E1','F1','G1','W1','X1','X2']]];
+const GROUPS=[['Сохранение и проекты',['V1','V2','V3','V4','V5','V6','V7','V8']],['Рабочий экран',['A1','A2','A3','A4','A5','A7','A6','O1','U1']],['Обложка',['B1','B2','J2']],['Книга и файлы',['C1','C2','N1','S1','P1','P2','P3','P4','C3','C4','C5','C6','K1']],['Панели и холст',['H1','H2','J1','L1','M1','K2','T1','T2','T3','Q1','Q2','Q3']],['Фото и экспорт',['R1','R2','R3']],['Листалка и форматы',['I2','I1']],['Адаптация под экраны',['Z1','Z2','Z3','Z4','Z5','Z6']],['Система',['D2','D1','E1','F1','G1','W1','X1','X2']]];
 /* ---------- §55: автосохранение, кружок, доступ к проекту в облаке ---------- */
 const autoBlock=({on=true,min='2',err='',dis=''}={})=>`<div class="field"><span class="lbl" style="font-size:var(--fs-sm);color:var(--text)"${tip('set-autosave')}>Автосохранение</span></div>
  <label class="check"${dis?' aria-disabled="true"':''}><input type="checkbox"${on&&!dis?' checked':''}${dis?' disabled':''}>Сохранять проект автоматически</label>
@@ -1864,6 +1869,111 @@ board('X2','Подсказка «?» у окон','Логика §58','В шап
  frame('Строка выключена: «?» открывает тему сразу',900,860,setDlg(setAbout({ask:false}),{h:860})),
  frame('Телефон 390: «?» в шапке ящика',390,844,phoneQ('')),
  frame('Телефон 390: вопрос выезжает снизу',390,844,phoneQ(helpAskDlg({sheet:true}))),
+]);
+/* ---------- §60: адаптация под экраны (доски Z1–Z6). Схематичные раскладки; шапка, вкладки, лента и панели — настоящие компоненты ---------- */
+const zSpread=(o={})=>spread({layout:'three',items:[1,2,3],guides:'min',...o});
+const zMainPad=(inner,pad='var(--s3)')=>`<section class="main" style="padding:${pad}"><div style="width:100%;position:relative">${inner}</div></section>`;
+const zVtabs=(at=0)=>`<nav class="ad-vtabs" role="tablist" aria-label="Инструменты">${[['image','Фото'],['layout','Разворот'],['text','Текст'],['book','Книга']].map(([i,l],k)=>`<button class="tab" role="tab" aria-selected="${k===at}" aria-label="${l}">${ic(i)}<span>${l}</span></button>`).join('')}</nav>`;
+const zSide=(title,body,w=320)=>`<div class="ad-sidesheet" role="dialog" aria-label="${title}" style="width:${w}px"><div class="dhead"><h2>${title}</h2>${btn('close','close')}</div><div class="pbody">${body}</div></div>`;
+/* §60.13: левая панель на L и M-горизонтально сворачивается в рейку 72 px */
+const zFlip=s=>s.replace('class="ic"','class="ic" style="transform:scaleX(-1)"');
+const zLeft=(sel,title,body)=>leftPanel(sel,title,body).replace('</h2></div>',`</h2>${zFlip(btn('panel','hide-left'))}</div>`);
+// Планшет альбомно: четыре раздела шторки (без «Фона»), как в приложении (§2.1, §60.13)
+const z4t=(h)=>h.replace(/<button class="ltab"[^>]*aria-label="Фон"[^>]*>.*?<\/button>/g,'').replace(/aria-label="Макеты"/g,'aria-label="Разворот"');
+const zRailMini=(sel='ph')=>`<aside class="rail ad-railmini" aria-label="Инструменты, левая панель свёрнута">${zFlip(btn('panel','show-left'))}<div class="ltabs" role="tablist" aria-label="Инструменты">${LT.map(([k,i,l,tk])=>`<button class="ltab" role="tab" aria-selected="${k===sel}" aria-label="${l}"${tip(tk,'right')}>${ic(i)}</button>`).join('')}</div></aside>`;
+const zApp=(w,h,cls,style,inner,theme='dark')=>`<div class="app ${cls}" data-theme="${theme}" style="width:${w}px;height:${h}px;--spread-ar:${SW}/${SH};${style}">${inner}</div>`;
+/* схема раскладки для Z1: дет — какие блоки есть */
+const wf=({w,h,rail=0,panel=0,tabs=0,film=1,side=0,sheet=0,safe=0,k=''})=>{
+ const top=`<i class="wt" style="left:0;top:0;right:0;height:${Math.round(h*.09)}px"></i>`;
+ const T=Math.round(h*.09),F=film?Math.round(h*.16):0,B=tabs?Math.round(h*.09):0;
+ const L=rail?Math.round(w*rail):0,R=panel?Math.round(w*panel):0;
+ let x='';
+ if(rail)x+=`<i class="wr" style="left:0;top:${T+2}px;width:${L-2}px;bottom:${F+B+2}px"></i>`;
+ x+=`<i class="wc" style="left:${L}px;top:${T+2}px;right:${R}px;bottom:${F+B+2}px"><b style="width:76%;height:${Math.round((h-T-F-B)*.42)}px"></b></i>`;
+ if(panel)x+=`<i class="wr" style="right:0;top:${T+2}px;width:${R-2}px;bottom:${F+B+2}px"></i>`;
+ if(film)x+=`<i class="wfl" style="left:0;right:0;bottom:${B}px;height:${F}px"></i>`;
+ if(tabs)x+=`<i class="wb" style="left:0;right:0;bottom:0;height:${B}px"></i>`;
+ if(sheet)x+=`<i class="ws" style="left:0;right:0;bottom:${B}px;height:${Math.round(h*sheet)}px"></i>`;
+ if(side)x+=`<i class="ws" style="right:0;top:${T}px;bottom:${F?F:0}px;width:${Math.round(w*side)}px"></i>`;
+ if(safe)x+=`<i class="wsafe"></i>`;
+ return `<span class="wfbox" style="width:${w}px;height:${h}px">${top}${x}</span>`;
+};
+const zCls=[
+ ['S','до 599','телефон вертикально',wf({w:84,h:170,tabs:1,sheet:.38}),'нижние вкладки, шторка снизу до 50 %'],
+ ['S-низкий','высота ≤ 500','телефон горизонтально',wf({w:170,h:86,rail:.1,film:1,side:.38}),'рейка слева, шторка справа 320'],
+ ['M','600–1040','планшет вертикально',wf({w:116,h:156,tabs:1,sheet:.34}),'как S, шторка до 45 %'],
+ ['M','600–1040','планшет горизонтально',wf({w:170,h:122,rail:.3,side:.28}),'панель слева, свойства выезжают'],
+ ['L','1041–1439','ноутбук, окно ПК',wf({w:200,h:130,rail:.22,panel:.19}),'две панели, «Только холст»'],
+ ['XL','1440–1919','ПК, эталон',wf({w:220,h:138,rail:.21,panel:.18}),'как сейчас (доска A1)'],
+ ['XXL','от 1920','монитор 4K, ТВ',wf({w:220,h:124,rail:.21,panel:.18,safe:1}),'та же раскладка, масштаб k']
+];
+const zRuler=`<div class="ad-ruler" role="img" aria-label="Шкала ширины: 0, 600, 1040, 1440, 1920">${[['S','0–599'],['M','600–1040'],['L','1041–1439'],['XL','1440–1919'],['XXL','1920 →']].map(([a,b],i)=>`<span class="b b${i}"><b>${a}</b><small>${b}</small></span>`).join('')}</div>`;
+const zTable=`<table class="ad-tab"><thead><tr><th>Класс</th><th>Ширина, px</th><th>Экраны</th><th>Раскладка</th><th>Зона нажатия</th></tr></thead><tbody>${[
+ ['S','до 599','телефон вертикально','вкладки внизу, шторка снизу 50 % (до 85 %)','44'],
+ ['S-низкий','высота ≤ 500','телефон горизонтально','рейка вкладок слева, шторка справа 320','44'],
+ ['M','600–1040','планшет, узкое окно','вертикально как S (шторка 45 %); горизонтально панель слева + выезжающие свойства','44'],
+ ['L','1041–1439','ноутбук, планшет 1180–1366','две панели; справа сворачивается; «Только холст»','44 на сенсорных, 32 на мыши'],
+ ['XL','1440–1919','ПК','эталон, как сейчас','32 мышь'],
+ ['XXL','от 1920','4K-монитор','интерфейс масштабируется целиком: k = ширина / 1920 (1…2,5)','32 × k'],
+ ['ТВ','XXL + «Размер интерфейса: ТВ»','телевизор','×1,5, безопасное поле 5 %, рамка фокуса 4 px, стрелки и Enter','48 эффективных']
+].map(r=>`<tr>${r.map((c,i)=>`<td${i===0?' class="k"':''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+board('Z1','Классы экранов и пороги','Логика §60.2, §60.3','Семь классов вместо двух. Пороги 600, 1040 (прежняя), 1440 и 1920 взяты из шкалы Material 3 и подогнаны к приложению: 1040 остаётся границей «правка ограничена» (§2.1). Схемы показывают, какие блоки где стоят: шапка сверху, холст, лента разворотов, панели и вкладки.',[
+ frame('Шкала ширины и схемы раскладок',1440,330,`<div class="ad-wrap" data-theme="dark">${zRuler}<div class="ad-wfs">${zCls.map(([k,w,d,sch,n])=>`<figure class="ad-wfig">${sch}<figcaption><b>${k}</b> ${w}<small>${d}. ${n}</small></figcaption></figure>`).join('')}</div></div>`),
+ frame('Таблица классов',1440,500,`<div class="ad-wrap" data-theme="dark">${zTable}</div>`)
+]);
+
+/* Z2: телефон */
+const zSheet=(h)=>drawer('Фото',nFoto({noSel:false})).replace('class="drawer"',`class="drawer" style="max-height:calc(${h}% - var(--tabs-h))"`);
+const zPhone=(h,title,body,pct)=>app({w:390,h:844,narrow:true,tabAt:0,mainH:zMainPad(zSpread({sel:2}),pct<60?'var(--s3) var(--s3) 284px':'var(--s3)'),filmH:film({count:16,cur:3,cap:2}),overlay:drawer(title,body).replace('class="drawer"',`class="drawer" style="max-height:calc(${pct}% - var(--tabs-h))"`)});
+board('Z2','Класс S: телефон вертикально и горизонтально','Логика §60.3, §60.5','Вертикально: шторка по умолчанию до 50 % высоты (было 70 %), чтобы холст оставался виден (так у Adobe Express); «ручка» растягивает её до 85 %. Горизонтально (высота ≤ 500): вкладки встают вертикальной рейкой слева, шторка выезжает справа, лента тонкая, всё прижато к безопасным полям экрана. Шапка и вкладки — настоящие.',[
+ frame('Телефон 390×844: шторка «Фото» до 50 %',390,844,zPhone(50,'Фото',nFoto(),50)),
+ frame('Телефон 390×844: шторка растянута до 85 % за «ручку»',390,844,zPhone(85,'Разворот',nRazv(),85)),
+ frame('Телефон 390×844, светлая тема: шторка до 50 %',390,844,app({w:390,h:844,theme:'light',narrow:true,tabAt:0,mainH:zMainPad(zSpread({sel:2}),'var(--s3) var(--s3) 284px'),filmH:film({count:16,cur:3,cap:2}),overlay:drawer('Фото',nFoto()).replace('class="drawer"','class="drawer" style="max-height:calc(50% - var(--tabs-h))"')})),
+ frame('Телефон горизонтально 844×390: рейка слева, шторка справа',844,390,zApp(844,390,'narrow low','--film-k:.62;grid-template-columns:72px minmax(0,1fr);grid-template-rows:var(--topbar-h) minmax(0,1fr) auto;grid-template-areas:\'top top\' \'vt main\' \'vt film\';padding-left:env(safe-area-inset-left)',`${topbar({narrow:true})}${zVtabs(0).replace('class="ad-vtabs"','class="ad-vtabs" style="grid-area:vt"')}${zMainPad(zSpread({sel:2}),'var(--s2) calc(320px + var(--s2)) var(--s2) var(--s2)')}${film({count:16,cur:3,cap:4})}${zSide('Фото',nFoto())}`)),
+ frame('Телефон горизонтально 667×375: шторка закрыта, на холсте весь разворот',667,375,zApp(667,375,'narrow low','--film-k:.62;grid-template-columns:72px minmax(0,1fr);grid-template-rows:var(--topbar-h) minmax(0,1fr) auto;grid-template-areas:\'top top\' \'vt main\' \'vt film\'',`${topbar({narrow:true})}${zVtabs(-1).replace('class="ad-vtabs"','class="ad-vtabs" style="grid-area:vt"')}${zMainPad(zSpread({}),'var(--s2)')}${film({count:16,cur:3,cap:3})}`)),
+ frame('Телефон 320×640: самый узкий',320,640,app({w:320,h:640,narrow:true,tabAt:1,mainH:zMainPad(zSpread({sel:2}),'var(--s3) var(--s3) 190px'),filmH:film({count:16,cur:3,cap:2}),overlay:drawer('Разворот',nRazv()).replace('class="drawer"','class="drawer" style="max-height:calc(50% - var(--tabs-h))"')}))
+]);
+
+/* Z3: планшет */
+board('Z3','Класс M: планшет вертикально и горизонтально','Логика §60.3, §60.5, §60.4','Вертикально (768×1024): вкладки и шторка как на телефоне, но шторка ниже (45 %) и фото лежат сеткой по пять. Горизонтально (1024×768): слева постоянная панель 320 с вкладками-значками, как на ПК; правая панель «Свойства» выезжает поверх холста, когда выбрана ячейка. Лента внизу остаётся: слева она отняла бы ширину у широкого разворота. Левая панель сворачивается значком в шапке в рейку 72 (§60.13), правая выезжает и сдвигает холст. Правка по-прежнему ограничена (§2.1, вопрос 1).',[
+ frame('Планшет вертикально 768×1024: шторка до 45 %, фото по пять',768,1024,`<div class="ad-m5">${app({w:768,h:1024,narrow:true,tabAt:0,banner:nBanner,mainH:zMainPad(zSpread({sel:2}),'var(--s4) var(--s4) 330px'),filmH:film({count:16,cur:3,cap:5}),overlay:drawer('Фото',nFoto()).replace('class="drawer"','class="drawer" style="max-height:calc(45% - var(--tabs-h))"')})}</div>`),
+ frame('Планшет вертикально 768×1024: окно по центру, кнопки закреплены',768,1024,app({w:768,h:1024,narrow:true,tabAt:-1,mainH:zMainPad(zSpread({}),'var(--s4)'),filmH:film({count:16,cur:3,cap:5}),overlay:dlg('Новая книга',newBody(16,'none')+'<p class="hint" style="margin:0">Размеры считаются сразу. Поменять формат готовой книги можно позже в «Книга» → «Формат»</p>',newFoot)})),
+ frame('Планшет горизонтально 1024×768: панель слева, свойства выезжают справа',1024,768,zApp(1024,768,'narrow ad-ml','grid-template-columns:320px minmax(0,1fr);grid-template-rows:var(--topbar-h) minmax(0,1fr) auto;grid-template-areas:\'top top\' \'rail main\' \'film film\'',`${topbar({narrow:true})}${z4t(zLeft('ph','Фото',nFoto()))}${zMainPad(zSpread({sel:2}),'var(--s4) calc(280px + var(--s4)) var(--s4) var(--s4)')}${film({count:16,cur:3,cap:6})}${zSide('Ячейка',nRazv(),280)}`)),
+ frame('Планшет горизонтально 1024×768, ничего не выбрано: выезжающей панели нет',1024,768,zApp(1024,768,'narrow ad-ml','grid-template-columns:320px minmax(0,1fr);grid-template-rows:var(--topbar-h) minmax(0,1fr) auto;grid-template-areas:\'top top\' \'rail main\' \'film film\'',`${topbar({narrow:true})}${z4t(zLeft('ph','Фото',nFoto({noSel:true})))}${zMainPad(zSpread({}),'var(--s4)')}${film({count:16,cur:3,cap:6})}`)),
+ frame('Планшет горизонтально 1024×768: левая панель свёрнута в рейку 72, холст шире',1024,768,zApp(1024,768,'narrow ad-ml','--panel-w:72px;grid-template-columns:72px minmax(0,1fr);grid-template-rows:var(--topbar-h) minmax(0,1fr) auto;grid-template-areas:\'top top\' \'rail main\' \'film film\'',`${topbar({narrow:true})}${z4t(zRailMini('ph'))}${zMainPad(zSpread({sel:2}),'var(--s4) calc(280px + var(--s4)) var(--s4) var(--s4)')}${film({count:16,cur:3,cap:6})}${zSide('Ячейка',nRazv(),280)}`)),
+ frame('Планшет вертикально 768×1024, светлая тема',768,1024,`<div class="ad-m5">${app({w:768,h:1024,theme:'light',narrow:true,tabAt:3,mainH:zMainPad(zSpread({sel:2}),'var(--s4) var(--s4) 330px'),filmH:film({count:16,cur:3,cap:5}),overlay:drawer('Книга',nKniga()).replace('class="drawer"','class="drawer" style="max-height:calc(45% - var(--tabs-h))"')})}</div>`)
+]);
+
+/* Z4: ноутбук и ПК */
+board('Z4','Классы L и XL: узкий ПК, свёрнутая панель, «Только холст»','Логика §60.3, §60.7','L (1041–1439) и XL (1440–1919) остаются как на ПК сейчас: левая панель, холст, правая панель, лента. На L правая панель сворачивается кнопкой в плавающей полосе, левая — значком в своей шапке в рейку 72 (§60.13). Режим «Только холст» (клавиша F, как «Минимизировать интерфейс» в Figma): панели и лента убраны, на холсте плавающие стрелки и кнопка «Вернуть панели».',[
+ frame('L 1100×760: две панели (как A1), в шапке левой панели значок «Свернуть»',1100,760,app({w:1100,h:760,railH:rail({}).replace('</h2><button',`</h2>${zFlip(btn('panel','hide-left'))}<button`),filmH:film({count:16,cur:3,cap:5}),mainH:main(zSpread({}),{cur:3,n:16}),panelH:spreadProps()})),
+ frame('L 1100×760: правая панель свёрнута, холст шире',1100,760,app({w:1100,h:760,cls:'no-panel',railH:rail({}),filmH:film({count:16,cur:3,cap:6}),mainH:main(zSpread({}),{cur:3,n:16}).replace('</section>',`<div class="float" style="top:var(--s2);right:var(--s3);margin-top:48px">${btn('panel','hide-panel')}</div></section>`),panelH:''})),
+ frame('L 1100×760: левая панель свёрнута в рейку 72 (правая открыта)',1100,760,zApp(1100,760,'','--panel-w:72px',`${topbar({})}${zRailMini('ph')}${main(zSpread({}),{cur:3,n:16})}${film({count:16,cur:3,cap:6})}${spreadProps()}`)),
+ frame('L 1100×760: правая панель свёрнута, остаётся кнопка «Показать панель»',1100,760,zApp(1100,760,'no-panel','grid-template-columns:var(--panel-w) minmax(0,1fr);grid-template-areas:\'top top\' \'ban ban\' \'rail main\' \'film film\'',`${topbar({})}${zLeft('ph','Фото',nFoto())}<section class="main" aria-label="Разворот" style="padding:var(--s7) var(--s6)"><div style="width:min(100%,1200px);position:relative">${zSpread({})}</div><div class="float br"><button class="btn"${tip('show-panel')}>${ic('panel')}Показать панель</button></div></section>${film({count:16,cur:3,cap:6})}`)),
+ frame('L 1100×760: «Только холст»',1100,760,zApp(1100,760,'no-panel','grid-template-columns:minmax(0,1fr);grid-template-rows:var(--topbar-h) minmax(0,1fr);grid-template-areas:\'top\' \'main\'',`${topbar({})}<section class="main" aria-label="Разворот" style="padding:var(--s7) var(--s6)"><div style="width:min(100%,1200px);position:relative">${zSpread({})}</div><button class="arrow l" aria-label="${TP.prev[0]}">${ic('back')}</button><button class="arrow r" aria-label="${TP.next[0]}">${ic('forward')}</button><div class="float" style="left:var(--s3);top:var(--s3)"><button class="btn"${tip('only-off')}>${ic('panel')}Вернуть панели <kbd class="ad-k">F</kbd></button></div><div class="float br"><span class="cnt">Разворот 3 из 16</span></div></section>`)),
+ frame('XL 1440×900: эталон',1440,900,desktop({}))
+]);
+
+/* Z5: большие экраны и ТВ */
+const zBig=(w,h,theme='dark')=>zApp(w,h,'','',`${topbar({})}${rail({})}${main(zSpread({}),{cur:3,n:16,w:'min(100%,1600px)'})}${film({count:16,cur:3,cap:10})}${spreadProps()}`,theme);
+const zScale=`<div class="ad-wrap" data-theme="dark"><table class="ad-tab"><thead><tr><th>Экран (CSS-пиксели)</th><th>Коэффициент k</th><th>Эффективный размер</th><th>Что на экране</th></tr></thead><tbody>${[
+ ['1440×900','1','1440×900','эталон'],['1920×1080','1','1920×1080','интерфейс прежний, холст шире'],['2560×1440','1,33','1920×1080','всё на треть крупнее'],['3840×2160 (4K, масштаб системы 100 %)','2','1920×1080','всё вдвое крупнее: как на мониторе 1080p'],['5120×2880','2,5 (предел)','2048×1152','без дальнейшего роста']
+].map(r=>`<tr>${r.map((c,i)=>`<td${i===0?' class="k"':''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="ad-note">Формула: k = ширина окна / 1920, не меньше 1 и не больше 2,5. Ширина разворота на холсте ограничена 1600·k. Браузеры на телевизорах часто сами отдают 1920 CSS-пикселей — тогда k = 1, режим «ТВ» включают вручную.</p></div>`;
+board('Z5','Большие экраны: 1920, 4K и режим «ТВ»','Логика §60.3, §60.6','На 1920 и шире интерфейс масштабируется целиком, чтобы 4K-монитор и телевизор не показывали мелкие панели. Режим «ТВ» (Настройки → «Вид» → «Размер интерфейса») добавляет ×1,5, зоны нажатия 48 эффективных px, безопасное поле 5 %, толстую рамку фокуса и управление стрелками. Главный сценарий на ТВ — просмотр и листалка.',[
+ frame('XXL 1920×1080: раскладка XL, холст шире',1920,1080,zBig(1920,1080)),
+ frame('Как растёт интерфейс: k = ширина / 1920',1440,420,zScale),
+	frame('Режим «ТВ»: редактор, 1280×720 эффективных (экран 1920×1080, ×1,5): одна панель, крупные текст и зоны, рамка фокуса',1280,720,`<div class="ad-tvwrap">${zApp(1280,720,'narrow ad-tv','--hit:48px;--topbar-h:64px;--film-k:1.1;padding:36px 64px;background:var(--bg);grid-template-columns:360px minmax(0,1fr);grid-template-rows:var(--topbar-h) minmax(0,1fr) auto;grid-template-areas:\'top top\' \'rail main\' \'film film\'',`${topbar({narrow:true})}${leftPanel('ph','Фото',nFoto({noSel:true})).replace('role="tab" aria-selected="true"','role="tab" aria-selected="true" data-focus="1"')}${zMainPad(zSpread({}),'var(--s4)')}${film({count:16,cur:3,cap:4})}`)}<i class="ad-safe" aria-hidden="true"><small>безопасное поле 5 %</small></i></div>`),
+ frame('Режим «ТВ»: листалка книги, большие стрелки и кнопки на 48',1280,720,`<div class="ad-tvwrap"><div class="app ad-tv" data-theme="dark" style="width:1280px;height:720px;--hit:48px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);grid-template-areas:none;place-items:center;padding:36px 64px;background:var(--canvas-bg)"><div style="width:min(78%,900px)">${zSpread({guides:''})}</div><button class="arrow l" aria-label="Назад" style="left:calc(5% + 8px);width:64px;height:64px">${ic('back')}</button><button class="arrow r" aria-label="Вперёд" data-focus="1" style="right:calc(5% + 8px);width:64px;height:64px">${ic('forward')}</button><div class="float" style="left:calc(5% + 8px);top:calc(5% + 8px)"><button class="btn">${ic('close')}Закрыть</button></div><div class="float" style="bottom:calc(5% + 8px);left:50%;transform:translateX(-50%)"><span class="cnt">Разворот 3 из 16</span></div></div><i class="ad-safe" aria-hidden="true"><small>безопасное поле 5 %</small></i></div>`)
+]);
+
+/* Z6: окна */
+const zLong='<p class="hint" style="margin:0">Размеры считаются сразу. Формат готовой книги можно сменить позже в «Книга» → «Формат». Если фото слишком мелкие для печати, приложение предупредит на проверке.</p><p class="hint" style="margin:0">Прослойка и число разворотов определяют корешок. Корешок 12 мм подходит для 16 разворотов.</p>';
+board('Z6','Окна: нижняя панель закреплена','Логика §60.1, §60.5','Шапка окна и кнопки внизу не прокручиваются вместе с содержимым: «Создать» и «Отмена» всегда на виду, даже на телефоне с адресной строкой и в альбомной ориентации. Прокручивается середина окна. Если окно помещается целиком, вид прежний.',[
+ frame('Телефон 390×664 (Safari с адресной строкой): окно листом, кнопки внизу',390,664,app({w:390,h:664,narrow:true,tabAt:-1,mainH:zMainPad(zSpread({}),'var(--s3)'),filmH:film({count:16,cur:3,cap:2}),overlay:dlg('Новая книга',newBody(16,'none')+zLong,newFoot).replace('class="scrim"','class="scrim sheet"')})),
+ frame('Телефон 390×664, светлая тема',390,664,app({w:390,h:664,theme:'light',narrow:true,tabAt:-1,mainH:zMainPad(zSpread({}),'var(--s3)'),filmH:film({count:16,cur:3,cap:2}),overlay:dlg('Новая книга',newBody(16,'none')+zLong,newFoot).replace('class="scrim"','class="scrim sheet"')})),
+ frame('Телефон горизонтально 667×375: окно по центру, кнопки закреплены',667,375,zApp(667,375,'narrow low','--film-k:.62;grid-template-columns:72px minmax(0,1fr);grid-template-rows:var(--topbar-h) minmax(0,1fr) auto;grid-template-areas:\'top top\' \'vt main\' \'vt film\'',`${topbar({narrow:true})}${zVtabs(-1).replace('class="ad-vtabs"','class="ad-vtabs" style="grid-area:vt"')}${zMainPad(zSpread({}),'var(--s2)')}${film({count:16,cur:3,cap:3})}${dlg('Новая книга',newBody(16,'none')+zLong,newFoot)}`)),
+ frame('Планшет 768×1024: окно по центру',768,1024,app({w:768,h:1024,narrow:true,tabAt:-1,mainH:zMainPad(zSpread({}),'var(--s4)'),filmH:film({count:16,cur:3,cap:5}),overlay:dlg('Новая книга',newBody(16,'none'),newFoot)})),
+ frame('Проверка: окно с длинным списком на 390×664, кнопка «Закрыть» закреплена',390,664,app({w:390,h:664,narrow:true,tabAt:-1,mainH:zMainPad(zSpread({}),'var(--s3)'),filmH:film({count:16,cur:3,cap:2}),overlay:dlg('Проверка печати',bodyChecks(0)+bodyChecks(0),'<button class="btn primary">Закрыть</button>').replace('class="scrim"','class="scrim sheet"')}))
 ]);
 function render(){
  const nav=document.getElementById('nav'),root=document.getElementById('boards');

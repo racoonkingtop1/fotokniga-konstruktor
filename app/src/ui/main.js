@@ -74,12 +74,12 @@ import { createReorder } from './reorder.js';
 import { createTour } from './tour.js';
 import { createWhatsNew, newsHtml } from './whatsnew.js';
 import * as pane from './panesize.js';
+import * as screen from '../core/screen.js';
 import { shouldAsk, writeTour } from '../core/tour.js';
 import { newBookDefaults, checkNewBook, buildNewBook, layerFor } from '../core/newbook.js';
 import { buildSample } from '../core/sample.js';
 
 const TP = window.TIPS;
-const NARROW = 1040;
 const QCLS = { good: 'good', medium: 'mid', poor: 'low', blurry: 'low' };
 const QTIP = { good: 'q-good', medium: 'q-mid', poor: 'q-low', blurry: 'q-blur' };
 const COVER = -1;   // номер «страницы» обложки в ленте
@@ -101,27 +101,48 @@ async function boot() {
   };
   const root = document.getElementById('app');
   const colors = () => ({ placeholder: getComputedStyle(document.documentElement).getPropertyValue('--surface-2').trim() || '#E0E0E0' });
-  const isNarrow = () => window.innerWidth <= NARROW;
+  // Класс экрана (ЛОГИКА §60): по эффективной ширине окна с учётом «Размер интерфейса»; граница «правка ограничена» NARROW прежняя.
+  const lsUi = (() => { try { return window.localStorage; } catch { return null; } })();
+  let uiPref = lsUi ? screen.load(lsUi) : screen.sanitize(null);
+  const zoomOk = (() => { try { return !!window.CSS?.supports?.('zoom', '2'); } catch { return false; } })();
+  const sc = () => screen.screenOf(window.innerWidth, window.innerHeight, zoomOk ? uiPref.size : 'auto');
+  const isNarrow = () => sc().narrow;
+  const saveUiPref = () => { if (lsUi) screen.save(lsUi, uiPref); };
+  let noProps = false, onlyOn = false;
+  const pmin = () => uiPref.propsMin && screen.canFoldProps(sc());   // правая панель свёрнута кнопкой
+  const foldPropsBtn = () => (screen.canFoldProps(sc()) ? btn('panel', 'hide-panel', { id: 'hide-panel' }) : '');
+  // «Только холст» (клавиша F) и «Показать панель»: плавающие кнопки вместо панелей
+  const floatsHtml = () => (onlyOn ? `<div class="float only-back"><button class="btn" data-act="only-off" data-fid="only-off"${tip('only-off')}>${ic('panel')}Вернуть панели <kbd>F</kbd></button></div>` : pmin() && !onlyOn ? `<div class="float only-back"><button class="btn" data-act="show-panel" data-fid="show-panel"${tip('show-panel')}>${ic('panel')}Показать панель</button></div>` : '');
+  const rootK = () => (zoomOk ? sc().k : 1);
+  // Масштаб интерфейса: CSS zoom на корне, размеры корня пересчитаны, чтобы он по-прежнему занимал окно целиком.
+  function applyScale() {
+    const x = sc();
+    const on = zoomOk && x.k !== 1;
+    root.style.zoom = on ? String(x.k) : '';
+    root.style.width = on ? `${window.innerWidth / x.k}px` : '';
+    root.style.height = on ? `${window.innerHeight / x.k}px` : '';
+  }
 
   /* ---------- размеры блоков экрана (ЛОГИКА §38.1): тянем за край, размер в localStorage, на узком экране не применяется ---------- */
   const ls = (() => { try { return window.localStorage; } catch { return null; } })();
   let paneSaved = pane.load(ls);
-  const paneNow = () => pane.effective(paneSaved, window.innerWidth);
+  const paneNow = () => pane.effective(paneSaved, sc().w);
   const PANE_VAR = { panel: '--panel-w', props: '--props-w', film: '--film-h' };
   const PANE_LABEL = { panel: 'Ширина левой панели', props: 'Ширина правой панели', film: 'Высота ленты разворотов' };
   const paneOn = () => !isNarrow() && !ui.first && !ui.preview;
   function paneApply() {
     const z = paneNow(), on = paneOn();
-    for (const k of pane.NAMES) { if (on && z[k] !== pane.DEFAULTS[k]) root.style.setProperty(PANE_VAR[k], `${z[k]}px`); else root.style.removeProperty(PANE_VAR[k]); }
+    for (const k of pane.NAMES) { if (on && !(k === 'panel' && lminOn()) && z[k] !== pane.DEFAULTS[k]) root.style.setProperty(PANE_VAR[k], `${z[k]}px`); else root.style.removeProperty(PANE_VAR[k]); }
     if (on && z.film !== pane.FILM_BASE) root.style.setProperty('--film-k', String(z.film / pane.FILM_BASE)); else root.style.removeProperty('--film-k');
   }
   const paneEdgesHtml = () => {
     const z = paneNow();
-    return pane.NAMES.map((k) => `<div class="sizer" role="separator" aria-orientation="${k === 'film' ? 'horizontal' : 'vertical'}" tabindex="0" data-edge="${k}" data-fid="edge-${k}" aria-label="${PANE_LABEL[k]}" aria-valuenow="${z[k]}" aria-valuemin="${pane.LIMITS[k][0]}" aria-valuemax="${pane.LIMITS[k][1]}"${tip('resize-edge')}></div>`).join('');
+    return pane.NAMES.filter((k) => !(k === 'panel' && lminOn()) && !(k === 'props' && noProps)).map((k) => `<div class="sizer" role="separator" aria-orientation="${k === 'film' ? 'horizontal' : 'vertical'}" tabindex="0" data-edge="${k}" data-fid="edge-${k}" aria-label="${PANE_LABEL[k]}" aria-valuenow="${z[k]}" aria-valuemin="${pane.LIMITS[k][0]}" aria-valuemax="${pane.LIMITS[k][1]}"${tip('resize-edge')}></div>`).join('');
   };
   function panePlace() {
     const r = root.getBoundingClientRect();
-    const rel = (el) => { const b = el.getBoundingClientRect(); return { l: b.left - r.left, t: b.top - r.top, r: b.right - r.left, b: b.bottom - r.top }; };
+    const kk = rootK();
+    const rel = (el) => { const b = el.getBoundingClientRect(); return { l: (b.left - r.left) / kk, t: (b.top - r.top) / kk, r: (b.right - r.left) / kk, b: (b.bottom - r.top) / kk }; };
     const q = (x) => root.querySelector(x);
     const put = (k, css) => { const e = q(`.sizer[data-edge="${k}"]`); if (e) Object.assign(e.style, css); };
     const rail = q('.rail'), main = q('.main'), panel = q('.panel'), film = q('.film');
@@ -132,7 +153,7 @@ async function boot() {
   // Новый размер блока: в пределах, с записью; ничего не пишет в проект и не попадает в «Отменить».
   function paneSet(k, wanted, save) {
     const z = paneNow();
-    const { value } = pane.limitDrag(k, wanted, z, window.innerWidth);
+    const { value } = pane.limitDrag(k, wanted, z, sc().w);
     paneSaved = { ...z, [k]: value };
     paneApply();
     panePlace();
@@ -246,6 +267,11 @@ async function boot() {
     source: settingsSource,
     valuesOf: (photo) => { const v = colorOf(store.get().project, photo); return metaOf(photo) && v && !isNeutral(v) ? v : null; },
     summary: (values) => presetSummary(values, COLOR_LABEL, colorFmt, 3),
+    view: {
+      size: () => uiPref.size,
+      set: (v) => { uiPref = screen.sanitize({ ...uiPref, size: v }); const ok = lsUi ? screen.save(lsUi, uiPref) : false; render(); return ok; },
+      info: () => ({ k: rootK(), zoom: zoomOk, wide: window.innerWidth > screen.NARROW }),
+    },
   });
   const settingsBusy = () => !!ui.dialog || tour.active() || !!ui.viewer?.open || !!ui.preview || print.busy();
 
@@ -542,10 +568,36 @@ async function boot() {
     return `<div class="loadbar" role="status"><div class="lb-row"><span>${T[l.st] ?? T.run}</span><button class="btn" data-act="${B[1]}" data-fid="${B[1]}"${tip(B[2])}>${B[0]}</button></div><div class="bar"><i style="width:${Math.round((l.i / Math.max(1, l.n)) * 100)}%"></i></div></div>`;
   }
 
+  /* ---------- левая панель: сворачивается в рейку 72, на планшете альбомно показывает те же четыре раздела, что шторка (ЛОГИКА §60.13) ---------- */
+  const lminOn = () => uiPref.leftMin && screen.canFoldLeft(sc());
+  const foldBtn = () => (screen.canFoldLeft(sc()) ? btn('panel', 'hide-left', { id: 'hide-left' }) : '');
+  const foldInto = (h) => h.replace('</h2></div>', `</h2>${foldBtn()}</div>`);
+  const SPLIT_TABS = [['photo', 'image', 'Фото', 'tab-photo'], ['spread', 'layout', 'Разворот', 'tab-spread'], ['text', 'text', 'Текст', 'tab-text'], ['book', 'book', 'Книга', 'tab-book']];
+  const splitTabsHtml = (cur) => `<div class="ltabs" role="tablist" aria-label="Разделы">${SPLIT_TABS.map(([k, i, l, tk]) => `<button class="ltab" role="tab" data-act="ltab" data-v="${k}" data-fid="ltab-${k}" aria-selected="${k === cur}" aria-label="${l}"${tip(tk, lminOn() ? 'right' : 'bottom')}>${ic(i)}</button>`).join('')}</div>`;
+  function splitRailHtml(cx) {
+    if (lminOn()) return railMiniHtml();
+    const k = ui.ltab;
+    const title = drawerTitle(k, cx);
+    const body = { photo: drawerPhoto, spread: drawerSpread, text: drawerText, book: drawerBook }[k](cx);
+    return `<aside class="rail" aria-label="${title}">${splitTabsHtml(k)}<div class="head"><h2>${title}</h2>${foldBtn()}</div><div class="pbody">${body}</div></aside>`;
+  }
+  function railMiniHtml() {
+    const split = screen.splitLayout(sc());
+    const tabs = split ? splitTabsHtml(ui.ltab) : ltabsHtml(ui.ltab).replace(/data-tip-pos="bottom"/g, 'data-tip-pos="right"');
+    return `<aside class="rail rail-mini" aria-label="Инструменты, левая панель свёрнута"><div class="head">${btn('panel', 'show-left', { id: 'show-left' })}</div>${tabs}</aside>`;
+  }
+  // Справа выезжает «Ячейка» (то же, что шторка «Разворот»): на планшете альбомно, когда выбрана ячейка (ЛОГИКА §60.5).
+  function propsSideHtml(cx) {
+    if (!screen.splitLayout(sc()) || !cx.selCell) return '';
+    return `<div class="drawer side" role="complementary" aria-label="Ячейка"><div class="dhead"><h2>Ячейка</h2>${btn('close', 'close', { id: 'props-close' })}</div><div class="pbody">${drawerSpread(cx)}</div></div>`;
+  }
+
   function railHtml(cx) {
     const used = cx.usage;
-    if (ui.ltab !== 'photo') return leftPanelHtml(cx);
-    const head = `${ltabsHtml('photo')}<div class="head"><h2>Фото</h2>${homeUi.active() ? btn('cycle', 'photos-check', { id: 'home-check' }) + btn('trash', 'clean-removed', { id: 'home-clean' }) : ''}${btn('folder', 'add-photos', { id: 'add-photos' })}</div>`;
+    if (screen.splitLayout(sc())) return splitRailHtml(cx);
+    if (lminOn()) return railMiniHtml();
+    if (ui.ltab !== 'photo') return foldInto(leftPanelHtml(cx));
+    const head = `${ltabsHtml('photo')}<div class="head"><h2>Фото</h2>${homeUi.active() ? btn('cycle', 'photos-check', { id: 'home-check' }) + btn('trash', 'clean-removed', { id: 'home-clean' }) : ''}${btn('folder', 'add-photos', { id: 'add-photos' })}${foldBtn()}</div>`;
     const ld = homeUi.loading();
     if (!ui.photos.length && ld) {
       return `<aside class="rail" aria-label="Фото">${head}${loadbarHtml(ld)}<div class="empty-state" style="flex:1">${ic('cloud')}<b>Фото загружаются</b><span>Они появятся здесь по одному</span></div></aside>`;
@@ -650,7 +702,10 @@ async function boot() {
     return `<div class="dscrim" data-act="drawer-close" data-fid="drawer-scrim"></div><div class="drawer" role="dialog" aria-label="${title}"><span class="grab"></span><div class="dhead"><h2 tabindex="-1" data-fid="drawer-title">${title}</h2>${btn('close', 'close', { id: 'drawer-close' })}</div><div class="pbody">${body}</div></div>`;
   }
 
-  function openDrawer(k) { ui.drawer = k; ui.crop = false; ui.focusFid = 'drawer-title'; render(); }
+  function openDrawer(k) {
+    if (screen.splitLayout(sc())) { ui.ltab = k; ui.crop = false; ui.focusFid = `ltab-${k}`; return render(); }   // планшет альбомно: раздел открывается в левой панели
+    ui.drawer = k; ui.crop = false; ui.focusFid = 'drawer-title'; render();
+  }
   function closeDrawer() { const k = ui.drawer; ui.drawer = null; ui.focusFid = k ? `tab-${k}` : null; render(); }
 
   const urls = new Map();
@@ -1226,15 +1281,26 @@ async function boot() {
     const cx = context();
     const keep = { rail: root.querySelector('.photos')?.scrollTop ?? 0, lbody: root.querySelector('.rail .pbody')?.scrollTop ?? 0, panel: root.querySelector('.panel .pbody')?.scrollTop ?? 0, film: root.querySelector('.film')?.scrollLeft ?? 0 };
     const focus = document.activeElement?.dataset?.fid;
-    const narrow = isNarrow();
-    if (!narrow) ui.drawer = null;
-    root.className = `app${narrow ? ' narrow' : ''}`;
+    const x = sc();
+    const narrow = x.narrow;
+    const editing = !ui.first && !ui.preview;   // раскладки редактора (low, split, lmin, dr) не касаются списка книг и предпросмотра
+    const split = editing && screen.splitLayout(x);
+    if (!narrow || split) ui.drawer = null;
+    // Раздел левой панели: на планшете альбомно — четыре раздела шторки, иначе пять разделов компьютера
+    if (split && !SPLIT_TABS.some((t) => t[0] === ui.ltab)) ui.ltab = ui.ltab === 'layout' || ui.ltab === 'bg' ? 'spread' : 'photo';
+    if (!split && ui.ltab === 'spread') ui.ltab = 'layout';
+    applyScale();
+    if (narrow) ui.only = false;
+    onlyOn = editing && !!ui.only;
+    noProps = editing && !narrow && (onlyOn || (x.tv && !cx.selCell) || pmin());   // «ТВ»: правая панель выезжает при выборе ячейки (§60.13, п.5); «Только холст» и свёрнутая панель её прячут
+    const sideOpen = split ? !!cx.selCell : x.cls === 'low' && !!ui.drawer;
+    root.className = `app${narrow ? ' narrow' : ''} sz-${editing || x.cls !== 'low' ? x.cls : 'm'}${x.land ? ' sz-land' : ''}${split ? ' sz-split' : ''}${x.tv ? ' sz-tv' : ''}${editing && lminOn() ? ' lmin' : ''}${editing && sideOpen ? ' sz-dr' : ''}${noProps ? ' no-panel' : ''}${onlyOn ? ' only' : ''}`;
     paneApply();
     root.style.setProperty('--spread-ar', `${profile.spread.mm[0]}/${profile.spread.mm[1]}`);
     root.style.setProperty('--spread-k', String(spreadAspect(profile)));
     root.classList.toggle('first', ui.first);
     root.classList.toggle('previewing', !!ui.preview && !ui.first);
-    if (ui.preview && !ui.first) morph(root, previewHtml(cx) + dialogHtml(cx)); else morph(root, ui.first ? projects.topHtml() + bannerHtml() + projects.pageHtml() + dialogHtml(cx) : topbar(cx) + bannerHtml() + (narrow ? '' : railHtml(cx) + paneEdgesHtml()) + mainHtml(cx) + filmHtml(cx) + (narrow ? miniTabsHtml(cx) + drawerHtml(cx) : rightPanelHtml(cx)) + dialogHtml(cx));
+    if (ui.preview && !ui.first) morph(root, previewHtml(cx) + dialogHtml(cx)); else morph(root, ui.first ? projects.topHtml() + bannerHtml() + projects.pageHtml() + dialogHtml(cx) : topbar(cx) + bannerHtml() + (narrow && !split || onlyOn ? '' : railHtml(cx) + (narrow ? '' : paneEdgesHtml())) + mainHtml(cx) + (onlyOn ? '' : filmHtml(cx)) + (split ? propsSideHtml(cx) : narrow ? miniTabsHtml(cx) + drawerHtml(cx) : noProps ? '' : rightPanelHtml(cx).replace('</h2></div>', `</h2>${foldPropsBtn()}</div>`)) + (narrow ? '' : floatsHtml()) + dialogHtml(cx));
     const q = (sel) => root.querySelector(sel);
     if (q('.photos')) q('.photos').scrollTop = keep.rail;
     if (q('.rail .pbody')) q('.rail .pbody').scrollTop = keep.lbody;
@@ -1251,8 +1317,17 @@ async function boot() {
     paint();
     placePill();
     panePlace();
+    fitTop();
     loadPreviews();
     tour.place();
+  }
+
+  // Шапка (ЛОГИКА §60.13, п.4): плашка с размерами остаётся, обычное «Сохранено…» скрывается, когда не помещается целиком. Тревожные состояния не скрываются.
+  function fitTop() {
+    const st = root.querySelector('.topbar .savestate');
+    if (!st || st.classList.contains('warn') || st.classList.contains('bad') || st.querySelector('.btn')) return;
+    st.classList.remove('cut');
+    if (screen.savestateCut(st.scrollWidth, st.clientWidth)) st.classList.add('cut');
   }
 
   // Лента разворотов подкручивается, только если текущий разворот вышел за её край (лишняя прокрутка прячет подсказки).
@@ -2314,7 +2389,13 @@ async function boot() {
       case 'banner-close': return say(null, null);
       case 'narrow-ok': ui.narrowOk = true; return render();
       case 'tab': return ui.drawer === d.v ? closeDrawer() : openDrawer(d.v);
-      case 'ltab': ui.ltab = d.v; return render();
+      case 'ltab': ui.ltab = d.v; if (uiPref.leftMin) { uiPref.leftMin = false; saveUiPref(); ui.focusFid = `ltab-${d.v}`; } return render();   // нажатие на вкладку свёрнутой рейки раскрывает панель
+      case 'hide-left': uiPref.leftMin = true; saveUiPref(); ui.focusFid = 'show-left'; return render();
+      case 'show-left': uiPref.leftMin = false; saveUiPref(); ui.focusFid = 'hide-left'; return render();
+      case 'props-close': store.patch({ sel: null }); return render();
+      case 'hide-panel': uiPref.propsMin = true; saveUiPref(); ui.focusFid = 'show-panel'; return render();
+      case 'show-panel': uiPref.propsMin = false; saveUiPref(); ui.focusFid = 'hide-panel'; return render();
+      case 'only-off': ui.only = false; ui.focusFid = null; return render();
       case 'drawer-close': return closeDrawer();
       case 'drawer-replace': return openDrawer('photo');
       case 'swap-cells': if (!s.sel || s.cur === COVER) return; ui.swapFrom = s.sel; ui.drawer = null; ui.focusFid = null; ui.banner = { kind: 'info', text: 'Выберите вторую ячейку для обмена', action: { act: 'swap-cancel', label: 'Отмена' } }; return render();
@@ -2552,7 +2633,8 @@ async function boot() {
   root.addEventListener('pointermove', (e) => {
     if (!paneDrag) return;
     const { k, start } = paneDrag;
-    paneSet(k, start + (k === 'film' ? paneDrag.y - e.clientY : k === 'props' ? paneDrag.x - e.clientX : e.clientX - paneDrag.x), false);
+    const kk = rootK();   // при масштабе интерфейса сдвиг указателя переводится в эффективные пиксели
+    paneSet(k, start + (k === 'film' ? paneDrag.y - e.clientY : k === 'props' ? paneDrag.x - e.clientX : e.clientX - paneDrag.x) / kk, false);
   });
   const paneEnd = () => {
     if (!paneDrag) return;
@@ -2773,6 +2855,7 @@ async function boot() {
     if (e.key === 'Escape' && ui.saveMenu) { ui.saveMenu = false; return render(); }
     if (e.key === 'Escape' && ui.dialog) return closeDialog();
     if (e.key === 'Escape' && ui.drawer) return closeDrawer();
+    if (e.key === 'Escape' && screen.splitLayout(sc()) && context().selCell) { store.patch({ sel: null }); return render(); }
     if (e.key === 'Escape' && ui.swapFrom) { ui.swapFrom = null; return say(null, null); }
     if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'ArrowDown' || e.key === 'ArrowUp') && !ui.dialog && e.target.matches?.('[data-act="format-pick"]')) {
       e.preventDefault();   // стрелки только двигают фокус; формат выбирается Enter или пробелом
@@ -2825,6 +2908,7 @@ async function boot() {
     }
     const typing = e.target.matches?.('input,textarea,select');
     if (!typing && !e.target.isContentEditable && isHelpKey(e) && !ui.dialog) { e.preventDefault(); return openKeys(); }
+    if (e.code === 'KeyF' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && !ui.dialog && !ui.first && !ui.preview && !isNarrow()) { ui.only = !ui.only; ui.crop = false; return render(); }   // «Только холст» (§60.7)
     if (typing) { if (e.key === 'Escape' && e.target.matches('[data-field]')) { store.cancelPreview(); render(); e.target.blur(); } return; }
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyZ') { e.preventDefault(); ui.banner = null; ui.crop = false; store.undo(); return render(); }
     if ((e.ctrlKey || e.metaKey) && (e.code === 'KeyY' || (e.shiftKey && e.code === 'KeyZ'))) { e.preventDefault(); ui.banner = null; ui.crop = false; store.redo(); return render(); }
@@ -2854,7 +2938,7 @@ async function boot() {
   });
 
   let raf = 0;
-  const again = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { root.classList.toggle('narrow', isNarrow()); paneApply(); panePlace(); paint(); placePill(); }); };
+  const again = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { root.classList.toggle('narrow', isNarrow()); paneApply(); panePlace(); paint(); placePill(); fitTop(); }); };
   window.addEventListener('resize', () => { render(); });
   new ResizeObserver(again).observe(root);
 
