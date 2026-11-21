@@ -3,7 +3,7 @@
 
 export const SETTINGS_KEY = 'fk-settings';
 
-export const DEFAULTS = Object.freeze({ darkY: 20, darkShare: 50, dpiGood: 200, dpiMedium: 150, dpiBlurry: 100, keepExpWb: false, autoSave: true, autoSaveMin: 2 });
+export const DEFAULTS = Object.freeze({ darkY: 20, darkShare: 50, dpiGood: 200, dpiMedium: 150, dpiBlurry: 100, keepExpWb: false, autoSave: true, autoSaveMin: 2, helpAsk: true });
 
 // Границы, шаг и зазор между порогами dpi.
 export const GAP = 10;
@@ -54,7 +54,7 @@ const orderText = (key, s) => {
 
 // Проверка одного поля перед применением: { ok, value } или { ok: false, code, message }. Прежние значения не трогаются.
 export function checkField(settings, key, raw) {
-  if (key === 'keepExpWb' || key === 'autoSave') return typeof raw === 'boolean' ? { ok: true, value: raw } : fail('type', 'Нужно включить или выключить');
+  if (key === 'keepExpWb' || key === 'autoSave' || key === 'helpAsk') return typeof raw === 'boolean' ? { ok: true, value: raw } : fail('type', 'Нужно включить или выключить');
   if (!NUM_KEYS.includes(key)) return fail('key', 'Такой настройки нет');
   const n = toInt(raw);
   if (n === null) return fail('number', RANGE_TEXT[key]);
@@ -82,6 +82,7 @@ export function parseSettings(raw) {
   for (const k of NUM_KEYS) if (inRange(k, data[k])) s[k] = data[k];
   if (typeof data.keepExpWb === 'boolean') s.keepExpWb = data.keepExpWb;
   if (typeof data.autoSave === 'boolean') s.autoSave = data.autoSave;
+  if (typeof data.helpAsk === 'boolean') s.helpAsk = data.helpAsk;
   if (!orderOk(s)) Object.assign(s, { dpiGood: DEFAULTS.dpiGood, dpiMedium: DEFAULTS.dpiMedium, dpiBlurry: DEFAULTS.dpiBlurry });
   return s;
 }

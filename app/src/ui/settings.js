@@ -106,6 +106,10 @@ export function createSettings({ narrow = () => false, tourOff = () => false, ui
         const r = setSetting(ui.settings, 'keepExpWb', !ui.settings.keepExpWb);
         ui.settings = r.settings; saveSettings(); d.msg = null; render(); return true;
       }
+      case 'set-helpask': {
+        const r = setSetting(ui.settings, 'helpAsk', !ui.settings.helpAsk);
+        ui.settings = r.settings; saveSettings(); d.msg = null; render(); return true;
+      }
       case 'set-autosave': {
         if (ro) return true;
         const r = setSetting(ui.settings, 'autoSave', !ui.settings.autoSave);
@@ -347,7 +351,8 @@ export function createSettings({ narrow = () => false, tourOff = () => false, ui
     const tour = `<div class="storrow">${ic('q')}<div class="tx"><b>Обучение</b><small>Короткий показ: где что лежит. Книга при этом не меняется</small></div><button class="btn" data-act="tour-start" data-fid="tour-start"${tourOff() ? ' aria-disabled="true"' : ''}${tip('tour')}>Показать заново</button></div>`;
     const ver = `<div class="storrow">${ic('info')}<div class="tx"><b>Версия ${esc(CURRENT)}</b><small>Что изменилось в каждой версии</small></div><button class="btn" data-act="news-open" data-fid="news-open"${tip('version')}>Что нового</button></div>`;
     const help = `<div class="storrow">${ic('book')}<div class="tx"><b>Инструкция</b><small>Все возможности с картинками. Откроется в новой вкладке</small></div><button class="btn" data-act="help-open" data-fid="help-open"${tip('help')}>Открыть</button></div>`;
-    return `${keys}${help}${tour}${ver}`;
+    const ask = `<div class="storrow">${ic('q')}<div class="tx"><b>Спрашивать перед переходом к инструкции</b><small>Когда нажимаете «?» у окна. Если выключить, инструкция откроется сразу</small></div><label class="check"><input type="checkbox" data-act="set-helpask" data-fid="set-helpask" aria-label="Спрашивать перед переходом к инструкции"${ui.settings.helpAsk ? ' checked' : ''}></label></div>`;
+    return `${keys}${help}${ask}${tour}${ver}`;
   }
 
   function html() {

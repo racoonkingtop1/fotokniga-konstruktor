@@ -30,7 +30,7 @@ import { runChecks, summarize, LEVELS, crossesFold } from '../core/checks.js';
 import { applyColor, histogram, autoValues, STYLES, matchStyle, isNeutral } from '../core/color.js';
 import { fromSlider, COLOR_TOOLS, fmt as colorFmt } from './colorpanel.js';
 import { readPresets, writePresets, addPreset, removePreset, restorePreset, matchPreset, nextPresetName, newPresetId, presetSummary, presetValues, KEEP_KEYS } from '../core/presets.js';
-import { readSettings, dpiThresholds } from '../core/settings.js';
+import { readSettings, writeSettings, dpiThresholds } from '../core/settings.js';
 import { WHO, OPEN_TEXT, stateOfCode, isCloudShare, stateOfUrl, saveFailText } from '../core/sharecloud.js';
 import { qualityLevel } from '../core/quality.js';
 import { shareFromHist } from '../core/darkness.js';
@@ -68,7 +68,7 @@ import { createSnaps } from './snaps.js';
 import { planPackage, packageFolderName, parseBookHash, mbText, MSG as PKG_MSG, MANIFEST, readManifest } from '../core/package.js';
 import { canWriteDir, writePackage, openPackageDir, openPackageHttp, openPackageYd, loadPackage } from './share.js';
 import { createYandexPublic } from '../core/yandex.js';
-import { openHelp, HELP_MSG } from '../core/help.js';
+import { openHelp, HELP_MSG, topicForDialog, DRAWER_TOPICS, helpAskText } from '../core/help.js';
 import { parseYdLink, parseYdHash, ydAppLink, YD_MSG, sizeText } from '../core/ydpublic.js';
 import { createReorder } from './reorder.js';
 import { createTour } from './tour.js';
@@ -641,7 +641,7 @@ async function boot() {
       <button class="btn" data-act="tour-start" data-fid="tour-start-m"${tourBusy() ? ' aria-disabled="true"' : ''}>${ic('q')}Показать обучение</button>`);
   }
 
-  function drawerHtml(cx) {
+  function drawerHtmlRaw(cx) {
     const k = ui.drawer;
     if (!k) return '';
     const title = drawerTitle(k, cx);
@@ -933,7 +933,7 @@ async function boot() {
   }
 
   /* ---------- диалоги ---------- */
-  function dialogHtml(cx) {
+  function dialogHtmlRaw(cx) {
     const d = ui.dialog;
     if (!d) return '';
     if (d.kind === 'spine') {
@@ -1524,6 +1524,42 @@ async function boot() {
     if (!r.ok) return clFail(d, r);
     d.cl.url = r.url;
     return clCopy(d);
+  }
+  /* «?» у окон и ящиков (§58): кнопка в шапке, вопрос поверх, переход к теме */
+  const helpBtn = (topic) => `<button class="btn icon ghost" data-act="help-ctx" data-v="${topic}" data-fid="help-ctx" aria-label="${esc(TP['help-ctx'][0])}"${tip('help-ctx')}>${ic('q')}</button>`;
+  function dialogHtml(cx) {
+    let h = dialogHtmlRaw(cx);
+    if (h) h = h.replace(/<div class="dh"><h3>([^<]*)<\/h3>/, (all, t) => { const id = topicForDialog(t.replace(/&amp;/g, '&')); return id ? all + helpBtn(id) : all; });
+    return h + helpAskHtml();
+  }
+  function drawerHtml(cx) {
+    const h = drawerHtmlRaw(cx);
+    const id = DRAWER_TOPICS[ui.drawer];
+    return h && id ? h.replace('</h2>', '</h2>' + helpBtn(id)) : h;
+  }
+  function helpAskHtml() {
+    const a = ui.helpAsk;
+    if (!a) return '';
+    const sheet = isNarrow() ? ' sheet' : '';
+    const body = a.err
+      ? `<div class="banner bad">${ic('warn')}<span class="t">${esc(a.err)}</span></div>`
+      : `<p style="margin:0">${esc(helpAskText(a.topic))}</p><label class="check"><input type="checkbox" data-act="help-ask-rem" data-fid="help-ask-rem"${a.remember ? ' checked' : ''}>Больше не спрашивать</label><span class="hint">Вернуть вопрос можно в «Настройки» → «О приложении»</span>`;
+    const foot = a.err
+      ? (a.retry ? '<button class="btn" data-act="help-ask-no" data-fid="help-ask-no">Закрыть</button><button class="btn primary" data-act="help-ask-yes" data-fid="help-ask-ok" data-primary>Попробовать снова</button>' : '<button class="btn primary" data-act="help-ask-no" data-fid="help-ask-ok" data-primary>Закрыть</button>')
+      : '<button class="btn" data-act="help-ask-no" data-fid="help-ask-no">Не сейчас</button><button class="btn primary" data-act="help-ask-yes" data-fid="help-ask-ok" data-primary>Открыть инструкцию</button>';
+    return `<div class="scrim help-ask${sheet}" data-act="help-ask-bg"><div class="dialog" role="dialog" aria-modal="true" aria-label="Перейти к инструкции?"><div class="dh"><h3>Перейти к инструкции?</h3>${btn('close', 'close', { id: 'help-ask-no' })}</div><div class="db">${body}</div><div class="df">${foot}</div></div></div>`;
+  }
+  async function helpGo(topic) {
+    const r = await openHelp({ base: location.href, topic });
+    if (r === 'ok') {
+      if (ui.helpAsk?.remember) { ui.settings = { ...ui.settings, helpAsk: false }; writeSettings(tourStorage, ui.settings); }
+      ui.helpAsk = null; ui.focusFid = 'help-ctx'; return render();
+    }
+    ui.helpAsk = { topic, err: HELP_MSG[r], retry: r === 'blocked', remember: false }; ui.focusFid = 'help-ask-ok'; render();
+  }
+  function helpCtx(topic) {
+    if (ui.settings.helpAsk === false) return void helpGo(topic);
+    ui.helpAsk = { topic, err: null, retry: false, remember: false }; ui.focusFid = 'help-ask-ok'; render();
   }
   // Инструкция (§57): страница на месте → новая вкладка; нет или заблокирована → сообщение под шапкой.
   async function helpOpen() {
@@ -2197,7 +2233,7 @@ async function boot() {
     if (ui.dd && !e.target.closest?.('.dd')) { ui.dd = false; render(); }   // нажатие вне списка «Стиль» закрывает его (§47.2)
     const t = e.target.closest('[data-act],[data-go],[data-preset],[data-my],[data-step],[data-acc],[data-cell],[data-photo],[data-text]');
     if (!t || t.getAttribute('aria-disabled') === 'true') return;
-    if (t.dataset.act === 'dlg-cancel-bg' && e.target !== t) return;
+    if ((t.dataset.act === 'dlg-cancel-bg' || t.dataset.act === 'help-ask-bg') && e.target !== t) return;
     const s = store.get();
     const d = t.dataset;
     if (d.go != null) return go(Number(d.go));
@@ -2280,6 +2316,10 @@ async function boot() {
       case 'tour-no': return tourNo();
       case 'tour-start': if (ui.dialog?.kind === 'settings') { if (tour.active() || print.busy() || ui.viewer?.open || ui.first || ui.preview) return; ui.dialog = null; ui.focusFid = null; } return tourAgain();
       case 'help-open': return void helpOpen();
+      case 'help-ctx': return helpCtx(d.v);
+      case 'help-ask-yes': return void helpGo(ui.helpAsk.topic);
+      case 'help-ask-no': case 'help-ask-bg': ui.helpAsk = null; ui.focusFid = 'help-ctx'; return render();
+      case 'help-ask-rem': ui.helpAsk.remember = !ui.helpAsk.remember; ui.focusFid = 'help-ask-rem'; return render();
       case 'news-open': if (ui.dialog?.kind === 'settings') { ui.dialog = null; } return whatsNew.open();
       case 'news-close': return whatsNew.close();
       case 'settings-open': if (settingsBusy()) return; return settings.open();
@@ -2722,6 +2762,7 @@ async function boot() {
     }
     if (ui.dialog?.kind === 'settings' && settings.key(e)) return;
     if (ui.dialog?.kind === 'yd' && ydb.key(e)) return;
+    if (e.key === 'Escape' && ui.helpAsk) { e.preventDefault(); ui.helpAsk = null; ui.focusFid = 'help-ctx'; return render(); }
     if (e.key === 'Escape' && ui.saveMenu) { ui.saveMenu = false; return render(); }
     if (e.key === 'Escape' && ui.dialog) return closeDialog();
     if (e.key === 'Escape' && ui.drawer) return closeDrawer();
