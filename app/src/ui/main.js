@@ -189,6 +189,7 @@ async function boot() {
   };
   let saveKey = '';
   const photoStash = new Map();   // номер книги → её список фото
+  let keepIds = null;   // пока открывается готовая книга: фото, нужные ей, не забывать при смене книги
   const idb = createIdb();
   // Очередь отправки в Яндекс.Диск (§51.17.1): записи в IndexedDB; её фото защищены в кеше, пока не уйдут.
   const fromIdb = async (p) => { const r = await p; if (!r.ok) throw r.error ?? new Error('idb'); };
@@ -201,7 +202,7 @@ async function boot() {
     store, profile: resolve, idb, thumb: coverThumb, label: () => store.get().project.format.replace('x', '×'),
     // У каждой книги свой список фото (ЛОГИКА §51.11.3): у проекта с папкой он вернётся из папки, у остальных лежит в памяти страницы.
     onAdopt: (prev, next) => {
-      if (home.ok() && home.info().id === prev) { lib.forget(ui.photos.map((p) => p.id)); photoStash.delete(prev); } else photoStash.set(prev, ui.photos);
+      if (home.ok() && home.info().id === prev) { lib.forget(ui.photos.map((p) => p.id).filter((id) => !keepIds?.has(id))); photoStash.delete(prev); } else photoStash.set(prev, ui.photos);
       ui.photos = photoStash.get(next) ?? [];
     },
     onChange: () => {
@@ -1629,8 +1630,14 @@ async function boot() {
   }
   // Книга прочитана целиком: открыть как новую и показать итог (общее для пакета, #book= и ссылки Яндекс.Диска).
   async function finishOpen(r) {
-    await persist.openNew(r.project, { readOnly: r.readOnly });
-    ui.photos.push(...r.added);
+    // Фото, которые браузер уже знает, пакет считает дублями и не отдаёт в r.added; у новой книги свой список, поэтому берём их из старых списков.
+    const need = new Set(r.ids ?? []);
+    const have = new Set(r.added.map((p) => p.id));
+    const kept = new Map();
+    for (const p of [...ui.photos, ...[...photoStash.values()].flat()]) if (need.has(p.id) && !have.has(p.id) && lib.has(p.id) && !kept.has(p.id)) kept.set(p.id, p);
+    keepIds = need;
+    try { await persist.openNew(r.project, { readOnly: r.readOnly }); } finally { keepIds = null; }
+    ui.photos.push(...r.added, ...kept.values());
     ui.dialog = null; ui.crop = false; ui.first = false;
     const miss = missingPhotos();
     const ex = r.extra || { added: 0, failed: 0 };
@@ -2895,10 +2902,11 @@ async function boot() {
     else if (st.how === 'first') { ui.first = true; if (st.corrupt) ui.dialog = { kind: 'openerr', text: st.corrupt }; }
     else if (st.how === 'recent' && missingPhotos()) ui.banner = { kind: 'warn', text: `Книга открыта из браузера. Не найдено ${missingPhotos()} фото`, action: { act: 'add-photos', label: 'Указать папку' } };
     if (location.hash === '#/projects') { ui.first = true; ui.banner = null; }   // адрес страницы проектов: открыта она, а не последняя книга (ЛОГИКА §51.11.3)
-    projects.boot();
+    // Ссылки #book= и #yd= читаем до projects.boot(): без книг он заменяет адрес на #/projects, и ссылка терялась (ЛОГИКА §56).
     const bookLink = st.how === 'link' ? null : parseBookHash(location.hash);
-    if (bookLink) { render(); await openBookLink(bookLink); }
     const ydLink = st.how === 'link' ? null : parseYdHash(location.hash);
+    projects.boot();
+    if (bookLink) { render(); await openBookLink(bookLink); }
     if (ydLink) { render(); openYdLink(ydLink); }
   } catch (e) { console.error(e); }
   ui.booted = true;

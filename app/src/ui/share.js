@@ -166,7 +166,7 @@ export async function loadPackage(src, { lib, known, profile, onProgress }) {
     if (bm?.name) m.name = bm.name;
   }
   const extra = await loadExtras(src, { lib, known, onProgress });
-  return { ok: true, project: r.project, readOnly: r.readOnly, note: r.note, added: [...res.added, ...extra.added], counts: res.counts, extra: { added: extra.added.length, failed: extra.failed } };
+  return { ok: true, project: r.project, readOnly: r.readOnly, note: r.note, ids, added: [...res.added, ...extra.added], counts: res.counts, extra: { added: extra.added.length, failed: extra.failed } };
 }
 
 // Фото, которые положили в photos/ вручную и которых нет в манифесте (ЛОГИКА §20.3). Только в список фото, в развороты не ставятся.

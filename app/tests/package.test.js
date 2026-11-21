@@ -310,6 +310,11 @@ test('loadPackage: книга и фото читаются целиком, им�
   const bad = await loadPackage({ ...src, readBook: async () => '{"app":' }, { lib, known: new Set(), profile });
   assert.equal(bad.ok, false);
   assert.match(bad.message, /^Пакет повреждён: /);
+  // Ключи всех фото книги из манифеста: по ним экран возвращает фото, которые браузер уже знает (они в added не попадают).
+  assert.deepEqual(r.ids, Object.keys(mf.photos));
+  const dupes = await loadPackage(src, { lib: { add: async () => ({ added: [], counts: { dupes: 35 } }) }, known: new Set(), profile });
+  assert.equal(dupes.added.length, 0);
+  assert.equal(dupes.ids.length, 35);
 });
 
 test('loadPackage: фото, добавленные в photos вручную, попадают в список; сбой такого файла не отменяет открытие', async () => {
