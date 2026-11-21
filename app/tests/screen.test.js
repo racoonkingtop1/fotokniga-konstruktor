@@ -97,3 +97,20 @@ test('правая панель сворачивается на L до 1279; н�
   assert.equal(canFoldProps(screenOf(1024, 768)), false);
   assert.equal(sanitize({ propsMin: true }).propsMin, true);
 });
+
+test('перебор фокуса стрелками: ближайший в направлении, поперечное смещение дороже', async () => {
+  const { nextFocus } = await import('../src/core/screen.js');
+  const items = [
+    { id: 'rail', x: 0, y: 100, w: 40, h: 40 },
+    { id: 'cell', x: 100, y: 100, w: 200, h: 100 },
+    { id: 'film', x: 100, y: 400, w: 60, h: 60 },
+    { id: 'props', x: 400, y: 100, w: 100, h: 40 },
+    { id: 'far', x: 400, y: 300, w: 40, h: 40 },
+  ];
+  assert.equal(nextFocus(items, 'rail', 'right'), 'cell');
+  assert.equal(nextFocus(items, 'cell', 'right'), 'props');
+  assert.equal(nextFocus(items, 'cell', 'down'), 'film');
+  assert.equal(nextFocus(items, 'props', 'left'), 'cell');
+  assert.equal(nextFocus(items, 'rail', 'left'), null);
+  assert.equal(nextFocus(items, 'нет', 'up'), null);
+});

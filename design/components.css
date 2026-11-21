@@ -765,3 +765,7 @@ svg.ic{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-wid
 .app .float.only-back kbd{font:700 12px var(--font-ui);padding:1px 6px;border-radius:var(--r1);background:var(--hover);color:var(--text)}
 .app:not(.only) .float.only-back{top:auto;bottom:var(--s3);left:auto;right:calc(var(--props-w) + var(--s4))}
 .app.sz-split.sz-dr .main .float .prog,.app.sz-low.sz-dr .main .float .prog{display:none}
+/* «ТВ», листалка: крупные кнопки перехода (64), безопасное поле у host (§60.6) */
+.app.sz-viewer .viewer .vrow .btn.icon{width:64px;height:64px}
+.app.sz-viewer .viewer .vrow .btn.icon svg.ic{width:32px;height:32px}
+.app.sz-viewer .viewer .vrow .vlab{font-size:var(--fs-lg)}

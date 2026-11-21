@@ -2908,6 +2908,13 @@ async function boot() {
     }
     const typing = e.target.matches?.('input,textarea,select');
     if (!typing && !e.target.isContentEditable && isHelpKey(e) && !ui.dialog) { e.preventDefault(); return openKeys(); }
+    if (sc().tv && !ui.first && !typing && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && /^Arrow(Left|Right|Up|Down)$/.test(e.key) && document.activeElement?.matches?.('button,[role=tab],.cell,.thumb,[tabindex="0"]') && root.contains(document.activeElement)) {
+      // «ТВ»: стрелки переводят фокус между блоками (рейка, холст, лента, правая панель), ЛОГИКА §60.6
+      const els = [...root.querySelectorAll('button:not([disabled]):not([aria-disabled="true"]),[role=tab],.cell,.thumb,[tabindex="0"]')].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+      const items = els.map((el, id) => { const r = el.getBoundingClientRect(); return { id, x: r.left, y: r.top, w: r.width, h: r.height }; });
+      const to = screen.nextFocus(items, els.indexOf(document.activeElement), e.key.slice(5).toLowerCase());
+      if (to !== null) { e.preventDefault(); els[to].focus(); els[to].scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); return; }
+    }
     if (e.code === 'KeyF' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && !ui.dialog && !ui.first && !ui.preview && !isNarrow()) { ui.only = !ui.only; ui.crop = false; return render(); }   // «Только холст» (§60.7)
     if (typing) { if (e.key === 'Escape' && e.target.matches('[data-field]')) { store.cancelPreview(); render(); e.target.blur(); } return; }
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyZ') { e.preventDefault(); ui.banner = null; ui.crop = false; store.undo(); return render(); }

@@ -78,3 +78,22 @@ export function save(storage, v) {
 
 // Плашка «Сохранено…» не помещается: нужно скрыть (ЛОГИКА §60.13, п.4). need — ширина текста целиком, free — свободное место в шапке.
 export const savestateCut = (need, free) => need > free + 0.5;
+
+// Перебор фокуса стрелками (режим «ТВ», ЛОГИКА §60.6): items — [{ id, x, y, w, h }] видимых элементов, cur — id текущего,
+// dir — 'left' | 'right' | 'up' | 'down'. Берётся ближайший в этом направлении; поперечное смещение весит вдвое. Нет подходящего — null.
+export function nextFocus(items, cur, dir) {
+  const c = items.find((i) => i.id === cur);
+  if (!c) return null;
+  const cx = c.x + c.w / 2, cy = c.y + c.h / 2;
+  let best = null, bestScore = Infinity;
+  for (const i of items) {
+    if (i.id === cur) continue;
+    const dx = i.x + i.w / 2 - cx, dy = i.y + i.h / 2 - cy;
+    const along = dir === 'right' ? dx : dir === 'left' ? -dx : dir === 'down' ? dy : -dy;
+    if (along <= 1) continue;
+    const across = Math.abs(dir === 'left' || dir === 'right' ? dy : dx);
+    const score = along + 2 * across;
+    if (score < bestScore) { bestScore = score; best = i.id; }
+  }
+  return best;
+}

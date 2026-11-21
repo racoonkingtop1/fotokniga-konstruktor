@@ -10,6 +10,7 @@ import { coverZones } from '../core/profile.js';
 import { rawNameOf } from '../core/printplan.js';
 import { buildMp4Parts } from '../core/mp4.js';
 import { drawSpread } from './render.js';
+import * as screen from '../core/screen.js';
 import { esc, ic, tip, plural } from './html.js';
 
 const TP = window.TIPS;
@@ -346,6 +347,14 @@ export function openViewer(ctx) {
   const host = document.createElement('div');
   host.className = 'app';
   host.style.cssText = 'display:block;position:fixed;inset:0;z-index:60;height:auto;width:auto';
+  // Масштаб интерфейса и режим «ТВ» (ЛОГИКА §60.6): листалка живёт вне #app, поэтому масштабируется сама
+  try {
+    const sx = screen.screenOf(window.innerWidth, window.innerHeight, screen.load(window.localStorage).size);
+    if (sx.k !== 1 && window.CSS?.supports?.('zoom', '2')) {
+      host.style.zoom = String(sx.k); host.style.width = `${window.innerWidth / sx.k}px`; host.style.height = `${window.innerHeight / sx.k}px`;
+      if (sx.tv) host.classList.add('sz-tv', 'sz-viewer');
+    }
+  } catch { /* без хранилища — обычный размер */ }
   host.setAttribute('role', 'dialog');
   host.setAttribute('aria-modal', 'true');
   host.setAttribute('aria-label', 'Листалка');
